@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: mini-mydocs
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

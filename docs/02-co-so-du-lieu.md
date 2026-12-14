@@ -1,0 +1,138 @@
+# Thiết kế cơ sở dữ liệu (T008)
+
+```mermaid
+erDiagram
+    users ||--o{ refresh_tokens : has
+    users ||--o{ categories : owns
+    users ||--o{ documents : owns
+    categories |o--o{ documents : groups
+    documents ||--o{ document_chunks : split
+    documents ||--o| summaries : has
+    documents ||--o| chat_sessions : has
+    chat_sessions ||--o{ chat_messages : contains
+    chat_messages ||--o{ message_citations : cites
+    users ||--o{ ai_usage_logs : generates
+```
+
+Mọi bảng dùng `id BIGINT AUTO_INCREMENT` (trừ `login_attempts`). Thời gian là `DATETIME(6)`, lưu UTC.
+
+## users
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| email | VARCHAR(255) | NOT NULL, UNIQUE (collation không phân biệt hoa thường) |
+| full_name | VARCHAR(100) | NOT NULL |
+| password_hash | VARCHAR(100) | BCrypt |
+| avatar_path | VARCHAR(255) | NULL |
+| ai_language | VARCHAR(2) | NOT NULL, mặc định `vi` |
+| created_at, updated_at | DATETIME(6) | |
+
+## login_attempts
+Khóa đăng nhập 15 phút sau 5 lần sai (FR-AUTH-07). Lưu theo email, kể cả email không tồn tại, để việc khóa không làm lộ email nào đã đăng ký.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| email | VARCHAR(255) | PK |
+| failed_count | INT | |
+| locked_until | DATETIME(6) | NULL |
+
+## refresh_tokens
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| token_hash | CHAR(64) | UNIQUE, chỉ lưu SHA-256 |
+| expires_at | DATETIME(6) | |
+| revoked_at | DATETIME(6) | NULL |
+
+## categories
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| name | VARCHAR(50) | UNIQUE (user_id, name) |
+| color | CHAR(7) | một trong 10 màu |
+| created_at, updated_at | DATETIME(6) | |
+
+## documents
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| category_id | BIGINT | NULL, FK categories, **SET NULL** |
+| title | VARCHAR(255) | NOT NULL |
+| original_name | VARCHAR(255) | |
+| storage_path | VARCHAR(255) | không trả ra API |
+| size_bytes | BIGINT | |
+| checksum_sha256 | CHAR(64) | cảnh báo trùng |
+| page_count | INT | NULL đến khi đọc được |
+| status | VARCHAR(20) | `UPLOADED`, `PROCESSING`, `READY`, `FAILED` |
+| error_code | VARCHAR(40) | NULL |
+| error_message | VARCHAR(500) | NULL |
+| processing_started_at, processed_at | DATETIME(6) | NULL |
+| reprocess_count | INT | giới hạn 3 lần/giờ |
+| reprocess_window_start | DATETIME(6) | NULL |
+| created_at, updated_at | DATETIME(6) | |
+
+Index: `(user_id, status, created_at)`, `(user_id, checksum_sha256)`, `(category_id)`.
+
+## document_chunks
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| document_id | BIGINT | FK documents, CASCADE |
+| page_number | INT | NOT NULL, bắt đầu từ 1 |
+| chunk_index | INT | UNIQUE (document_id, chunk_index) |
+| content | TEXT | |
+| token_count | INT | |
+| embedding | BLOB | float32, 768 chiều; NULL trong lúc xử lý |
+| embedding_model | VARCHAR(60) | không trộn hai model trong một truy vấn |
+
+## summaries
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| document_id | BIGINT | FK documents, CASCADE, UNIQUE (MVP: một bản) |
+| language | VARCHAR(2) | |
+| overview | TEXT | |
+| key_points | JSON | `[{point, pages[]}]` |
+| keywords | JSON | |
+| model, prompt_version | VARCHAR(60) | |
+| created_at | DATETIME(6) | |
+
+## chat_sessions
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| document_id | BIGINT | FK documents, CASCADE, UNIQUE (MVP: một phiên/tài liệu) |
+| created_at, updated_at | DATETIME(6) | |
+
+## chat_messages
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| session_id | BIGINT | FK chat_sessions, CASCADE |
+| role | VARCHAR(10) | `USER`, `ASSISTANT` |
+| content | TEXT | |
+| not_found | BOOLEAN | mặc định false |
+| created_at | DATETIME(6) | index (session_id, created_at) |
+
+## message_citations
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| message_id | BIGINT | FK chat_messages, CASCADE |
+| source_no | INT | số [n] trong câu trả lời |
+| document_id | BIGINT | FK documents, CASCADE |
+| page_number | INT | bản sao lúc trả lời |
+| excerpt | VARCHAR(300) | bản sao lúc trả lời |
+| score | DOUBLE | |
+
+Không trỏ tới `document_chunks`, vì xử lý lại sẽ xóa chunk mà trích dẫn cũ vẫn phải hiển thị.
+
+## ai_usage_logs
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| document_id | BIGINT | NULL, FK documents, **SET NULL** để thống kê không mất khi xóa tài liệu |
+| operation | VARCHAR(20) | `SUMMARY`, `CHAT`, `EMBEDDING` |
+| model | VARCHAR(60) | |
+| input_tokens, output_tokens, latency_ms | INT | |
+| status | VARCHAR(10) | `SUCCESS`, `ERROR` |
+| error_code | VARCHAR(40) | NULL |
+| created_at | DATETIME(6) | index (user_id, created_at) |
+
+## Giai đoạn Advanced (migration sau, không nằm trong V1)
+`tags`, `document_tags`, cột yêu thích, `chat_session_documents`, phạm vi phiên chat nhiều tài liệu, nhiều kiểu tóm tắt.

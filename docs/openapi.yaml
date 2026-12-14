@@ -1,0 +1,432 @@
+openapi: 3.0.3
+info:
+  title: Mini MyDocs API
+  version: 0.1.0
+  description: >
+    Bản nháp (T009), phạm vi MVP. Truy cập tài nguyên của người khác trả 404.
+    Access token gửi qua header Authorization; refresh token nằm trong cookie
+    httpOnly, SameSite=Strict tên refresh_token.
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, fullName, password]
+              properties:
+                email: { type: string, format: email }
+                fullName: { type: string, maxLength: 100 }
+                password: { type: string, minLength: 8, description: Có cả chữ và số }
+      responses:
+        "201": { description: Đã tạo, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { description: EMAIL_EXISTS }
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+        "401": { description: INVALID_CREDENTIALS (thông báo chung) }
+        "423": { description: ACCOUNT_LOCKED }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      responses:
+        "200": { description: Cấp token mới và thu hồi token cũ, content: { application/json: { schema: { $ref: "#/components/schemas/Token" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      responses:
+        "204": { description: Đã thu hồi refresh token }
+  /auth/me:
+    get:
+      tags: [Auth]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+
+  /profile:
+    get:
+      tags: [Profile]
+      responses:
+        "200": { description: Gồm cả dung lượng đã dùng và hạn mức, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } }
+    put:
+      tags: [Profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string, maxLength: 100 }
+                aiLanguage: { type: string, enum: [vi, en] }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } }
+  /profile/password:
+    put:
+      tags: [Profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        "204": { description: Đã đổi; thu hồi các refresh token khác }
+        "400": { $ref: "#/components/responses/Error" }
+  /profile/avatar:
+    get:
+      tags: [Profile]
+      responses:
+        "200": { description: Ảnh đại diện, content: { image/*: { schema: { type: string, format: binary } } } }
+        "404": { description: Chưa có ảnh }
+    post:
+      tags: [Profile]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: "JPG/PNG, tối đa 2 MB" }
+      responses:
+        "204": { description: Đã lưu }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /categories:
+    get:
+      tags: [Category]
+      responses:
+        "200":
+          description: Danh sách kèm số tài liệu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Category" } }
+                  uncategorizedCount: { type: integer }
+    post:
+      tags: [Category]
+      requestBody: { $ref: "#/components/requestBodies/Category" }
+      responses:
+        "201": { description: Đã tạo, content: { application/json: { schema: { $ref: "#/components/schemas/Category" } } } }
+        "409": { description: CATEGORY_NAME_EXISTS }
+        "422": { description: CATEGORY_LIMIT_REACHED (tối đa 50) }
+  /categories/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Category]
+      requestBody: { $ref: "#/components/requestBodies/Category" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Category" } } } }
+        "409": { description: CATEGORY_NAME_EXISTS }
+    delete:
+      tags: [Category]
+      responses:
+        "204": { description: Tài liệu chuyển về Chưa phân loại }
+
+  /documents:
+    get:
+      tags: [Document]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: categoryId, in: query, description: "id, hoặc none = Chưa phân loại", schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: page, in: query, schema: { type: integer, default: 0 } }
+        - { name: size, in: query, schema: { type: integer, default: 12, maximum: 100 } }
+        - { name: sort, in: query, description: "createdAt, title hoặc sizeBytes, kèm ,asc|desc", schema: { type: string, default: "createdAt,desc" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Document" } }
+                  page: { type: integer }
+                  size: { type: integer }
+                  totalItems: { type: integer }
+                  totalPages: { type: integer }
+    post:
+      tags: [Document]
+      description: Một file mỗi request; giao diện giới hạn 10 file mỗi lần chọn.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                categoryId: { type: integer }
+                allowDuplicate: { type: boolean, default: false }
+      responses:
+        "201": { description: Đã lưu; xử lý chạy nền, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+        "400": { description: INVALID_FILE_TYPE }
+        "409": { description: DUPLICATE_DOCUMENT }
+        "413": { description: FILE_TOO_LARGE }
+        "422": { description: STORAGE_QUOTA_EXCEEDED }
+  /documents/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Document]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Document]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, minLength: 1, maxLength: 255 }
+                categoryId: { type: integer, nullable: true, description: null = bỏ danh mục; không gửi = giữ nguyên }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+    delete:
+      tags: [Document]
+      responses:
+        "204": { description: Xóa dữ liệu rồi xóa file }
+  /documents/{id}/file:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Document]
+      parameters:
+        - { name: download, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "206": { description: Một phần (HTTP Range) }
+  /documents/{id}/reprocess:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Document]
+      responses:
+        "202": { description: Đã đưa vào hàng đợi }
+        "409": { description: INVALID_STATUS_TRANSITION }
+        "429": { description: REPROCESS_LIMIT (3 lần/giờ) }
+
+  /documents/{id}/summary:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Summary]
+      responses:
+        "200": { description: Bản đã lưu, content: { application/json: { schema: { $ref: "#/components/schemas/Summary" } } } }
+        "404": { description: SUMMARY_NOT_FOUND }
+    post:
+      tags: [Summary]
+      description: Tạo mới hoặc tạo lại (thay bản cũ).
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Summary" } } } }
+        "409": { description: DOCUMENT_NOT_READY }
+        "503": { description: AI_UNAVAILABLE }
+
+  /documents/{id}/chat:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Chat]
+      description: Phiên mặc định của tài liệu (tạo nếu chưa có) và lịch sử.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessionId: { type: integer }
+                  messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        "409": { description: DOCUMENT_NOT_READY }
+  /chat/sessions/{sid}/messages:
+    parameters:
+      - { name: sid, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200": { description: Câu trả lời kèm nguồn, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
+        "409": { description: DOCUMENT_NOT_READY }
+        "503": { description: AI_UNAVAILABLE }
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalDocuments: { type: integer }
+                  readyDocuments: { type: integer }
+                  failedDocuments: { type: integer }
+                  usedBytes: { type: integer }
+                  quotaBytes: { type: integer }
+                  byCategory:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        categoryId: { type: integer, nullable: true }
+                        name: { type: string }
+                        color: { type: string }
+                        count: { type: integer }
+                  recentDocuments: { type: array, items: { $ref: "#/components/schemas/Document" } }
+                  summaries30d: { type: integer }
+                  questions30d: { type: integer }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+  requestBodies:
+    Category:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, color]
+            properties:
+              name: { type: string, minLength: 1, maxLength: 50 }
+              color: { type: string, example: "#4F46E5" }
+  responses:
+    Error:
+      description: Lỗi theo định dạng chung
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string, description: Tiếng Việt, nêu nguyên nhân và cách khắc phục }
+        details: { type: object, nullable: true }
+        timestamp: { type: string, format: date-time }
+    Token:
+      type: object
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, example: 900 }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        fullName: { type: string }
+        hasAvatar: { type: boolean }
+    Profile:
+      allOf:
+        - { $ref: "#/components/schemas/User" }
+        - type: object
+          properties:
+            aiLanguage: { type: string, enum: [vi, en] }
+            usedBytes: { type: integer }
+            quotaBytes: { type: integer }
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        color: { type: string }
+        documentCount: { type: integer }
+    Status:
+      type: string
+      enum: [UPLOADED, PROCESSING, READY, FAILED]
+    Document:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        originalName: { type: string }
+        category: { allOf: [ { $ref: "#/components/schemas/Category" } ], nullable: true }
+        pageCount: { type: integer, nullable: true }
+        sizeBytes: { type: integer }
+        status: { $ref: "#/components/schemas/Status" }
+        errorCode: { type: string, nullable: true }
+        errorMessage: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    Summary:
+      type: object
+      properties:
+        language: { type: string }
+        overview: { type: string }
+        keyPoints:
+          type: array
+          items:
+            type: object
+            properties:
+              point: { type: string }
+              pages: { type: array, items: { type: integer } }
+        keywords: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+    Citation:
+      type: object
+      properties:
+        sourceNo: { type: integer }
+        documentId: { type: integer }
+        documentTitle: { type: string }
+        page: { type: integer }
+        excerpt: { type: string, maxLength: 300 }
+        score: { type: number }
+    Message:
+      type: object
+      properties:
+        messageId: { type: integer }
+        role: { type: string, enum: [USER, ASSISTANT] }
+        answer: { type: string, description: Nội dung tin nhắn (Markdown) }
+        notFound: { type: boolean }
+        citations: { type: array, items: { $ref: "#/components/schemas/Citation" } }
+        createdAt: { type: string, format: date-time }
