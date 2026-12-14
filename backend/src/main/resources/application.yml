@@ -14,6 +14,11 @@ spring:
       max-file-size: 20MB
       max-request-size: 21MB
 
+server:
+  tomcat:
+    # Đọc bỏ phần thừa khi file quá lớn để client nhận được lỗi 413 thay vì bị ngắt kết nối
+    max-swallow-size: 50MB
+
 management:
   endpoints:
     web:
