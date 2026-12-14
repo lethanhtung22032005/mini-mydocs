@@ -1,0 +1,4 @@
+# Đè lên cấu hình chính khi chạy test, để test không phụ thuộc .env trên máy
+app:
+  security:
+    jwt-secret: khoa-chi-dung-cho-test-khong-dung-that-0123456789
