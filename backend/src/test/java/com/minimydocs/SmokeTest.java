@@ -10,13 +10,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 
-// Chưa có MySQL (T013) nên tắt phần cấu hình database
-@SpringBootTest(properties = "spring.autoconfigure.exclude="
-        + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-        + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-        + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration")
+@SpringBootTest
 @AutoConfigureMockMvc
-class SmokeTest {
+class SmokeTest extends MySqlTest {
 
     @Autowired
     MockMvc mvc;
