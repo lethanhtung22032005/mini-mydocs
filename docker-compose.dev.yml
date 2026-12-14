@@ -1,0 +1,25 @@
+# MySQL cho môi trường dev. Chạy: docker compose -f docker-compose.dev.yml up -d
+name: minimydocs
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?thiếu DB_NAME trong .env}
+      MYSQL_USER: ${DB_USER:?thiếu DB_USER trong .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?thiếu DB_PASSWORD trong .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?thiếu DB_ROOT_PASSWORD trong .env}
+    # as_ci: không phân biệt hoa thường nhưng phân biệt dấu ("Toán" khác "Toan")
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_ci
+    ports:
+      - "127.0.0.1:${DB_PORT:-3308}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysql-data:

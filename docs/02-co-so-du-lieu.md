@@ -14,6 +14,8 @@ erDiagram
     users ||--o{ ai_usage_logs : generates
 ```
 
+Collation `utf8mb4_0900_as_ci`: không phân biệt hoa thường, có phân biệt dấu.
+
 Mọi bảng dùng `id BIGINT AUTO_INCREMENT` (trừ `login_attempts`). Thời gian là `DATETIME(6)`, lưu UTC.
 
 ## users
