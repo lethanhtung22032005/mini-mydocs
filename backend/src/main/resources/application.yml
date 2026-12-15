@@ -25,6 +25,8 @@ app:
     jwt-secret: ${JWT_SECRET:}
     access-token-ttl: 15m
     refresh-token-ttl: 7d
+    # Bật khi chạy sau HTTPS
+    refresh-cookie-secure: ${COOKIE_SECURE:false}
   storage:
     # Thư mục chứa PDF; mặc định là storage/ ở gốc dự án khi chạy từ backend/
     dir: ${STORAGE_DIR:../storage}

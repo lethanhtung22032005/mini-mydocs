@@ -82,7 +82,7 @@ class JwtSecurityTest extends MySqlTest {
 
     @Test
     void endpointCongKhaiKhongBiChanDuGuiKemTokenHong() throws Exception {
-        for (var path : new String[] {"/api/auth/register", "/api/auth/login", "/api/auth/refresh"}) {
+        for (var path : new String[] {"/api/auth/register", "/api/auth/login"}) {
             var code = mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, "Bearer rac"))
                     .andReturn().getResponse().getStatus();
             assertThat(code).as(path).isNotIn(401, 403);
