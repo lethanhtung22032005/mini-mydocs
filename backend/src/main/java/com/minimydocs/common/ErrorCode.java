@@ -20,6 +20,11 @@ public enum ErrorCode {
     EMAIL_EXISTS(HttpStatus.CONFLICT, "Email đã được sử dụng. Hãy đăng nhập hoặc dùng email khác."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không đúng."),
     ACCOUNT_LOCKED(HttpStatus.LOCKED, "Đăng nhập tạm khóa vì sai mật khẩu 5 lần. Hãy thử lại sau 15 phút."),
+    INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ file PDF. Hãy chọn file có đuôi .pdf và đúng định dạng PDF."),
+    DUPLICATE_DOCUMENT(HttpStatus.CONFLICT,
+            "Tài liệu đã tồn tại trong thư viện. Bạn có thể vẫn tải lên hoặc hủy."),
+    STORAGE_QUOTA_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Dung lượng lưu trữ không đủ (tối đa 500 MB mỗi tài khoản). Hãy xóa bớt tài liệu rồi thử lại."),
     PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,
             "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Hãy thử lại sau 15 phút.");
 
