@@ -279,4 +279,67 @@ class DocumentUploadApiTest extends MySqlTest {
         assertError(upload(a, "a.pdf", pdf(100, "x"), "categoryId", "abc"), 400, "BAD_REQUEST");
         assertNothingSaved(a);
     }
+
+    private java.util.List<MockHttpServletResponse> concurrently(int times, java.util.function.IntFunction<MockHttpServletResponse> call)
+            throws Exception {
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(times)) {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<MockHttpServletResponse>>();
+            for (var i = 0; i < times; i++) {
+                var n = i;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return call.apply(n);
+                }));
+            }
+            start.countDown();
+            var results = new java.util.ArrayList<MockHttpServletResponse>();
+            for (var f : futures) {
+                results.add(f.get());
+            }
+            return results;
+        }
+    }
+
+    private static MockHttpServletResponse unchecked(java.util.concurrent.Callable<MockHttpServletResponse> call) {
+        try {
+            return call.call();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void taiLenSongSongCungNoiDungChiMotCaiThanhCong() throws Exception {
+        var a = account();
+        var content = pdf(2000, "race-same");
+
+        var results = concurrently(8, n -> unchecked(() -> upload(a, "r" + n + ".pdf", content)));
+
+        assertThat(results).extracting(MockHttpServletResponse::getStatus)
+                .containsOnlyOnce(201).filteredOn(code -> code == 409).hasSize(7);
+        assertThat(documentCount(a)).isEqualTo(1);
+        assertThat(storedFileCount(a)).isEqualTo(1);
+    }
+
+    @Test
+    void taiLenSongSongKhongVuotHanMuc() throws Exception {
+        var a = account();
+        var filler = new Document();
+        filler.setUser(users.getReferenceById(a.id()));
+        filler.setTitle("f");
+        filler.setOriginalName("f.pdf");
+        filler.setStoragePath(a.id() + "/f.pdf");
+        filler.setSizeBytes(quota - 1000);
+        filler.setChecksumSha256("f".repeat(64));
+        documents.save(filler);
+
+        // Mỗi file 600 byte, khác nội dung nhau: chỉ vừa một file trong 1000 byte còn lại
+        var results = concurrently(8, n -> unchecked(() -> upload(a, "q" + n + ".pdf", pdf(600, "quota-" + n))));
+
+        assertThat(results).extracting(MockHttpServletResponse::getStatus)
+                .containsOnlyOnce(201).filteredOn(code -> code == 422).hasSize(7);
+        assertThat(documents.tongDungLuong(a.id())).isEqualTo(quota - 400);
+        assertThat(storedFileCount(a)).isEqualTo(1);
+    }
 }

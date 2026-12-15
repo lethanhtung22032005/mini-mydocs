@@ -12,14 +12,15 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Upload PDF (FR-UPL-02..05). Thứ tự kiểm tra: loại file, kích thước, danh mục, hạn mức, trùng.
- * Cố ý không dùng @Transactional ngoài: ghi file trước, bản ghi sau, lỗi DB thì xóa file vừa ghi.
- * Hai upload song song cùng chạm hạn mức có thể vượt nhẹ (chấp nhận được ở quy mô cá nhân).
+ * Upload PDF (FR-UPL-02..05). Thứ tự kiểm tra: loại file, kích thước, danh mục, rồi (trong một transaction đã khóa
+ * dòng người dùng) hạn mức và trùng. File ghi trong transaction; lỗi ở bất kỳ bước nào thì xóa file vừa ghi.
  */
 @Service
 public class DocumentService {
@@ -33,10 +34,13 @@ public class DocumentService {
     private final UserRepository users;
     private final OwnershipService ownership;
     private final StorageService storage;
+    private final TransactionTemplate transaction;
     private final long quotaBytes;
 
     DocumentService(DocumentRepository documents, UserRepository users, OwnershipService ownership,
-            StorageService storage, @Value("${app.storage.quota-bytes}") long quotaBytes) {
+            StorageService storage, TransactionTemplate transaction,
+            @Value("${app.storage.quota-bytes}") long quotaBytes) {
+        this.transaction = transaction;
         this.documents = documents;
         this.users = users;
         this.ownership = ownership;
@@ -53,32 +57,40 @@ public class DocumentService {
             throw new ApiException(ErrorCode.FILE_TOO_LARGE);
         }
         var category = categoryId == null ? null : ownership.category(categoryId, userId);
-        var used = documents.tongDungLuong(userId);
-        if (used + file.getSize() > quotaBytes) {
-            throw new ApiException(ErrorCode.STORAGE_QUOTA_EXCEEDED,
-                    Map.of("usedBytes", used, "quotaBytes", quotaBytes, "fileBytes", file.getSize()));
-        }
         var checksum = sha256(file);
-        if (!allowDuplicate) {
-            documents.findFirstByUserIdAndChecksumSha256(userId, checksum).ifPresent(existing -> {
-                throw new ApiException(ErrorCode.DUPLICATE_DOCUMENT,
-                        Map.of("documentId", existing.getId(), "title", existing.getTitle()));
-            });
-        }
-
         var base = name.substring(0, name.length() - EXTENSION.length()).strip();
-        var document = new Document();
-        document.setUser(users.getReferenceById(userId));
-        document.setCategory(category);
-        document.setTitle(base.isEmpty() ? "Tài liệu" : base);
-        document.setOriginalName(name);
-        document.setSizeBytes(file.getSize());
-        document.setChecksumSha256(checksum);
-        document.setStoragePath(store(userId, file));
+        var storedPath = new AtomicReference<String>();
         try {
-            return documents.save(document);
+            return transaction.execute(status -> {
+                // Khóa người dùng: hai upload song song không cùng qua kiểm tra hạn mức hay kiểm tra trùng
+                var owner = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+                var used = documents.tongDungLuong(userId);
+                if (used + file.getSize() > quotaBytes) {
+                    throw new ApiException(ErrorCode.STORAGE_QUOTA_EXCEEDED,
+                            Map.of("usedBytes", used, "quotaBytes", quotaBytes, "fileBytes", file.getSize()));
+                }
+                if (!allowDuplicate) {
+                    documents.findFirstByUserIdAndChecksumSha256(userId, checksum).ifPresent(existing -> {
+                        throw new ApiException(ErrorCode.DUPLICATE_DOCUMENT,
+                                Map.of("documentId", existing.getId(), "title", existing.getTitle()));
+                    });
+                }
+                var document = new Document();
+                document.setUser(owner);
+                document.setCategory(category);
+                document.setTitle(base.isEmpty() ? "Tài liệu" : base);
+                document.setOriginalName(name);
+                document.setSizeBytes(file.getSize());
+                document.setChecksumSha256(checksum);
+                storedPath.set(store(userId, file));
+                document.setStoragePath(storedPath.get());
+                return documents.saveAndFlush(document);
+            });
         } catch (RuntimeException e) {
-            storage.delete(document.getStoragePath());
+            // Rollback hoặc commit lỗi: file vừa ghi không còn bản ghi nào trỏ tới
+            if (storedPath.get() != null) {
+                storage.delete(storedPath.get());
+            }
             throw e;
         }
     }
