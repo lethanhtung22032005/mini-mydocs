@@ -25,6 +25,11 @@ Cần Java 21, Maven, MySQL 8. Docker dùng để chạy test (Testcontainers) v
 
 Kiểm tra: http://localhost:8080/actuator/health và http://localhost:8080/swagger-ui.html
 
+## Thử API bằng Postman
+
+Import `postman/mini-mydocs-auth.postman_collection.json`, chạy các request theo thứ tự (backend phải đang chạy).
+Hoặc: `npx newman run postman/mini-mydocs-auth.postman_collection.json`
+
 ## Chạy test backend
 
 ```bash
