@@ -4,6 +4,8 @@ import com.minimydocs.auth.UserRepository;
 import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
+import com.minimydocs.document.DocumentDtos.DocumentPage;
+import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -46,6 +49,13 @@ public class DocumentService {
         this.ownership = ownership;
         this.storage = storage;
         this.quotaBytes = quotaBytes;
+    }
+
+    @Transactional(readOnly = true)
+    public DocumentPage list(long userId, DocumentQuery query) {
+        var result = documents.findAll(query.specification(userId), query.pageable());
+        return new DocumentPage(result.map(DocumentResponse::of).getContent(), query.page(), query.size(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     public Document upload(long userId, MultipartFile file, Long categoryId, boolean allowDuplicate) {

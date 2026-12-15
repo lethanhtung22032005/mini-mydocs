@@ -1,6 +1,7 @@
 package com.minimydocs.document;
 
 import java.time.Instant;
+import java.util.List;
 
 /** Dữ liệu ra của API tài liệu. Không có storagePath hay SHA-256: không lộ nội bộ lưu trữ. */
 public final class DocumentDtos {
@@ -21,4 +22,6 @@ public final class DocumentDtos {
                     d.getCreatedAt());
         }
     }
+
+    public record DocumentPage(List<DocumentResponse> items, int page, int size, long totalItems, int totalPages) {}
 }

@@ -1106,6 +1106,146 @@
           }
         }
       ]
+    },
+    {
+      "name": "28. Danh sách tài liệu",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200, phân trang mặc định\", function () { pm.response.to.have.status(200); var j=pm.response.json(); pm.expect(j.size).to.eql(12); pm.expect(j.items.length).to.be.above(0); pm.expect(j.items[0]).to.not.have.property('storagePath'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29. Tìm, lọc, sắp xếp",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents?q=mau&status=UPLOADED&categoryId=none&sort=title,asc&size=5",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "mau"
+            },
+            {
+              "key": "status",
+              "value": "UPLOADED"
+            },
+            {
+              "key": "categoryId",
+              "value": "none"
+            },
+            {
+              "key": "sort",
+              "value": "title,asc"
+            },
+            {
+              "key": "size",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200, khớp bộ lọc\", function () { pm.response.to.have.status(200); var j=pm.response.json(); pm.expect(j.size).to.eql(5); j.items.forEach(function (d) { pm.expect(d.title).to.include('mau'); pm.expect(d.status).to.eql('UPLOADED'); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30. Danh sách với sort không hợp lệ",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents?sort=storagePath,asc",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ],
+          "query": [
+            {
+              "key": "sort",
+              "value": "storagePath,asc"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 VALIDATION_ERROR\", function () { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
