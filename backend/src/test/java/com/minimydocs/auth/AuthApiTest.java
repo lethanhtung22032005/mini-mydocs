@@ -1,11 +1,13 @@
 package com.minimydocs.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minimydocs.MySqlTest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +37,8 @@ class AuthApiTest extends MySqlTest {
     UserRepository users;
     @Autowired
     PasswordEncoder passwords;
+    @Autowired
+    LoginAttemptRepository attempts;
 
     // Database dùng chung giữa các test nên mỗi test tự dùng email riêng
     private static String newEmail() {
@@ -129,5 +133,107 @@ class AuthApiTest extends MySqlTest {
         assertError(register(newEmail(), "   ", PASSWORD), 400, "VALIDATION_ERROR");
         assertError(register(newEmail(), "a".repeat(101), PASSWORD), 400, "VALIDATION_ERROR");
         assertError(send(postJson("/api/auth/register", Map.of())), 400, "VALIDATION_ERROR");
+    }
+
+    private MockHttpServletResponse login(String email, String password) throws Exception {
+        return send(postJson("/api/auth/login", Map.of("email", email, "password", password)));
+    }
+
+    private String registered() throws Exception {
+        var email = newEmail();
+        register(email, "An", PASSWORD);
+        return email;
+    }
+
+    private void failLogins(String email, int times) throws Exception {
+        for (var i = 0; i < times; i++) {
+            assertError(login(email, "sai-mat-khau-1"), 401, "INVALID_CREDENTIALS");
+        }
+    }
+
+    @Test
+    void dangNhapTraAccessTokenVaCookieRefresh() throws Exception {
+        var email = registered();
+
+        var response = login(" " + email.toUpperCase() + " ", PASSWORD);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(body(response).path("expiresIn").asInt()).isEqualTo(900);
+        var bearer = "Bearer " + body(response).path("accessToken").asText();
+        // Đường dẫn không tồn tại: token hợp lệ thì qua được lớp bảo mật và nhận 404
+        assertThat(send(get("/api/khong-ton-tai").header("Authorization", bearer)).getStatus()).isEqualTo(404);
+        assertThat(response.getHeader("Set-Cookie"))
+                .startsWith("refresh_token=")
+                .contains("HttpOnly", "SameSite=Strict", "Path=/api/auth", "Max-Age=604800")
+                .doesNotContain("Secure");
+    }
+
+    @Test
+    void dangNhapSaiTraCungMotLoi() throws Exception {
+        var email = registered();
+
+        var wrongPassword = login(email, "sai-mat-khau-1");
+        var unknownEmail = login(newEmail(), PASSWORD);
+
+        assertError(wrongPassword, 401, "INVALID_CREDENTIALS");
+        assertError(unknownEmail, 401, "INVALID_CREDENTIALS");
+        assertThat(body(wrongPassword).path("message")).isEqualTo(body(unknownEmail).path("message"));
+        assertThat(wrongPassword.getHeader("Set-Cookie")).isNull();
+        assertError(login(email, "a1" + "x".repeat(98)), 401, "INVALID_CREDENTIALS");
+        assertError(login("a".repeat(300), PASSWORD), 400, "VALIDATION_ERROR");
+    }
+
+    @Test
+    void dangNhapSaiNamLanThiKhoaKeCaDungMatKhau() throws Exception {
+        for (var email : new String[] {registered(), newEmail()}) {
+            failLogins(email, 5);
+
+            assertError(login(email.toUpperCase(), PASSWORD), 423, "ACCOUNT_LOCKED");
+            var lock = attempts.findById(email).orElseThrow().getLockedUntil();
+            assertThat(lock).isBetween(Instant.now().plusSeconds(14 * 60), Instant.now().plusSeconds(15 * 60));
+        }
+    }
+
+    @Test
+    void dangNhapDuocSauKhiHetKhoaVaXoaBoDem() throws Exception {
+        var email = registered();
+        failLogins(email, 5);
+        var attempt = attempts.findById(email).orElseThrow();
+        attempt.setLockedUntil(Instant.now().minusSeconds(1));
+        attempts.save(attempt);
+
+        assertThat(login(email, PASSWORD).getStatus()).isEqualTo(200);
+        assertThat(attempts.findById(email)).isEmpty();
+    }
+
+    @Test
+    void dangNhapHetKhoaRoiSaiTiepThiDemLaiTuDau() throws Exception {
+        var email = registered();
+        failLogins(email, 5);
+        var attempt = attempts.findById(email).orElseThrow();
+        attempt.setLockedUntil(Instant.now().minusSeconds(1));
+        attempts.save(attempt);
+
+        failLogins(email, 5);
+        assertError(login(email, PASSWORD), 423, "ACCOUNT_LOCKED");
+    }
+
+    @Test
+    void dangNhapDungGiuaChungThiDemLai() throws Exception {
+        var email = registered();
+        failLogins(email, 4);
+        assertThat(login(email, PASSWORD).getStatus()).isEqualTo(200);
+
+        failLogins(email, 5);
+    }
+
+    @Test
+    void doanMatKhauSongSongChiDuocNamLan() throws Exception {
+        var email = registered();
+
+        var statuses = concurrently(10, () -> login(email, "sai-mat-khau-1").getStatus());
+
+        assertThat(statuses).filteredOn(s -> s == 401).hasSize(5);
+        assertThat(statuses).filteredOn(s -> s == 423).hasSize(5);
     }
 }

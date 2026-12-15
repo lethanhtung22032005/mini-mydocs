@@ -23,6 +23,15 @@ public final class AuthDtos {
         }
     }
 
+    public record LoginRequest(@NotBlank @Size(max = 255) String email, @NotBlank String password) {
+
+        public LoginRequest {
+            email = email == null ? null : email.strip();
+        }
+    }
+
+    public record TokenResponse(String accessToken, long expiresIn) {}
+
     public record UserResponse(long id, String email, String fullName, boolean hasAvatar) {
 
         static UserResponse of(User user) {

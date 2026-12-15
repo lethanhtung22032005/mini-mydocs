@@ -17,7 +17,9 @@ public enum ErrorCode {
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Định dạng dữ liệu gửi lên không được hỗ trợ."),
     FILE_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "File vượt quá 20 MB. Hãy nén hoặc tách file rồi tải lại."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi. Vui lòng thử lại sau."),
-    EMAIL_EXISTS(HttpStatus.CONFLICT, "Email đã được sử dụng. Hãy đăng nhập hoặc dùng email khác.");
+    EMAIL_EXISTS(HttpStatus.CONFLICT, "Email đã được sử dụng. Hãy đăng nhập hoặc dùng email khác."),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không đúng."),
+    ACCOUNT_LOCKED(HttpStatus.LOCKED, "Đăng nhập tạm khóa vì sai mật khẩu 5 lần. Hãy thử lại sau 15 phút.");
 
     private final HttpStatus status;
     private final String message;
