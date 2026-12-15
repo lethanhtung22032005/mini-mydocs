@@ -13,8 +13,7 @@ public final class AuthDtos {
     public record RegisterRequest(
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(max = 100) String fullName,
-            // Có cả chữ và số (FR-AUTH-01); (?U) để chữ có dấu cũng là chữ
-            @NotBlank @Size(min = 8) @Pattern(regexp = "(?sU)(?=.*\\p{L})(?=.*\\d).*", message = "{password.weak}")
+            @NotBlank @Size(min = 8) @Pattern(regexp = PasswordRules.LETTER_AND_DIGIT, message = "{password.weak}")
             String password) {
 
         public RegisterRequest {
@@ -23,7 +22,11 @@ public final class AuthDtos {
         }
     }
 
-    public record LoginRequest(@NotBlank @Size(max = 255) String email, @NotBlank String password) {
+    /**
+     * Email phải đúng định dạng (có "@"): khóa đếm lần thử của đổi mật khẩu ("pw:{id}") không có "@"
+     * nên không ai gọi tới được qua đăng nhập để khóa người khác.
+     */
+    public record LoginRequest(@NotBlank @Email @Size(max = 255) String email, @NotBlank String password) {
 
         public LoginRequest {
             email = email == null ? null : email.strip();
