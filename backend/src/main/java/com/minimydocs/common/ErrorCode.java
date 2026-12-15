@@ -25,6 +25,9 @@ public enum ErrorCode {
             "Tài liệu đã tồn tại trong thư viện. Bạn có thể vẫn tải lên hoặc hủy."),
     STORAGE_QUOTA_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY,
             "Dung lượng lưu trữ không đủ (tối đa 500 MB mỗi tài khoản). Hãy xóa bớt tài liệu rồi thử lại."),
+    CATEGORY_NAME_EXISTS(HttpStatus.CONFLICT, "Tên danh mục đã tồn tại. Hãy chọn tên khác."),
+    CATEGORY_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Bạn đã đạt tối đa 50 danh mục. Hãy xóa bớt danh mục không dùng rồi thử lại."),
     PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,
             "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Hãy thử lại sau 15 phút.");
 

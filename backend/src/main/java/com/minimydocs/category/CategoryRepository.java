@@ -12,5 +12,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     boolean existsByUserIdAndName(Long userId, String name);
 
+    boolean existsByUserIdAndNameAndIdNot(Long userId, String name, Long id);
+
     long countByUserId(Long userId);
 }
