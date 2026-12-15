@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.minimydocs.MySqlTest;
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,8 @@ class AuthApiTest extends MySqlTest {
     PasswordEncoder passwords;
     @Autowired
     LoginAttemptRepository attempts;
+    @Autowired
+    TokenService tokens;
 
     // Database dùng chung giữa các test nên mỗi test tự dùng email riêng
     private static String newEmail() {
@@ -235,5 +238,80 @@ class AuthApiTest extends MySqlTest {
 
         assertThat(statuses).filteredOn(s -> s == 401).hasSize(5);
         assertThat(statuses).filteredOn(s -> s == 423).hasSize(5);
+    }
+
+    private Cookie loginCookie(String email) throws Exception {
+        return login(email, PASSWORD).getCookie("refresh_token");
+    }
+
+    private MockHttpServletResponse refresh(Cookie cookie) throws Exception {
+        var request = post("/api/auth/refresh");
+        return send(cookie == null ? request : request.cookie(cookie));
+    }
+
+    @Test
+    void refreshCapTokenMoiVaThuHoiTokenCu() throws Exception {
+        var old = loginCookie(registered());
+
+        var response = refresh(old);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(body(response).path("accessToken").asText()).isNotEmpty();
+        assertThat(body(response).path("expiresIn").asInt()).isEqualTo(900);
+        var next = response.getCookie("refresh_token");
+        assertThat(next.getValue()).isNotEqualTo(old.getValue());
+        assertThat(response.getHeader("Set-Cookie")).contains("HttpOnly", "SameSite=Strict", "Path=/api/auth");
+        assertError(refresh(old), 401, "UNAUTHORIZED");
+        assertThat(refresh(next).getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void refreshKhongBiChanBoiAccessTokenHong() throws Exception {
+        var cookie = loginCookie(registered());
+
+        var response = send(post("/api/auth/refresh").cookie(cookie).header("Authorization", "Bearer rac"));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void refreshKhongCoCookieTra401() throws Exception {
+        assertError(refresh(null), 401, "UNAUTHORIZED");
+    }
+
+    @Test
+    void dangXuatThuHoiRefreshTokenVaXoaCookie() throws Exception {
+        var email = registered();
+        var session = login(email, PASSWORD);
+        var cookie = session.getCookie("refresh_token");
+        var bearer = "Bearer " + body(session).path("accessToken").asText();
+
+        var response = send(post("/api/auth/logout").header("Authorization", bearer).cookie(cookie));
+
+        assertThat(response.getStatus()).isEqualTo(204);
+        assertThat(response.getHeader("Set-Cookie"))
+                .startsWith("refresh_token=;")
+                .contains("Max-Age=0", "Path=/api/auth");
+        assertError(refresh(cookie), 401, "UNAUTHORIZED");
+    }
+
+    @Test
+    void meTraThongTinNguoiDangNhap() throws Exception {
+        var email = registered();
+        var bearer = "Bearer " + body(login(email, PASSWORD)).path("accessToken").asText();
+
+        var response = send(get("/api/auth/me").header("Authorization", bearer));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(body(response).path("email").asText()).isEqualTo(email);
+        assertThat(body(response).path("fullName").asText()).isEqualTo("An");
+        assertThat(body(response).size()).isEqualTo(4);
+    }
+
+    @Test
+    void meCuaTaiKhoanKhongConTra401() throws Exception {
+        var bearer = "Bearer " + tokens.accessToken(Long.MAX_VALUE);
+
+        assertError(send(get("/api/auth/me").header("Authorization", bearer)), 401, "UNAUTHORIZED");
     }
 }

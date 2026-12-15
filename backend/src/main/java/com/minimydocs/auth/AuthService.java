@@ -79,6 +79,11 @@ public class AuthService {
         return user;
     }
 
+    /** Token còn hạn nhưng tài khoản đã mất thì coi như chưa đăng nhập. */
+    public User get(long userId) {
+        return users.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+    }
+
     private static boolean tooLong(String password) {
         return password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES;
     }
