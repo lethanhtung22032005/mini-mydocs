@@ -150,7 +150,7 @@ class RepositoryTest extends MySqlTest {
         summaries.save(summary);
         docLaiTuDb();
 
-        assertThat(chunks.findByDocumentIdOrderByChunkIndex(taiLieu.getId()))
+        assertThat(chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(taiLieu.getId(), chu.getId()))
                 .singleElement()
                 .satisfies(c -> assertThat(c.getEmbedding()).containsExactly(vector));
         Summary s = summaries.findByDocumentIdAndDocumentUserId(taiLieu.getId(), chu.getId()).orElseThrow();
@@ -184,10 +184,10 @@ class RepositoryTest extends MySqlTest {
 
         assertThat(sessions.findByDocumentIdAndUserId(taiLieu.getId(), chu.getId())).isPresent();
         assertThat(sessions.findByIdAndUserId(phien.getId(), nguoiKhac.getId())).isEmpty();
-        assertThat(messages.findBySessionIdOrderByCreatedAtAscIdAsc(phien.getId()))
+        assertThat(messages.findBySessionIdAndSessionUserIdOrderByCreatedAtAscIdAsc(phien.getId(), chu.getId()))
                 .singleElement()
                 .satisfies(m -> assertThat(m.isNotFound()).isFalse());
-        assertThat(citations.findByMessageIdInOrderBySourceNo(List.of(tin.getId())))
+        assertThat(citations.findByMessageIdInAndMessageSessionUserIdOrderBySourceNo(List.of(tin.getId()), chu.getId()))
                 .singleElement()
                 .satisfies(c -> assertThat(c.getPageNumber()).isEqualTo(3));
     }

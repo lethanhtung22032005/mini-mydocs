@@ -5,7 +5,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Long> {
-    List<DocumentChunk> findByDocumentIdOrderByChunkIndex(Long documentId);
+    List<DocumentChunk> findByDocumentIdAndDocumentUserIdOrderByChunkIndex(Long documentId, Long userId);
 
     void deleteByDocumentId(Long documentId);
 }
