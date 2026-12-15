@@ -22,7 +22,11 @@ public final class AuthDtos {
         }
     }
 
-    public record LoginRequest(@NotBlank @Size(max = 255) String email, @NotBlank String password) {
+    /**
+     * Email phải đúng định dạng (có "@"): khóa đếm lần thử của đổi mật khẩu ("pw:{id}") không có "@"
+     * nên không ai gọi tới được qua đăng nhập để khóa người khác.
+     */
+    public record LoginRequest(@NotBlank @Email @Size(max = 255) String email, @NotBlank String password) {
 
         public LoginRequest {
             email = email == null ? null : email.strip();

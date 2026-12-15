@@ -259,4 +259,28 @@ class ProfileApiTest extends MySqlTest {
         assertThat(as(b, get("/api/profile/avatar")).getStatus()).isEqualTo(404);
         assertThat(body(as(b, get("/api/profile"))).path("hasAvatar").asBoolean()).isFalse();
     }
+
+    @Test
+    void ngoaiNguoiKhongKhoaDuocDoiMatKhauCuaNguoiKhacQuaEndpointDangNhap() throws Exception {
+        var victim = register();
+        var victimId = users.findByEmail(victim.email()).orElseThrow().getId();
+
+        for (var i = 0; i < 6; i++) {
+            var response = send(jsonRequest(post("/api/auth/login"),
+                    Map.of("email", "pw:" + victimId, "password", "bat-ky-1")));
+            assertError(response, 400, "VALIDATION_ERROR");
+        }
+
+        assertThat(changePassword(victim, PASSWORD, "Matkhaumoi456", null).getStatus()).isEqualTo(204);
+    }
+
+    @Test
+    void avatarKhongPhaiMultipartTra400ChuKhongPhai500() throws Exception {
+        var s = register();
+
+        assertError(as(s, post("/api/profile/avatar").contentType(MediaType.APPLICATION_JSON).content("{}")),
+                400, "BAD_REQUEST");
+        assertError(as(s, post("/api/profile/avatar").contentType(MediaType.TEXT_PLAIN).content("x")),
+                400, "BAD_REQUEST");
+    }
 }
