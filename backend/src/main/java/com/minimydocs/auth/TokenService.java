@@ -84,6 +84,12 @@ public class TokenService {
         find(refreshToken).ifPresent(t -> refreshTokens.revokeIfActive(t.getId(), Instant.now()));
     }
 
+    /** Đổi mật khẩu: thu hồi mọi phiên khác, giữ phiên có refresh token `keep` (null thì thu hồi hết). */
+    @Transactional
+    public void revokeOthers(long userId, String keep) {
+        refreshTokens.revokeAllExcept(userId, keep == null ? "" : hash(keep), Instant.now());
+    }
+
     private Optional<RefreshToken> find(String refreshToken) {
         return refreshToken == null ? Optional.empty() : refreshTokens.findByTokenHash(hash(refreshToken));
     }

@@ -15,4 +15,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.id = :id and t.revokedAt is null")
     int revokeIfActive(@Param("id") Long id, @Param("now") Instant now);
+
+    /** Thu hồi mọi token còn hiệu lực của người dùng, trừ token có hash `keepHash` ("" nếu không giữ token nào). */
+    @Modifying
+    @Query("update RefreshToken t set t.revokedAt = :now"
+            + " where t.user.id = :userId and t.revokedAt is null and t.tokenHash <> :keepHash")
+    int revokeAllExcept(@Param("userId") Long userId, @Param("keepHash") String keepHash, @Param("now") Instant now);
 }

@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class LocalStorageService implements StorageService {
 
+    private static final Pattern EXTENSION = Pattern.compile("[a-z0-9]{1,10}");
+
     private final Path root;
 
     // Nhận String: để Spring tự đổi sang Path thì đường dẫn "../storage" bị Tomcat hiểu nhầm và từ chối
@@ -26,8 +29,11 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
-    public String store(long userId, InputStream content) {
-        var path = userId + "/" + UUID.randomUUID() + ".pdf";
+    public String store(long userId, InputStream content, String extension) {
+        if (!EXTENSION.matcher(extension).matches()) {
+            throw new IllegalArgumentException("Đuôi file không hợp lệ");
+        }
+        var path = userId + "/" + UUID.randomUUID() + "." + extension;
         var target = resolve(path);
         try {
             Files.createDirectories(target.getParent());

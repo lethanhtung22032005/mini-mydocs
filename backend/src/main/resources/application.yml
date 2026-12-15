@@ -30,6 +30,8 @@ app:
   storage:
     # Thư mục chứa PDF; mặc định là storage/ ở gốc dự án khi chạy từ backend/
     dir: ${STORAGE_DIR:../storage}
+    # Hạn mức lưu trữ mỗi người dùng: 500 MB (AS-07)
+    quota-bytes: 524288000
 
 management:
   endpoints:

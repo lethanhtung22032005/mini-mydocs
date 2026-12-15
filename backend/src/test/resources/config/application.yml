@@ -2,3 +2,6 @@
 app:
   security:
     jwt-secret: khoa-chi-dung-cho-test-khong-dung-that-0123456789
+  storage:
+    # Test không được ghi vào thư mục storage thật của dự án
+    dir: ${java.io.tmpdir}/minimydocs-test-storage

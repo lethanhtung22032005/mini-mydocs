@@ -19,7 +19,9 @@ public enum ErrorCode {
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống gặp lỗi. Vui lòng thử lại sau."),
     EMAIL_EXISTS(HttpStatus.CONFLICT, "Email đã được sử dụng. Hãy đăng nhập hoặc dùng email khác."),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không đúng."),
-    ACCOUNT_LOCKED(HttpStatus.LOCKED, "Đăng nhập tạm khóa vì sai mật khẩu 5 lần. Hãy thử lại sau 15 phút.");
+    ACCOUNT_LOCKED(HttpStatus.LOCKED, "Đăng nhập tạm khóa vì sai mật khẩu 5 lần. Hãy thử lại sau 15 phút."),
+    PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,
+            "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Hãy thử lại sau 15 phút.");
 
     private final HttpStatus status;
     private final String message;

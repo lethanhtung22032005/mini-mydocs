@@ -101,4 +101,16 @@ class LocalStorageServiceTest {
         }
         assertThat(outside).exists();
     }
+
+    @Test
+    void luuVoiDuoiTuyChonVaTuChoiDuoiLa() throws IOException {
+        var path = storage.store(7, bytes("png"), "png");
+
+        assertThat(path).matches("7/[0-9a-f-]{36}\\.png");
+        assertThat(Files.readString(root.resolve(path))).isEqualTo("png");
+        for (var bad : new String[] {"", "../x", "p/ng", "PNG", "a.b"}) {
+            assertThatThrownBy(() -> storage.store(7, bytes("x"), bad))
+                    .as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }

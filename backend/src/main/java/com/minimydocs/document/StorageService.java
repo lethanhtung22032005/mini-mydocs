@@ -7,7 +7,12 @@ import org.springframework.core.io.Resource;
 public interface StorageService {
 
     /** Trả về đường dẫn tương đối {userId}/{uuid}.pdf để ghi vào documents.storage_path. */
-    String store(long userId, InputStream content);
+    default String store(long userId, InputStream content) {
+        return store(userId, content, "pdf");
+    }
+
+    /** Như trên nhưng với đuôi tùy chọn (chữ thường và số, ví dụ "png"), dùng cho ảnh đại diện. */
+    String store(long userId, InputStream content, String extension);
 
     Resource load(String path);
 
