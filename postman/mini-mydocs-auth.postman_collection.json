@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Mini MyDocs – Auth và Profile (T019, T021)",
+    "name": "Mini MyDocs – Auth, Profile, Upload (T019, T021, T022)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Chạy theo thứ tự. Cần backend ở baseUrl. Cookie refresh_token do Postman tự giữ. Tải ảnh đại diện (POST /profile/avatar, multipart, trường file) thử tay trong Postman: chọn file JPG/PNG ≤ 2 MB."
+    "description": "Chạy theo thứ tự. Cần backend ở baseUrl. Cookie refresh_token do Postman tự giữ. Tải ảnh đại diện (POST /profile/avatar, multipart, trường file) thử tay trong Postman: chọn file JPG/PNG ≤ 2 MB. Chạy newman từ thư mục gốc dự án (để tìm postman/mau.pdf): npx newman run postman/mini-mydocs-auth.postman_collection.json --working-dir ."
   },
   "item": [
     {
@@ -704,6 +704,152 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Tải PDF lên",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "postman/mau.pdf"
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 UPLOADED\", function () { pm.response.to.have.status(201); var j=pm.response.json(); pm.expect(j.status).to.eql('UPLOADED'); pm.expect(j.title).to.eql('mau'); pm.expect(j).to.not.have.property('storagePath'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Tải lại cùng file (trùng)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "postman/mau.pdf"
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 DUPLICATE_DOCUMENT\", function () { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('DUPLICATE_DOCUMENT'); pm.expect(pm.response.json().details.title).to.eql('mau'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Vẫn tải lên (allowDuplicate=true)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "postman/mau.pdf"
+            },
+            {
+              "key": "allowDuplicate",
+              "value": "true",
+              "type": "text"
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", function () { pm.response.to.have.status(201); });"
             ]
           }
         }
