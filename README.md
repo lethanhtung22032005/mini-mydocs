@@ -60,6 +60,19 @@ Import `postman/mini-mydocs-auth.postman_collection.json`, chạy các request t
 Hoặc, từ thư mục gốc dự án: `npx newman run postman/mini-mydocs-auth.postman_collection.json --working-dir .`
 Đổi cổng: thêm `--env-var "baseUrl=http://localhost:8089/api"`.
 
+## Chạy giao diện (dev)
+
+Cần Node 24. Backend chạy trước.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+npm test && npm run lint && npm run build
+```
+
+Máy chủ dev chuyển tiếp `/api` tới `http://localhost:8080`; đổi bằng `API_TARGET` trong `frontend/.env.local`.
+
 ## Chạy test backend
 
 ```bash
