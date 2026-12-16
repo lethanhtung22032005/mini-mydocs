@@ -20,10 +20,12 @@ import org.springframework.ai.chat.prompt.Prompt;
 class AnswerGeneratorTest {
 
     final ChatModel chat = mock(ChatModel.class);
+    final ChatStream streaming = mock(ChatStream.class);
+    int closed;
     final List<String> prompts = new ArrayList<>();
 
     private AnswerGenerator generator(String key) {
-        return new AnswerGenerator(chat, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-x",
+        return new AnswerGenerator(chat, streaming, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-x",
                 mock(AiUsageRecorder.class));
     }
 
@@ -76,5 +78,87 @@ class AnswerGeneratorTest {
         answers("{}");
         assertThatThrownBy(() -> generator("k").answer("q", List.of("x"), List.of(), "vi"))
                 .isInstanceOf(AiUnavailableException.class);
+    }
+
+    private void streams(String... parts) {
+        chunks("STOP", parts);
+    }
+
+    private void chunks(String finishReason, String... parts) {
+        var list = new ArrayList<ChatStream.Chunk>();
+        for (int i = 0; i < parts.length; i++) {
+            list.add(new ChatStream.Chunk(parts[i], 5, i + 1, i == parts.length - 1 ? finishReason : null));
+        }
+        when(streaming.open(any(), any())).thenReturn(response(list.iterator()));
+    }
+
+    private ChatStream.Response response(java.util.Iterator<ChatStream.Chunk> chunks) {
+        return new ChatStream.Response() {
+            @Override
+            public java.util.Iterator<ChatStream.Chunk> iterator() {
+                return chunks;
+            }
+
+            @Override
+            public void close() {
+                closed++;
+            }
+        };
+    }
+
+    @Test
+    void dongTraVeTungPhanVaNguyenVan() {
+        streams("Mười hai ", "tháng [1].");
+        var deltas = new ArrayList<String>();
+
+        var result = generator("k").stream("Bao lâu?", List.of("x"), List.of(), "vi", deltas::add);
+
+        assertThat(deltas).containsExactly("Mười hai ", "tháng [1].");
+        assertThat(result).isEqualTo(new AnswerGenerator.Answer("Mười hai tháng [1].", List.of(), false));
+        assertThat(closed).isEqualTo(1);
+    }
+
+    @Test
+    void dauHieuKhongTimThayKhongLoRaNgoai() {
+        streams(" KHONG_", "TIM_", "THAY");
+        var deltas = new ArrayList<String>();
+
+        assertThat(generator("k").stream("q", List.of("x"), List.of(), "vi", deltas::add).notFound()).isTrue();
+        assertThat(deltas).isEmpty();
+
+        streams("KHO", " hàng ở tầng 2 [1]");
+        assertThat(generator("k").stream("q", List.of("x"), List.of(), "vi", deltas::add).notFound()).isFalse();
+        assertThat(String.join("", deltas)).isEqualTo("KHO hàng ở tầng 2 [1]");
+    }
+
+    @Test
+    void dongLoiRongHoacBiCatThiBaoKhongKhaDung() {
+        when(streaming.open(any(), any())).thenThrow(new IllegalStateException("503"));
+        assertStreamUnavailable("k");
+
+        org.mockito.Mockito.reset(streaming);
+        streams("", "  ");
+        assertStreamUnavailable("k");
+
+        for (var reason : new String[] {"MAX_TOKENS", "SAFETY", null}) {
+            chunks(reason, "Một nửa câu");
+            assertStreamUnavailable("k");
+        }
+        assertStreamUnavailable("");
+    }
+
+    private void assertStreamUnavailable(String key) {
+        assertThatThrownBy(() -> generator(key).stream("q", List.of("x"), List.of(), "vi", d -> {}))
+                .isInstanceOf(AiUnavailableException.class);
+    }
+
+    @Test
+    void nguoiNhanBoNgangThiDongKetNoiVaGiuNguyenLoi() {
+        streams("a ", "b ", "c");
+        var gone = new java.util.concurrent.CancellationException("đã ngắt");
+
+        assertThatThrownBy(() -> generator("k").stream("q", List.of("x"), List.of(), "vi", d -> { throw gone; }))
+                .isSameAs(gone);
+        assertThat(closed).isEqualTo(1);
     }
 }

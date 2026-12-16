@@ -296,6 +296,25 @@ paths:
         "409": { description: DOCUMENT_NOT_READY }
         "503": { description: AI_UNAVAILABLE }
 
+  /chat/sessions/{sid}/messages/stream:
+    parameters:
+      - { name: sid, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "200": { description: "Sự kiện delta, done, error (xem 04-rag.md)", content: { text/event-stream: { schema: { type: string } } } }
+        "404": { description: NOT_FOUND }
+        "409": { description: DOCUMENT_NOT_READY }
+
   /dashboard:
     get:
       tags: [Dashboard]
