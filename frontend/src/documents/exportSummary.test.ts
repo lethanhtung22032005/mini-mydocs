@@ -28,7 +28,24 @@ describe('Xuất bản tóm tắt', () => {
     expect(text).toContain('(trang 2, 4)\n  - Đáp án: Duy nhất')
     expect(text).toContain('Từ khóa: khóa, giao dịch')
     expect(text).toContain('Ôn \\<b\\>chương\\</b\\> 1 \\# không phải tiêu đề')
-    expect(text).toContain('!\\[x\\](http://xau)')
+    expect(text).toContain('!\\[x\\](http:\u200B//xau)')
+  })
+
+  it('chữ của AI không thành liên kết tự động và không phá cấu trúc file', () => {
+    const made = (overview: string) => toMarkdown({ ...sheet, summary: { ...sheet.summary, overview } })
+    const links = made('Xem http://xau.vn, https://a.b, www.xau.vn và ke@xau.vn')
+    expect(links).not.toMatch(/:\/\/|www\.|e@x/)
+    for (const [start, escaped] of [
+      ['~~~ nuốt phần sau', '\\~\\~\\~ nuốt'],
+      ['--- kẻ ngang', '\\--- kẻ'],
+      ['- gạch đầu dòng', '\\- gạch'],
+      ['+ cộng', '\\+ cộng'],
+      ['=== gạch dưới', '\\=== gạch'],
+      ['1. đánh số', '1\\. đánh'],
+      ['2) đánh số', '2\\) đánh'],
+    ]) {
+      expect(made(`  ${start}`)).toContain(`\n\n${escaped}`)
+    }
   })
 
   it('tên file bỏ đuôi pdf và ký tự không hợp lệ', () => {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
-import { downloadMarkdown, printSummary } from './exportSummary'
+import { downloadMarkdown, printSummary, removePrintSheet } from './exportSummary'
 import { inFlight } from './inFlight'
 import type { Summary } from './summaryTypes'
 
@@ -135,6 +135,9 @@ function SummaryView({
   const [busy, setBusy] = useState(() => Boolean(generating.get(key)))
   const [version, setVersion] = useState(0)
   const url = `/documents/${documentId}/summary`
+
+  // không để trang in ở lại cho trang khác hay người đăng nhập sau, kể cả khi không có sự kiện afterprint
+  useEffect(() => removePrintSheet, [])
 
   useEffect(() => {
     let current = true

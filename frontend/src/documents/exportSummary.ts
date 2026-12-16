@@ -5,7 +5,18 @@ export type Sheet = { title: string; heading: string; summary: Summary }
 const created = (s: Summary) => new Date(s.createdAt).toLocaleString('vi-VN')
 
 /** Chữ do AI viết chỉ là chữ: không được thành tiêu đề, liên kết, ảnh hay thẻ HTML. */
-const plain = (text: string) => text.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>#|]/g, '\\$&')
+const plain = (text: string) =>
+  text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[\\`*_[\]<>#|~]/g, '\\$&')
+    // đầu đoạn không được thành danh sách hay đường kẻ
+    .replace(/^[-+=]/, '\\$&')
+    .replace(/^(\d+)([.)])/, '$1\\$2')
+    // ký tự vô hình để trình xem không tự biến địa chỉ, email thành liên kết
+    .replace(/:\/\//g, ':\u200B//')
+    .replace(/www\./gi, (www) => `${www.slice(0, 3)}\u200B.`)
+    .replace(/@/g, '\u200B@')
 
 const points = (s: Summary) => (s.keyPoints.some((k) => k.answer) ? 'Câu hỏi' : 'Ý chính')
 
@@ -48,9 +59,11 @@ const element = (tag: string, text = '', ...children: Node[]) => {
   return node
 }
 
+export const removePrintSheet = () => document.querySelectorAll('.print-sheet').forEach((old) => old.remove())
+
 /** PDF qua hộp thoại in của trình duyệt ("Lưu dưới dạng PDF"): đủ mọi chữ mà không cần đóng gói font. */
 export function printSummary({ title, heading, summary }: Sheet) {
-  document.querySelectorAll('.print-sheet').forEach((old) => old.remove())
+  removePrintSheet()
   const items = summary.keyPoints.map(({ point, pages, answer }) => {
     const item = element('li', pages.length ? `${point} (trang ${pages.join(', ')})` : point)
     if (answer) item.append(element('div', `Đáp án: ${answer}`))

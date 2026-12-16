@@ -165,4 +165,14 @@ describe('Tóm tắt AI', () => {
     window.dispatchEvent(new Event('afterprint'))
     print.mockRestore()
   })
+
+  it('rời trang thì bỏ trang in dù trình duyệt không báo in xong', async () => {
+    replies.GET = [{ status: 200, data: summary('Bản cũ') }]
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    const view = open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất PDF' }))
+    view.unmount()
+    expect(document.querySelector('.print-sheet')).toBeNull()
+    print.mockRestore()
+  })
 })
