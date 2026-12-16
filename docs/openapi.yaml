@@ -249,16 +249,41 @@ paths:
       - { $ref: "#/components/parameters/Id" }
     get:
       tags: [Summary]
+      parameters:
+        - { name: style, in: query, schema: { type: string, enum: [KEY_POINTS, BRIEF, DETAILED, QUIZ], default: KEY_POINTS } }
+        - { name: from, in: query, schema: { type: integer }, description: Trang đầu; bỏ trống cả from và to là cả tài liệu }
+        - { name: to, in: query, schema: { type: integer } }
       responses:
         "200": { description: Bản đã lưu, content: { application/json: { schema: { $ref: "#/components/schemas/Summary" } } } }
         "404": { description: SUMMARY_NOT_FOUND }
     post:
       tags: [Summary]
-      description: Tạo mới hoặc tạo lại (thay bản cũ).
+      description: Tạo mới, hoặc tạo lại và thay bản cùng kiểu, cùng khoảng trang. Không gửi body là KEY_POINTS cả tài liệu.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                style: { type: string, enum: [KEY_POINTS, BRIEF, DETAILED, QUIZ] }
+                pageFrom: { type: integer }
+                pageTo: { type: integer }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Summary" } } } }
         "409": { description: DOCUMENT_NOT_READY }
+        "400": { description: VALIDATION_ERROR (kiểu hoặc khoảng trang sai) }
         "503": { description: AI_UNAVAILABLE }
+
+  /documents/{id}/summaries:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Summary]
+      description: Các bản đã lưu (style, pageFrom, pageTo, createdAt), mới nhất trước. pageFrom = pageTo = 0 là cả tài liệu.
+      responses:
+        "200": { description: OK }
+        "404": { description: NOT_FOUND }
 
   /documents/{id}/chat:
     parameters:
@@ -477,6 +502,10 @@ components:
             properties:
               point: { type: string }
               pages: { type: array, items: { type: integer } }
+              answer: { type: string, description: Chỉ có ở kiểu QUIZ }
+        style: { type: string, enum: [KEY_POINTS, BRIEF, DETAILED, QUIZ] }
+        pageFrom: { type: integer }
+        pageTo: { type: integer }
         keywords: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
     Citation:

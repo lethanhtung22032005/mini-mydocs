@@ -5,27 +5,138 @@ import { apiError, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
 import { inFlight } from './inFlight'
 
+type Style = 'KEY_POINTS' | 'BRIEF' | 'DETAILED' | 'QUIZ'
+type Variant = { style: Style; pageFrom: number; pageTo: number }
 type Summary = {
   overview: string
-  keyPoints: { point: string; pages: number[] }[]
+  keyPoints: { point: string; pages: number[]; answer?: string }[]
   keywords: string[]
   createdAt: string
 }
 
-const generating = inFlight<Summary>()
+const STYLES: Record<Style, string> = {
+  KEY_POINTS: 'Ý chính',
+  BRIEF: 'Ngắn',
+  DETAILED: 'Chi tiết',
+  QUIZ: 'Câu hỏi ôn tập',
+}
+
+const label = ({ style, pageFrom, pageTo }: Variant) =>
+  STYLES[style] + (pageFrom ? ` · trang ${pageFrom}–${pageTo}` : '')
+
+const generating = inFlight<Summary, string>()
+
+type Props = { documentId: number; onPage: (page: number) => void }
+
+/** Chọn kiểu và khoảng trang (FR-SUM-08); mỗi lựa chọn là một bản lưu riêng. */
+export function SummaryPanel({ documentId, onPage }: Props) {
+  const [style, setStyle] = useState<Style>('KEY_POINTS')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [saved, setSaved] = useState<Variant[]>([])
+  const [savedVersion, setSavedVersion] = useState(0)
+  const refresh = useCallback(() => setSavedVersion((v) => v + 1), [])
+
+  useEffect(() => {
+    let current = true
+    // danh sách chỉ để mở nhanh; lỗi thì vẫn xem và tạo được
+    api.get<Variant[]>(`/documents/${documentId}/summaries`).then(
+      ({ data }) => current && setSaved(data),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [documentId, savedVersion])
+
+  const whole = !from && !to
+  const valid = whole || (Number(from) >= 1 && Number(from) <= Number(to))
+  const variant: Variant = { style, pageFrom: Number(from), pageTo: Number(to) }
+  const page = 'w-24 rounded-lg border border-slate-300 px-2 py-1.5'
+
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Kiểu tóm tắt"
+          value={style}
+          onChange={(e) => setStyle(e.target.value as Style)}
+          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+        >
+          {Object.entries(STYLES).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="number"
+          min={1}
+          aria-label="Từ trang"
+          placeholder="Từ trang"
+          className={page}
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+        <input
+          type="number"
+          min={1}
+          aria-label="Đến trang"
+          placeholder="Đến trang"
+          className={page}
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+        />
+      </div>
+      {saved.length > 0 && (
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Bản đã lưu">
+          {saved.map((v) => (
+            <li key={label(v)}>
+              <button
+                type="button"
+                className="cursor-pointer rounded-full border border-slate-300 px-2.5 py-1 text-xs"
+                onClick={() => {
+                  setStyle(v.style)
+                  setFrom(v.pageFrom ? String(v.pageFrom) : '')
+                  setTo(v.pageTo ? String(v.pageTo) : '')
+                }}
+              >
+                {label(v)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {valid ? (
+        <SummaryView
+          key={`${style}:${from}:${to}`}
+          documentId={documentId}
+          variant={variant}
+          onPage={onPage}
+          onSaved={refresh}
+        />
+      ) : (
+        <p className="text-slate-500">Nhập cả hai ô, trang đầu không lớn hơn trang cuối (bỏ trống là cả tài liệu).</p>
+      )}
+    </div>
+  )
+}
 
 /** Bản đã lưu được đọc lại; chỉ gọi Gemini khi người dùng bấm (FR-SUM-05). */
-export function SummaryPanel({ documentId, onPage }: { documentId: number; onPage: (page: number) => void }) {
+function SummaryView({ documentId, variant, onPage, onSaved }: Props & { variant: Variant; onSaved: () => void }) {
+  const { style, pageFrom, pageTo } = variant
+  const key = `${documentId}:${style}:${pageFrom}:${pageTo}`
   const [summary, setSummary] = useState<Summary | null>() // undefined: đang tải, null: chưa có
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(() => Boolean(generating.get(documentId)))
+  const [busy, setBusy] = useState(() => Boolean(generating.get(key)))
   const [version, setVersion] = useState(0)
   const url = `/documents/${documentId}/summary`
 
   useEffect(() => {
     let current = true
-    api.get<Summary>(url).then(
+    const params = { style, ...(pageFrom ? { from: pageFrom, to: pageTo } : {}) }
+    api.get<Summary>(url, { params }).then(
       ({ data }) => current && setSummary(data),
       (e: unknown) => {
         if (!current) return
@@ -36,30 +147,35 @@ export function SummaryPanel({ documentId, onPage }: { documentId: number; onPag
     return () => {
       current = false
     }
-  }, [url, version])
+  }, [url, style, pageFrom, pageTo, version])
 
-  const follow = useCallback((request: Promise<Summary>) => {
-    request.then(
-      (data) => {
-        setSummary(data)
-        setBusy(false)
-      },
-      (e: unknown) => {
-        setError(errorMessage(e)) // bản cũ, nếu có, vẫn giữ nguyên
-        setBusy(false)
-      },
-    )
-  }, [])
+  const follow = useCallback(
+    (request: Promise<Summary>) => {
+      request.then(
+        (data) => {
+          setSummary(data)
+          setBusy(false)
+          onSaved()
+        },
+        (e: unknown) => {
+          setError(apiError(e).details?.pageFrom ?? errorMessage(e)) // bản cũ, nếu có, vẫn giữ nguyên
+          setBusy(false)
+        },
+      )
+    },
+    [onSaved],
+  )
 
   useEffect(() => {
-    const running = generating.get(documentId)
+    const running = generating.get(key)
     if (running) follow(running)
-  }, [documentId, follow])
+  }, [key, follow])
 
   function generate() {
     setBusy(true)
     setError('')
-    follow(generating.start(documentId, async () => (await api.post<Summary>(url)).data))
+    const body = pageFrom ? variant : { style }
+    follow(generating.start(key, async () => (await api.post<Summary>(url, body)).data))
   }
 
   if (loadError) {
@@ -76,15 +192,15 @@ export function SummaryPanel({ documentId, onPage }: { documentId: number; onPag
   if (summary === undefined) return <Loading />
 
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-3">
       {error && <p className="notice-error">{error}</p>}
       {busy && <Loading label="Đang tóm tắt, tài liệu dài có thể mất vài phút…" />}
       {summary ? (
         <>
           <p className="leading-relaxed">{summary.overview}</p>
-          <h3 className="font-bold">Ý chính</h3>
+          <h3 className="font-bold">{style === 'QUIZ' ? 'Câu hỏi' : 'Ý chính'}</h3>
           <ul className="list-disc space-y-2 pl-5">
-            {summary.keyPoints.map(({ point, pages }, i) => (
+            {summary.keyPoints.map(({ point, pages, answer }, i) => (
               <li key={i}>
                 <span>{point}</span>{' '}
                 {pages.map((page) => (
@@ -97,6 +213,12 @@ export function SummaryPanel({ documentId, onPage }: { documentId: number; onPag
                     Trang {page}
                   </button>
                 ))}
+                {answer && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-primary">Đáp án</summary>
+                    <p className="mt-1">{answer}</p>
+                  </details>
+                )}
               </li>
             ))}
           </ul>
