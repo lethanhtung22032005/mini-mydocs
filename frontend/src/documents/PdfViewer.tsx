@@ -129,7 +129,11 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
         </button>
       </div>
       {/* Chỉ vẽ trang đang xem; phóng to thì cuộn trong khung, không kéo cả trang */}
-      <div ref={frame} className="max-h-[75vh] overflow-auto [scrollbar-gutter:stable]">
+      <div
+        ref={frame}
+        // Vừa rộng thì không có gì để cuộn ngang; Chrome đôi khi giữ lại thanh cuộn ngang thừa
+        className={`max-h-[75vh] [scrollbar-gutter:stable] ${zoom === null ? 'overflow-x-hidden overflow-y-auto' : 'overflow-auto'}`}
+      >
         <Document
           suspense={false}
           file={file}
