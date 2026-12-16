@@ -7,7 +7,15 @@ const TABS = [
   ['chat', 'Hỏi đáp'],
 ] as const
 
-export function AiTabs({ documentId, onPage }: { documentId: number; onPage: (page: number) => void }) {
+export function AiTabs({
+  documentId,
+  title,
+  onPage,
+}: {
+  documentId: number
+  title: string
+  onPage: (page: number) => void
+}) {
   const [tab, setTab] = useState<'summary' | 'chat'>('summary')
   // Mở phiên chat khi cần, sau đó giữ lại để không mất câu đang gõ
   const [chatOpened, setChatOpened] = useState(false)
@@ -34,7 +42,7 @@ export function AiTabs({ documentId, onPage }: { documentId: number; onPage: (pa
         ))}
       </div>
       <div role="tabpanel" hidden={tab !== 'summary'}>
-        <SummaryPanel documentId={documentId} onPage={onPage} />
+        <SummaryPanel documentId={documentId} title={title} onPage={onPage} />
       </div>
       {chatOpened && (
         <div role="tabpanel" hidden={tab !== 'chat'}>

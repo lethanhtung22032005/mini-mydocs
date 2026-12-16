@@ -1,18 +1,14 @@
-import { Sparkles } from 'lucide-react'
+import { FileDown, Printer, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
+import { downloadMarkdown, printSummary, removePrintSheet } from './exportSummary'
 import { inFlight } from './inFlight'
+import type { Summary } from './summaryTypes'
 
 type Style = 'KEY_POINTS' | 'BRIEF' | 'DETAILED' | 'QUIZ'
 type Variant = { style: Style; pageFrom: number; pageTo: number }
-type Summary = {
-  overview: string
-  keyPoints: { point: string; pages: number[]; answer?: string }[]
-  keywords: string[]
-  createdAt: string
-}
 
 const STYLES: Record<Style, string> = {
   KEY_POINTS: 'Ý chính',
@@ -26,10 +22,10 @@ const label = ({ style, pageFrom, pageTo }: Variant) =>
 
 const generating = inFlight<Summary, string>()
 
-type Props = { documentId: number; onPage: (page: number) => void }
+type Props = { documentId: number; title: string; onPage: (page: number) => void }
 
 /** Chọn kiểu và khoảng trang (FR-SUM-08); mỗi lựa chọn là một bản lưu riêng. */
-export function SummaryPanel({ documentId, onPage }: Props) {
+export function SummaryPanel({ documentId, title, onPage }: Props) {
   const [style, setStyle] = useState<Style>('KEY_POINTS')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -111,6 +107,7 @@ export function SummaryPanel({ documentId, onPage }: Props) {
         <SummaryView
           key={`${style}:${from}:${to}`}
           documentId={documentId}
+          title={title}
           variant={variant}
           onPage={onPage}
           onSaved={refresh}
@@ -123,7 +120,13 @@ export function SummaryPanel({ documentId, onPage }: Props) {
 }
 
 /** Bản đã lưu được đọc lại; chỉ gọi Gemini khi người dùng bấm (FR-SUM-05). */
-function SummaryView({ documentId, variant, onPage, onSaved }: Props & { variant: Variant; onSaved: () => void }) {
+function SummaryView({
+  documentId,
+  title,
+  variant,
+  onPage,
+  onSaved,
+}: Props & { variant: Variant; onSaved: () => void }) {
   const { style, pageFrom, pageTo } = variant
   const key = `${documentId}:${style}:${pageFrom}:${pageTo}`
   const [summary, setSummary] = useState<Summary | null>() // undefined: đang tải, null: chưa có
@@ -132,6 +135,9 @@ function SummaryView({ documentId, variant, onPage, onSaved }: Props & { variant
   const [busy, setBusy] = useState(() => Boolean(generating.get(key)))
   const [version, setVersion] = useState(0)
   const url = `/documents/${documentId}/summary`
+
+  // không để trang in ở lại cho trang khác hay người đăng nhập sau, kể cả khi không có sự kiện afterprint
+  useEffect(() => removePrintSheet, [])
 
   useEffect(() => {
     let current = true
@@ -229,6 +235,24 @@ function SummaryView({ documentId, variant, onPage, onSaved }: Props & { variant
               </li>
             ))}
           </ul>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['Tải Markdown', FileDown, downloadMarkdown],
+                ['Xuất PDF', Printer, printSummary],
+              ] as const
+            ).map(([name, Icon, save]) => (
+              <button
+                key={name}
+                type="button"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5"
+                onClick={() => save({ title, heading: label(variant), summary })}
+              >
+                <Icon className="size-4" aria-hidden />
+                {name}
+              </button>
+            ))}
+          </div>
           <p className="text-xs text-slate-500">Tạo lúc {new Date(summary.createdAt).toLocaleString('vi-VN')}</p>
         </>
       ) : (

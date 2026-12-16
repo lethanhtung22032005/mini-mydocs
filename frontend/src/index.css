@@ -25,3 +25,32 @@ body {
 @utility notice-ok {
   @apply mb-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-emerald-900;
 }
+
+/* Xuất bản tóm tắt ra PDF: khi có trang in thì chỉ in trang đó */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body:has(> .print-sheet) > #root {
+    display: none;
+  }
+  .print-sheet {
+    display: block;
+    line-height: 1.6;
+  }
+  .print-sheet h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .print-sheet h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .print-sheet :is(p, ul) {
+    margin: 0.75rem 0;
+  }
+  .print-sheet ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+}
