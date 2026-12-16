@@ -109,6 +109,21 @@ public class EmbeddingService {
 
     private static class RateLimitedException extends RuntimeException {}
 
+    /**
+     * Vector của câu hỏi, cùng model với tài liệu (FR-RET-02). Không chờ khi hết hạn mức vì người dùng đang đợi.
+     * Spring AI 1.1.8 không gửi taskType nên cả hai phía đều không đặt.
+     */
+    public float[] embedQuery(String question) {
+        if (!settings.available()) {
+            throw new AiUnavailableException("Chưa cấu hình GEMINI_API_KEY");
+        }
+        try {
+            return call(List.of(question)).getFirst();
+        } catch (RateLimitedException e) {
+            throw new AiUnavailableException("Hết hạn mức gọi embedding");
+        }
+    }
+
     /** Tên model lưu kèm vector để không trộn vector của hai model (DR-07). */
     public String model() {
         return modelName;

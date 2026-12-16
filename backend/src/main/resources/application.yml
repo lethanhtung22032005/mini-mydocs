@@ -65,6 +65,11 @@ app:
     # Tổng thời gian cho một lần gọi, gồm cả các lần thử lại
     timeout: 60s
 
+  rag:
+    # Số đoạn liên quan nhất đưa vào prompt và điểm cosine tối thiểu (SRS; đo lại bằng docs/rag-eval.md)
+    top-k: 5
+    min-score: 0.55
+
 management:
   endpoints:
     web:

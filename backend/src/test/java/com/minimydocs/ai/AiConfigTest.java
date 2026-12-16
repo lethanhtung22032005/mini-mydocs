@@ -87,6 +87,7 @@ class AiConfigTest extends MySqlTest {
     @Autowired ChatModel chat;
     @Autowired EmbeddingModel embedding;
     @Autowired AiSettings settings;
+    @Autowired EmbeddingService embeddings;
 
     @Test
     void goiDungModelSoChieuVaKey() {
@@ -144,5 +145,15 @@ class AiConfigTest extends MySqlTest {
         assertThatThrownBy(() -> embedding.embed("a")).isInstanceOf(RuntimeException.class);
         assertThat(REQUESTS).hasSize(1);
         failures = 0;
+    }
+
+    @Test
+    void cauHoiDuocEmbeddingCungModelVaSoChieu() {
+        delayMillis = 0;
+        REQUESTS.clear();
+
+        assertThat(embeddings.embedQuery("hỏi")).containsExactly(0.5f, 0.25f);
+
+        assertThat(REQUESTS).singleElement().asString().contains("768", "gemini-embedding-001");
     }
 }
