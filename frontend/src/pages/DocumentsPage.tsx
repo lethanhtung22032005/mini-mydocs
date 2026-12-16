@@ -1,5 +1,5 @@
 import { FileText, FolderInput, Pencil, RefreshCw, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
@@ -35,11 +35,16 @@ const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
 
 export function DocumentsPage() {
   const [params, setParams] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const categoryId = params.get('categoryId') ?? ''
-  const status = params.get('status') ?? ''
-  const sort = params.get('sort') ?? DEFAULT_SORT
-  const page = Math.max(0, Number(params.get('page')) || 0)
+  // URL do người dùng sửa được: giá trị lạ thì bỏ qua, không gửi lên để nhận 400
+  const read = (name: string, valid: (value: string) => boolean, fallback = '') => {
+    const value = params.get(name)
+    return value !== null && valid(value) ? value : fallback
+  }
+  const q = (params.get('q') ?? '').slice(0, 255)
+  const categoryId = read('categoryId', (v) => v === 'none' || /^\d{1,18}$/.test(v))
+  const status = read('status', (v) => Object.hasOwn(STATUS_LABELS, v))
+  const sort = read('sort', (v) => SORTS.some(([value]) => value === v), DEFAULT_SORT)
+  const page = Number(read('page', (v) => /^\d{1,6}$/.test(v), '0'))
 
   /** Đổi bộ lọc thì về trang đầu. */
   const update = useCallback(
@@ -92,14 +97,24 @@ export function DocumentsPage() {
 
   /** Gọi API rồi tải lại; lỗi thì giữ hộp thoại để thử lại. */
   async function run(request: () => Promise<unknown>, done: string) {
+    const started = action
     try {
       await request()
       toast(done)
-      setAction(null)
+      // Người dùng có thể đã đóng và mở hộp thoại của tài liệu khác trong lúc chờ
+      setAction((current) => (current === started ? null : current))
       reload()
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
+  }
+
+  const reprocessing = useRef(new Set<number>())
+  async function reprocess(id: number) {
+    if (reprocessing.current.has(id)) return
+    reprocessing.current.add(id)
+    await run(() => api.post(`/documents/${id}/reprocess`), 'Đang xử lý lại tài liệu.')
+    reprocessing.current.delete(id)
   }
 
   const filtered = !!(filter?.q || filter?.categoryId || filter?.status)
@@ -210,13 +225,7 @@ export function DocumentsPage() {
                       onClick={() => setAction({ kind: 'category', doc })}
                     />
                     {(doc.status === 'READY' || doc.status === 'FAILED') && (
-                      <IconButton
-                        label="Xử lý lại"
-                        icon={RefreshCw}
-                        onClick={() =>
-                          void run(() => api.post(`/documents/${doc.id}/reprocess`), 'Đang xử lý lại tài liệu.')
-                        }
-                      />
+                      <IconButton label="Xử lý lại" icon={RefreshCw} onClick={() => void reprocess(doc.id)} />
                     )}
                     <IconButton label="Xóa" icon={Trash2} onClick={() => setAction({ kind: 'delete', doc })} />
                   </td>
@@ -251,7 +260,15 @@ export function DocumentsPage() {
         </div>
       )}
 
-      {action && <DocumentDialog action={action} categories={categories} run={run} onClose={close} />}
+      {action && (
+        <DocumentDialog
+          key={`${action.kind}-${action.doc.id}`}
+          action={action}
+          categories={categories}
+          run={run}
+          onClose={close}
+        />
+      )}
     </>
   )
 }

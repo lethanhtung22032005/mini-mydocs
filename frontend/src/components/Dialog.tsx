@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 
 type Props = {
   title: string
@@ -6,6 +6,17 @@ type Props = {
   onConfirm: () => Promise<void>
   onClose: () => void
   children: ReactNode
+}
+
+/** Tab không được đi ra nền phía sau hộp thoại. */
+function keepFocusInside(event: ReactKeyboardEvent<HTMLFormElement>) {
+  if (event.key !== 'Tab') return
+  const items = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')
+  const edge = items[event.shiftKey ? 0 : items.length - 1]
+  if (document.activeElement === edge) {
+    event.preventDefault()
+    items[event.shiftKey ? items.length - 1 : 0].focus()
+  }
 }
 
 export function Dialog({ title, confirmLabel, onConfirm, onClose, children }: Props) {
@@ -27,6 +38,7 @@ export function Dialog({ title, confirmLabel, onConfirm, onClose, children }: Pr
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4">
       <form
+        onKeyDown={keepFocusInside}
         role="dialog"
         aria-modal="true"
         aria-label={title}

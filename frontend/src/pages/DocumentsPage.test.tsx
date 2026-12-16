@@ -9,6 +9,7 @@ type Call = { key: string; params?: Record<string, unknown>; body?: unknown }
 let calls: Call[]
 let docs: ReturnType<typeof doc>[]
 let failures: Record<string, { status: number; message: string }>
+let holds: Record<string, Promise<void>>
 
 const doc = (id: number, title: string, status = 'READY') => ({
   id,
@@ -29,6 +30,7 @@ const adapter: AxiosAdapter = async (config) => {
   calls.push({ key, params: config.params, body })
   const reply = (data: unknown, status = 200) =>
     ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
+  await holds[key]
   const failure = failures[key]
   if (failure) {
     throw new AxiosError('lỗi', undefined, config, null, reply({ message: failure.message }, failure.status))
@@ -50,6 +52,7 @@ const adapter: AxiosAdapter = async (config) => {
 beforeEach(() => {
   calls = []
   failures = {}
+  holds = {}
   docs = [doc(1, 'Hợp đồng'), doc(2, 'Bản scan', 'FAILED')]
   api.defaults.adapter = adapter
 })
@@ -162,5 +165,43 @@ describe('Tài liệu của tôi', () => {
     await open()
     fireEvent.click(within(await row('Bản scan')).getByRole('button', { name: 'Xử lý lại' }))
     await screen.findByText('Đã xử lý lại quá nhiều lần')
+  })
+
+  it('chuyển hộp thoại sang tài liệu khác thì không mang theo tên cũ', async () => {
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Đổi tên' }))
+    fireEvent.click(within(await row('Bản scan')).getByRole('button', { name: 'Đổi tên' }))
+    expect((within(screen.getByRole('dialog')).getByLabelText('Tiêu đề') as HTMLInputElement).value).toBe('Bản scan')
+  })
+
+  it('lưu về muộn không đóng hộp thoại đang mở của tài liệu khác', async () => {
+    let release = () => {}
+    holds['PATCH /documents/1'] = new Promise<void>((r) => (release = r))
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Đổi tên' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hủy' }))
+    fireEvent.click(within(await row('Bản scan')).getByRole('button', { name: 'Đổi tên' }))
+    release()
+    await screen.findByText('Đã đổi tên tài liệu.')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('tham số rác trên URL bị bỏ qua thay vì làm kẹt màn lỗi', async () => {
+    await open('/documents?sort=owner&status=XYZ&categoryId=abc&page=1.5')
+    await screen.findByText('Hợp đồng')
+    expect(listParams()).toEqual({ page: 0, size: 12, sort: 'createdAt,desc' })
+  })
+
+  it('bấm đúp Xử lý lại chỉ gửi một lần', async () => {
+    let release = () => {}
+    holds['POST /documents/2/reprocess'] = new Promise<void>((r) => (release = r))
+    await open()
+    const button = within(await row('Bản scan')).getByRole('button', { name: 'Xử lý lại' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    release()
+    await screen.findByText('Đang xử lý lại tài liệu.')
+    expect(calls.filter((c) => c.key === 'POST /documents/2/reprocess')).toHaveLength(1)
   })
 })
