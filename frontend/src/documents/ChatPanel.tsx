@@ -1,9 +1,10 @@
-import { SendHorizontal } from 'lucide-react'
+import { SendHorizontal, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { postStream } from '../api/stream'
 import { ErrorState, Loading } from '../components/states'
 import { inFlight } from './inFlight'
 
@@ -14,6 +15,10 @@ type Chat = { sessionId: number; messages: Message[] }
 const MAX = 1000
 const asking = inFlight<Message>()
 const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
+// Phần trả lời đã nhận, nút dừng và nơi đang nghe: cũng nằm ngoài component
+const partials = new Map<number, string>()
+const stops = new Map<number, AbortController>()
+const listeners = new Map<number, (text: string) => void>()
 // Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
 const failed = new Map<number, { question: string; message: string }>()
 
@@ -28,6 +33,7 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [question, setQuestion] = useState(() => failed.get(documentId)?.question ?? '')
   const [waiting, setWaiting] = useState(() => (asking.get(documentId) ? questions.get(documentId) : undefined))
   const [failure, setFailure] = useState(() => failed.get(documentId))
+  const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -64,13 +70,20 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   )
 
   useEffect(() => {
+    listeners.set(documentId, setPartial)
+    return () => {
+      listeners.delete(documentId)
+    }
+  }, [documentId])
+
+  useEffect(() => {
     const running = asking.get(documentId)
     if (running) follow(running, questions.get(documentId) ?? '')
   }, [documentId, follow])
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [chat?.messages.length, waiting])
+  }, [chat?.messages.length, waiting, partial])
 
   const text = question.trim()
   const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
@@ -82,15 +95,23 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
     setQuestion((draft) => (draft.trim() === asked ? '' : draft))
     setWaiting(asked)
     questions.set(documentId, asked)
-    const url = `/chat/sessions/${chat.sessionId}/messages`
+    const url = `/chat/sessions/${chat.sessionId}/messages/stream`
+    const stop = new AbortController()
+    stops.set(documentId, stop)
+    const show = (text: string) => {
+      partials.set(documentId, text)
+      listeners.get(documentId)?.(text)
+    }
+    show('')
+    let received = ''
     const request = asking.start(documentId, () =>
-      api.post<Message>(url, { question: asked }).then(
-        ({ data }) => data,
-        (e: unknown) => {
-          failed.set(documentId, { question: asked, message: errorMessage(e) })
+      postStream<Message>(url, { question: asked }, stop.signal, (delta) => show((received += delta)))
+        .catch((e: unknown) => {
+          // tự bấm Dừng thì không phải lỗi
+          if (!stop.signal.aborted) failed.set(documentId, { question: asked, message: errorMessage(e) })
           throw e
-        },
-      ),
+        })
+        .finally(() => show('')),
     )
     follow(request, asked)
   }
@@ -131,9 +152,7 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
             </p>
           ) : (
             <div key={m.messageId} className="rounded-lg bg-slate-100 px-3 py-2">
-              <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
-                <Markdown {...SAFE}>{m.answer}</Markdown>
-              </div>
+              <Answer text={m.answer} />
               {m.citations.map((c) => (
                 <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
               ))}
@@ -143,7 +162,13 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
         {waiting !== undefined && (
           <>
             <p className={bubble}>{waiting}</p>
-            <Loading label="Đang trả lời…" />
+            {partial ? (
+              <div className="rounded-lg bg-slate-100 px-3 py-2">
+                <Answer text={partial} />
+              </div>
+            ) : (
+              <Loading label="Đang trả lời…" />
+            )}
           </>
         )}
         <div ref={end} />
@@ -166,13 +191,34 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
           placeholder="Hỏi về tài liệu (Enter để gửi)"
           className="min-w-0 flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2"
         />
-        <button type="submit" aria-label="Gửi" disabled={!canSend} className="btn-primary">
-          <SendHorizontal className="size-4" aria-hidden />
-        </button>
+        {waiting === undefined ? (
+          <button type="submit" aria-label="Gửi" disabled={!canSend} className="btn-primary">
+            <SendHorizontal className="size-4" aria-hidden />
+          </button>
+        ) : (
+          // key khác để bấm đúp vào Gửi không trúng ngay nút Dừng
+          <button
+            key="stop"
+            type="button"
+            aria-label="Dừng"
+            className="btn-primary"
+            onClick={(e) => e.detail < 2 && stops.get(documentId)?.abort()}
+          >
+            <Square className="size-4" aria-hidden />
+          </button>
+        )}
       </form>
       {question.length > MAX && (
         <p className="text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
       )}
+    </div>
+  )
+}
+
+function Answer({ text }: { text: string }) {
+  return (
+    <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+      <Markdown {...SAFE}>{text}</Markdown>
     </div>
   )
 }

@@ -36,6 +36,32 @@ function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
   return navigator.locks ? (navigator.locks.request('mini-mydocs-refresh', run) as Promise<T>) : run()
 }
 
+/** Hết phiên thật (làm mới cũng 401) thì báo và trả false; lỗi khác thì ném ra. */
+async function renewSession(): Promise<boolean> {
+  try {
+    await refreshAccessToken()
+    return true
+  } catch (error) {
+    // Chỉ 401 mới là hết phiên; mất mạng hay máy chủ lỗi thì cookie vẫn có thể còn dùng được
+    if (!isAxiosError(error) || error.response?.status !== 401) throw error
+    setAccessToken(null)
+    sessionExpired()
+    return false
+  }
+}
+
+/** Như `fetch` tới API (dùng khi cần đọc dần phản hồi), cùng cách gắn và làm mới token với `api`. */
+export async function authorizedFetch(path: string, init: RequestInit): Promise<Response> {
+  const send = () => {
+    const headers = new Headers(init.headers)
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
+    return fetch(`/api${path}`, { ...init, headers })
+  }
+  const response = await send()
+  if (response.status !== 401 || !(await renewSession())) return response
+  return send()
+}
+
 api.interceptors.request.use((config) => {
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`
   return config
@@ -58,15 +84,7 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
   if (!isAxiosError(error) || error.response?.status !== 401) throw error
   const config = error.config as Retried | undefined
   if (!config || config.retried || PUBLIC.includes(config.url ?? '')) throw error
-  try {
-    await refreshAccessToken()
-  } catch (refreshError) {
-    // Chỉ 401 mới là hết phiên; mất mạng hay máy chủ lỗi thì cookie vẫn có thể còn dùng được
-    if (!isAxiosError(refreshError) || refreshError.response?.status !== 401) throw refreshError
-    setAccessToken(null)
-    sessionExpired()
-    throw error
-  }
+  if (!(await renewSession())) throw error
   config.retried = true
   return api(config)
 })

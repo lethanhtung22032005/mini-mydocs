@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
+import { type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
@@ -7,7 +7,7 @@ import { ChatPanel } from './ChatPanel'
 
 let posts: { url: string; question: string }[]
 let history: unknown[]
-let failure: { status: number; data: unknown } | undefined
+let failure: { data: unknown } | undefined
 let hold: Promise<void> | undefined
 let answer: Record<string, unknown>
 
@@ -29,11 +29,28 @@ const cited = message(2, 'ASSISTANT', 'Thời hạn là **12 tháng** [1].', {
 const adapter: AxiosAdapter = async (config) => {
   const reply = (data: unknown, status = 200) =>
     ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
-  if (config.method === 'get') return reply({ sessionId: 9, messages: history })
-  posts.push({ url: config.url!, question: JSON.parse(config.data).question })
-  await hold
-  if (failure) throw new AxiosError('lỗi', undefined, config, null, reply(failure.data, failure.status))
-  return reply(answer)
+  return reply({ sessionId: 9, messages: history })
+}
+
+let partial = ''
+const event = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
+
+/** Máy chủ giả của dòng trả lời: gửi `partial` trước, chờ `hold`, rồi gửi done hoặc error. */
+const streaming = async (url: string, init: RequestInit) => {
+  posts.push({ url, question: JSON.parse(init.body as string).question })
+  const encoder = new TextEncoder()
+  return new Response(
+    new ReadableStream({
+      async start(c) {
+        init.signal!.addEventListener('abort', () => c.error(new DOMException('dừng', 'AbortError')))
+        if (partial) c.enqueue(encoder.encode(event('delta', { text: partial })))
+        await hold
+        if (init.signal!.aborted) return
+        c.enqueue(encoder.encode(failure ? event('error', failure.data) : event('done', answer)))
+        c.close()
+      },
+    }),
+  )
 }
 
 beforeEach(() => {
@@ -42,9 +59,14 @@ beforeEach(() => {
   failure = undefined
   hold = undefined
   answer = cited
+  partial = ''
+  vi.stubGlobal('fetch', streaming)
   api.defaults.adapter = adapter
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const onPage = vi.fn()
 const open = (props: { onPage?: (page: number) => void } = { onPage }) =>
@@ -88,7 +110,7 @@ describe('Hỏi đáp AI', () => {
     expect(box().value).toBe('')
     release()
     await screen.findByText('12 tháng')
-    expect(posts).toEqual([{ url: '/chat/sessions/9/messages', question: 'Thời hạn?' }])
+    expect(posts).toEqual([{ url: '/api/chat/sessions/9/messages/stream', question: 'Thời hạn?' }])
   })
 
   it('câu rỗng hoặc quá 1000 ký tự thì không gửi được', async () => {
@@ -105,7 +127,7 @@ describe('Hỏi đáp AI', () => {
   })
 
   it('lỗi AI thì giữ câu hỏi và gửi lại được', async () => {
-    failure = { status: 503, data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    failure = { data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
     open()
     await ready()
     type('Thời hạn?')
@@ -130,7 +152,9 @@ describe('Hỏi đáp AI', () => {
     open()
     await screen.findByText('Thời hạn?')
     type('câu khác')
-    expect((screen.getByRole('button', { name: 'Gửi' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Gửi' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Dừng' })).toBeTruthy()
+    fireEvent.keyDown(box(), { key: 'Enter' })
     release()
     await screen.findByText('12 tháng')
     expect(posts).toHaveLength(1)
@@ -146,7 +170,7 @@ describe('Hỏi đáp AI', () => {
   it('lỗi xảy ra khi đang ở trang khác thì quay lại vẫn còn câu hỏi', async () => {
     let release = () => {}
     hold = new Promise((resolve) => (release = resolve))
-    failure = { status: 503, data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    failure = { data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
     const first = open()
     await ready()
     type('Thời hạn?')
@@ -167,7 +191,7 @@ describe('Hỏi đáp AI', () => {
   it('lỗi không đè câu đang gõ dở; Gửi lại gửi đúng câu bị lỗi', async () => {
     let release = () => {}
     hold = new Promise((resolve) => (release = resolve))
-    failure = { status: 503, data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    failure = { data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
     open()
     await ready()
     type('Câu một')
@@ -181,5 +205,37 @@ describe('Hỏi đáp AI', () => {
     await screen.findByText('12 tháng')
     expect(posts[1].question).toBe('Câu một')
     expect(box().value).toBe('Câu hai đang gõ')
+  })
+
+  it('hiện chữ dần trước khi có câu trả lời cuối, rời trang quay lại vẫn thấy', async () => {
+    let release = () => {}
+    hold = new Promise((resolve) => (release = resolve))
+    partial = 'Thời hạn là **12'
+    const first = open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await screen.findByText(/Thời hạn là/)
+    first.unmount()
+    open()
+    await screen.findByText(/Thời hạn là/)
+    release()
+    await screen.findByText('12 tháng')
+    expect(screen.queryByText(/\*\*12/)).toBeNull()
+  })
+
+  it('bấm Dừng: bỏ phần đang nhận, trả câu hỏi lại ô nhập, không báo lỗi', async () => {
+    hold = new Promise(() => {})
+    partial = 'Một nửa'
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await screen.findByText('Một nửa')
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    expect(screen.queryByText('Một nửa')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dừng' })).toBeNull()
   })
 })
