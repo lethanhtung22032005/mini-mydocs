@@ -27,6 +27,18 @@ public final class ChatDtos {
 
     public record ChatResponse(long sessionId, List<Message> messages) {}
 
+    public record SessionInfo(long sessionId, long documentId, String title, Instant updatedAt) {
+        static SessionInfo of(ChatSession s) {
+            return new SessionInfo(s.getId(), s.getDocument().getId(), s.getTitle(), s.getUpdatedAt());
+        }
+    }
+
+    public record RenameRequest(@NotBlank @Size(max = 100) String title) {
+        public RenameRequest {
+            title = Texts.clean(title);
+        }
+    }
+
     public record AskRequest(@NotBlank @Size(max = 1000) String question) {
         public AskRequest {
             question = Texts.clean(question);

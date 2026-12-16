@@ -182,7 +182,7 @@ class RepositoryTest extends MySqlTest {
         citations.save(nguon);
         docLaiTuDb();
 
-        assertThat(sessions.findByDocumentIdAndUserId(taiLieu.getId(), chu.getId())).isPresent();
+        assertThat(sessions.findFirstByDocumentIdAndUserIdOrderByUpdatedAtDescIdDesc(taiLieu.getId(), chu.getId())).isPresent();
         assertThat(sessions.findByIdAndUserId(phien.getId(), nguoiKhac.getId())).isEmpty();
         assertThat(messages.findBySessionIdAndSessionUserIdOrderByCreatedAtAscIdAsc(phien.getId(), chu.getId()))
                 .singleElement()

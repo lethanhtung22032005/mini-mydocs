@@ -277,6 +277,54 @@ paths:
                   sessionId: { type: integer }
                   messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
         "409": { description: DOCUMENT_NOT_READY }
+  /chat/sessions:
+    get:
+      tags: [Chat]
+      parameters:
+        - { name: documentId, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: "Phiên {sessionId, documentId, title, updatedAt}, mới dùng nhất trước" }
+        "404": { description: NOT_FOUND }
+
+  /documents/{id}/chat/sessions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Chat]
+      responses:
+        "201": { description: "Phiên mới (hoặc phiên chưa hỏi gì), {sessionId, messages}" }
+        "404": { description: NOT_FOUND }
+        "409": { description: DOCUMENT_NOT_READY }
+
+  /chat/sessions/{sid}:
+    parameters:
+      - { name: sid, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Chat]
+      responses:
+        "200": { description: "{sessionId, messages}" }
+        "404": { description: NOT_FOUND }
+    patch:
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200": { description: Phiên đã đổi tên }
+        "400": { description: VALIDATION_ERROR }
+        "404": { description: NOT_FOUND }
+    delete:
+      tags: [Chat]
+      responses:
+        "204": { description: Đã xóa cả tin nhắn và nguồn }
+        "404": { description: NOT_FOUND }
+
   /chat/sessions/{sid}/messages:
     parameters:
       - { name: sid, in: path, required: true, schema: { type: integer } }
