@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { useEffect, type ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -6,21 +6,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import App from '../App'
 
+const pdf = vi.hoisted(() => ({ locked: false, originalWidth: 600 }))
+
 vi.mock('../documents/pdf', () => ({
-  Document: (props: { children: ReactNode; suspense?: boolean; onLoadSuccess: (d: { numPages: number }) => void }) => {
-    const { onLoadSuccess } = props
-    useEffect(() => onLoadSuccess({ numPages: 5 }), [onLoadSuccess])
+  Document: (props: {
+    children: ReactNode
+    suspense?: boolean
+    onLoadSuccess: (d: { numPages: number }) => void
+    onPassword?: () => void
+  }) => {
+    const { onLoadSuccess, onPassword } = props
+    useEffect(() => {
+      if (!pdf.locked) return onLoadSuccess({ numPages: 5 })
+      onPassword?.()
+    }, [onLoadSuccess, onPassword])
     // react-pdf 11 mặc định dùng Suspense, làm cả trang nhấp nháy "Đang tải…" liên tục (thấy trên trình duyệt thật)
     return <div>{props.suspense === false ? props.children : 'phải đặt suspense={false}'}</div>
   },
-  Page: ({ pageNumber, width, scale }: { pageNumber: number; width?: number; scale: number }) => (
-    <div data-testid="page">{`trang ${pageNumber} rộng ${width} tỉ lệ ${scale}`}</div>
-  ),
+  Page: (props: {
+    pageNumber: number
+    width?: number
+    scale: number
+    onLoadSuccess?: (p: { originalWidth: number }) => void
+  }) => {
+    const { onLoadSuccess } = props
+    useEffect(() => onLoadSuccess?.({ originalWidth: pdf.originalWidth }), [onLoadSuccess])
+    return <div data-testid="page">{`trang ${props.pageNumber} rộng ${props.width} tỉ lệ ${props.scale}`}</div>
+  },
 }))
 
 let calls: { key: string; params?: unknown }[]
 let doc: Record<string, unknown>
 let failures: Record<string, number>
+let errorBody: unknown
 
 const adapter: AxiosAdapter = async (config) => {
   const key = `${config.method!.toUpperCase()} ${config.url}`
@@ -28,7 +46,7 @@ const adapter: AxiosAdapter = async (config) => {
   const reply = (data: unknown, status = 200) =>
     ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
   if (failures[key]) {
-    throw new AxiosError('lỗi', undefined, config, null, reply({ message: 'Lỗi máy chủ' }, failures[key]))
+    throw new AxiosError('lỗi', undefined, config, null, reply(errorBody, failures[key]))
   }
   if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
@@ -40,6 +58,9 @@ const adapter: AxiosAdapter = async (config) => {
 beforeEach(() => {
   calls = []
   failures = {}
+  errorBody = { message: 'Lỗi máy chủ' }
+  pdf.locked = false
+  pdf.originalWidth = 600
   doc = {
     id: 3,
     title: 'Hợp đồng',
@@ -146,5 +167,47 @@ describe('Chi tiết tài liệu', () => {
     failures = {}
     press('Thử lại')
     await page(/trang 1 /)
+  })
+
+  it('PDF đặt mật khẩu thì báo, không hỏi mật khẩu', async () => {
+    pdf.locked = true
+    open()
+    await screen.findByText('PDF này được đặt mật khẩu nên không xem được ở đây. Bạn có thể tải về.')
+  })
+
+  it('lỗi khi tải file (body là Blob) vẫn hiện đúng thông báo của máy chủ', async () => {
+    failures['GET /documents/3/file'] = 404
+    errorBody = new Blob([JSON.stringify({ message: 'Không tìm thấy file.' })], { type: 'application/json' })
+    open()
+    await screen.findByText('Không tìm thấy file.')
+  })
+
+  it('đang xử lý: lỗi mạng một lần vẫn hỏi tiếp, bị xóa thì báo không tìm thấy', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    doc = { ...doc, status: 'PROCESSING' }
+    open()
+    await screen.findByText('Đang xử lý')
+    failures['GET /documents/3'] = 500
+    await vi.advanceTimersByTimeAsync(3100)
+    failures = {}
+    doc = { ...doc, status: 'UPLOADED' }
+    await vi.advanceTimersByTimeAsync(3100)
+    await screen.findByText('Đã tải lên')
+    failures['GET /documents/3'] = 404
+    await vi.advanceTimersByTimeAsync(3100)
+    await screen.findByText('Không tìm thấy tài liệu.')
+    vi.useRealTimers()
+  })
+
+  it('đang "Vừa" thì phóng to, thu nhỏ tính từ cỡ đang thấy', async () => {
+    pdf.originalWidth = 400 // khung 600 nên đang hiện ở 150%
+    open()
+    await page(/trang 1 /)
+    await act(async () => {}) // chờ trang báo bề rộng gốc
+    press('Phóng to')
+    await page(/tỉ lệ 1\.75$/)
+    press('Vừa chiều rộng')
+    press('Thu nhỏ')
+    await page(/tỉ lệ 1\.25$/)
   })
 })

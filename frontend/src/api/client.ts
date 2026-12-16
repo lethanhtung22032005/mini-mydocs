@@ -47,6 +47,14 @@ const PUBLIC = ['/auth/login', '/auth/register', '/auth/refresh']
 type Retried = InternalAxiosRequestConfig & { retried?: boolean }
 
 api.interceptors.response.use(undefined, async (error: unknown) => {
+  // Tải file (responseType blob) thì body lỗi cũng là Blob: đổi lại để đọc được thông báo của máy chủ
+  if (isAxiosError(error) && error.response?.data instanceof Blob) {
+    try {
+      error.response.data = JSON.parse(await error.response.data.text())
+    } catch {
+      // không phải JSON thì để nguyên
+    }
+  }
   if (!isAxiosError(error) || error.response?.status !== 401) throw error
   const config = error.config as Retried | undefined
   if (!config || config.retried || PUBLIC.includes(config.url ?? '')) throw error

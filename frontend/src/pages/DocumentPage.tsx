@@ -26,6 +26,7 @@ function Detail({ id }: { id: number }) {
   const [doc, setDoc] = useState<Doc>()
   const [error, setError] = useState<{ missing: boolean; message: string }>()
   const [version, setVersion] = useState(0)
+  const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
 
@@ -37,6 +38,7 @@ function Detail({ id }: { id: number }) {
         if (!current) return
         const missing = isAxiosError(e) && e.response?.status === 404
         setError({ missing, message: errorMessage(e) })
+        setRetry((r) => r + 1) // lỗi tạm thời khi đang hỏi lại thì vẫn hỏi tiếp
       },
     )
     return () => {
@@ -46,10 +48,10 @@ function Detail({ id }: { id: number }) {
 
   // Đang xử lý thì hỏi lại để tab AI mở được khi sẵn sàng (FR-DOC-06)
   useEffect(() => {
-    if (doc?.status !== 'UPLOADED' && doc?.status !== 'PROCESSING') return
+    if (error?.missing || (doc?.status !== 'UPLOADED' && doc?.status !== 'PROCESSING')) return
     const timer = setTimeout(() => setVersion((v) => v + 1), 3000)
     return () => clearTimeout(timer)
-  }, [doc])
+  }, [doc, retry, error?.missing])
 
   const page = Math.trunc(Number(params.get('page'))) || 1
   const goTo = useCallback(
@@ -81,7 +83,7 @@ function Detail({ id }: { id: number }) {
     }
   }
 
-  if (error && !doc) {
+  if (error && (error.missing || !doc)) {
     return error.missing ? (
       <Empty title="Không tìm thấy tài liệu.">{back}</Empty>
     ) : (

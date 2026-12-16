@@ -19,6 +19,8 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
   const [pages, setPages] = useState(0)
   const [zoom, setZoom] = useState<number | null>(null) // null: vừa chiều rộng
   const [width, setWidth] = useState(600)
+  const [originalWidth, setOriginalWidth] = useState(0)
+  const [locked, setLocked] = useState(false)
   const frame = useRef<HTMLDivElement>(null)
 
   // Tải qua axios để có access token và tự làm mới khi hết hạn
@@ -47,6 +49,10 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
 
   const loaded = useCallback(({ numPages }: { numPages: number }) => setPages(numPages), [])
 
+  // Mặc định pdf.js hỏi mật khẩu bằng prompt() và hỏi lại mãi khi bấm Hủy
+  const passwordNeeded = useCallback(() => setLocked(true), [])
+  const pageLoaded = useCallback((p: { originalWidth: number }) => setOriginalWidth(p.originalWidth), [])
+
   // ?page=n ngoài phạm vi thì mở trang 1 (FR-VIEW-03)
   const shown = pages && (page < 1 || page > pages) ? 1 : page
 
@@ -63,7 +69,12 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
   }
   if (!file) return <Loading label="Đang tải file…" />
 
-  const scale = zoom ?? 1
+  if (locked) {
+    return <p className="notice-warn">PDF này được đặt mật khẩu nên không xem được ở đây. Bạn có thể tải về.</p>
+  }
+
+  // Đang "Vừa" thì tỉ lệ thật là bề rộng khung chia bề rộng trang gốc
+  const scale = zoom ?? (originalWidth ? width / originalWidth : 1)
   const zoomBy = (delta: number) => setZoom(Math.min(MAX, Math.max(MIN, scale + delta)))
 
   return (
@@ -123,10 +134,18 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
           suspense={false}
           file={file}
           onLoadSuccess={loaded}
+          onPassword={passwordNeeded}
           loading={<Loading />}
           error={<p className="p-8 text-center text-red-700">Không mở được file PDF này.</p>}
         >
-          {pages > 0 && <Page pageNumber={shown} width={zoom === null ? width : undefined} scale={scale} />}
+          {pages > 0 && (
+            <Page
+              pageNumber={shown}
+              width={zoom === null ? width : undefined}
+              scale={zoom ?? 1}
+              onLoadSuccess={pageLoaded}
+            />
+          )}
         </Document>
       </div>
     </div>
