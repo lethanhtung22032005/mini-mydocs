@@ -75,15 +75,15 @@ public class DocumentController {
         documents.delete(Long.parseLong(jwt.getSubject()), id);
     }
 
-    /** Trả file PDF gốc; Spring tự xử lý HTTP Range (206/416) cho Resource. `download=true` thì tải xuống. */
+    /** Xem: bản PDF. `download=true`: file gốc (PDF hoặc Word). Spring tự xử lý HTTP Range (206/416) cho Resource. `download=true` thì tải xuống. */
     @GetMapping("/{id}/file")
     ResponseEntity<Resource> file(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
             @RequestParam(defaultValue = "false") boolean download) {
-        var file = documents.file(Long.parseLong(jwt.getSubject()), id);
+        var file = documents.file(Long.parseLong(jwt.getSubject()), id, download);
         var disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
                 .filename(file.name(), StandardCharsets.UTF_8).build();
         return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
+                .contentType(MediaType.parseMediaType(file.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .cacheControl(CacheControl.noStore().cachePrivate())
                 .body(file.resource());

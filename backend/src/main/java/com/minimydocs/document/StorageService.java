@@ -14,6 +14,9 @@ public interface StorageService {
     /** Như trên nhưng với đuôi tùy chọn (chữ thường và số, ví dụ "png"), dùng cho ảnh đại diện. */
     String store(long userId, InputStream content, String extension);
 
+    /** Ghi (hoặc ghi đè) vào đường dẫn đã biết, dùng cho bản PDF đổi từ file Word. */
+    void write(String path, InputStream content);
+
     Resource load(String path);
 
     /** Xóa file; file không còn thì bỏ qua. */

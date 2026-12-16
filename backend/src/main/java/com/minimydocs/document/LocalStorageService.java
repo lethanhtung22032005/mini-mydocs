@@ -34,6 +34,12 @@ public class LocalStorageService implements StorageService {
             throw new IllegalArgumentException("Đuôi file không hợp lệ");
         }
         var path = userId + "/" + UUID.randomUUID() + "." + extension;
+        write(path, content);
+        return path;
+    }
+
+    @Override
+    public void write(String path, InputStream content) {
         var target = resolve(path);
         try {
             Files.createDirectories(target.getParent());
@@ -48,7 +54,6 @@ public class LocalStorageService implements StorageService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return path;
     }
 
     @Override

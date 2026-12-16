@@ -72,5 +72,5 @@ public final class DocumentDtos {
     }
 
     /** File PDF gốc kèm tên để đặt Content-Disposition. */
-    public record StoredFile(String name, org.springframework.core.io.Resource resource) {}
+    public record StoredFile(String name, String contentType, org.springframework.core.io.Resource resource) {}
 }

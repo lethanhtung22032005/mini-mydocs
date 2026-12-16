@@ -351,7 +351,7 @@ class ProcessingApiTest extends MySqlTest {
             document.addPage(new PDPage());
             document.protect(new StandardProtectionPolicy("chu", "mat-khau", new AccessPermission()));
             document.save(out);
-            thatBai(a, out.toByteArray(), "ENCRYPTED", "PDF được bảo vệ bằng mật khẩu");
+            thatBai(a, out.toByteArray(), "ENCRYPTED", "File được bảo vệ bằng mật khẩu");
         }
         var pages = new String[301];
         java.util.Arrays.fill(pages, "");

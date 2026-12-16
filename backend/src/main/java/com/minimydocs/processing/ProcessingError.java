@@ -3,8 +3,10 @@ package com.minimydocs.processing;
 /** Mã lỗi lưu vào documents.error_code và thông báo cho người dùng. */
 enum ProcessingError {
     NO_TEXT_LAYER("PDF này là bản scan (không có lớp chữ), hiện chưa được hỗ trợ."),
-    ENCRYPTED("PDF được bảo vệ bằng mật khẩu. Hãy bỏ mật khẩu rồi tải lại."),
-    CORRUPTED("File PDF bị hỏng nên không đọc được. Hãy kiểm tra file rồi tải lại."),
+    ENCRYPTED("File được bảo vệ bằng mật khẩu. Hãy bỏ mật khẩu rồi tải lại."),
+    CORRUPTED("File bị hỏng nên không đọc được. Hãy kiểm tra file rồi tải lại."),
+    EMPTY_DOCUMENT("Tài liệu không có chữ để đọc."),
+    CONVERTER_UNAVAILABLE("Máy chủ chưa đọc được file Word. Hãy bấm “Xử lý lại” sau, hoặc tải lên bản PDF."),
     TOO_MANY_PAGES("Tài liệu vượt quá 300 trang. Hãy tách file rồi tải lại."),
     TOO_MUCH_TEXT("Tài liệu chứa quá nhiều chữ để xử lý. Hãy tách file rồi tải lại."),
     AI_UNAVAILABLE("Chức năng AI đang không khả dụng nên tài liệu chưa xử lý xong. Hãy bấm “Xử lý lại” sau."),
@@ -28,6 +30,7 @@ enum ProcessingError {
             case TOO_MANY_PAGES -> TOO_MANY_PAGES;
             case NO_TEXT_LAYER -> NO_TEXT_LAYER;
             case TOO_MUCH_TEXT -> TOO_MUCH_TEXT;
+            case CONVERTER_UNAVAILABLE -> CONVERTER_UNAVAILABLE;
         };
     }
 }
