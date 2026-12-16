@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
@@ -11,6 +11,9 @@ import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SettingsPage } from './pages/SettingsPage'
+
+// pdf.js nặng nên chỉ tải khi mở một tài liệu
+const DocumentPage = lazy(() => import('./pages/DocumentPage'))
 
 const PAGES: Record<string, ReactElement> = {
   '/documents': <DocumentsPage />,
@@ -50,6 +53,14 @@ export default function App() {
           </Route>
           <Route element={<Protected />}>
             <Route element={<Layout />}>
+              <Route
+                path="/documents/:id"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <DocumentPage />
+                  </Suspense>
+                }
+              />
               {NAV.map(({ to, label }) => (
                 <Route key={to} path={to} element={PAGES[to] ?? <PlaceholderPage title={label} />} />
               ))}

@@ -1,6 +1,6 @@
 import { FileText, FolderInput, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Dialog } from '../components/Dialog'
@@ -217,7 +217,9 @@ export function DocumentsPage() {
                   <td className="w-full px-3 py-1 md:w-auto md:py-3">
                     <span className="flex items-center gap-2 font-medium break-all">
                       <FileText className="size-5 shrink-0 text-primary" aria-hidden />
-                      {doc.title}
+                      <Link to={`/documents/${doc.id}`} className="hover:text-primary hover:underline">
+                        {doc.title}
+                      </Link>
                     </span>
                     {doc.status === 'FAILED' && doc.errorMessage && (
                       <p className="mt-1 text-red-700">{doc.errorMessage}</p>

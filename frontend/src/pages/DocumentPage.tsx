@@ -1,0 +1,134 @@
+import { isAxiosError } from 'axios'
+import { ArrowLeft, Download } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { api } from '../api/client'
+import { errorMessage } from '../api/errors'
+import { Empty, ErrorState, Loading } from '../components/states'
+import { useToast } from '../components/toast'
+import { PdfViewer } from '../documents/PdfViewer'
+import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
+
+const back = (
+  <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+    <ArrowLeft className="size-4" aria-hidden />
+    Về Tài liệu của tôi
+  </Link>
+)
+
+export default function DocumentPage() {
+  const id = Number(useParams().id)
+  // Đổi tài liệu thì dựng lại từ đầu, không mang theo dữ liệu của tài liệu trước
+  return <Detail key={id} id={id} />
+}
+
+function Detail({ id }: { id: number }) {
+  const [doc, setDoc] = useState<Doc>()
+  const [error, setError] = useState<{ missing: boolean; message: string }>()
+  const [version, setVersion] = useState(0)
+  const [params, setParams] = useSearchParams()
+  const toast = useToast()
+
+  useEffect(() => {
+    let current = true
+    api.get<Doc>(`/documents/${id}`).then(
+      ({ data }) => current && setDoc(data),
+      (e: unknown) => {
+        if (!current) return
+        const missing = isAxiosError(e) && e.response?.status === 404
+        setError({ missing, message: errorMessage(e) })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [id, version])
+
+  // Đang xử lý thì hỏi lại để tab AI mở được khi sẵn sàng (FR-DOC-06)
+  useEffect(() => {
+    if (doc?.status !== 'UPLOADED' && doc?.status !== 'PROCESSING') return
+    const timer = setTimeout(() => setVersion((v) => v + 1), 3000)
+    return () => clearTimeout(timer)
+  }, [doc])
+
+  const page = Math.trunc(Number(params.get('page'))) || 1
+  const goTo = useCallback(
+    (next: number) =>
+      setParams(
+        (current) => {
+          const query = new URLSearchParams(current)
+          query.set('page', String(next))
+          return query
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
+  async function download() {
+    try {
+      const { data } = await api.get<Blob>(`/documents/${id}/file`, {
+        params: { download: true },
+        responseType: 'blob',
+      })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(data)
+      link.download = `${doc!.title}.pdf`
+      link.click()
+      URL.revokeObjectURL(link.href)
+    } catch (e) {
+      toast(errorMessage(e), 'error')
+    }
+  }
+
+  if (error && !doc) {
+    return error.missing ? (
+      <Empty title="Không tìm thấy tài liệu.">{back}</Empty>
+    ) : (
+      <ErrorState
+        message={error.message}
+        onRetry={() => {
+          setError(undefined)
+          setVersion((v) => v + 1)
+        }}
+      />
+    )
+  }
+  if (!doc) return <Loading />
+
+  return (
+    <>
+      {back}
+      <h1 className="mt-1 mb-4 text-2xl font-bold break-words">{doc.title}</h1>
+      {/* Màn hình nhỏ: viewer và khung bên cạnh xếp dọc (FR-VIEW-01) */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <PdfViewer documentId={id} page={page} onPage={goTo} />
+        <aside className="space-y-4">
+          <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+              {[
+                ['Danh mục', doc.category?.name ?? 'Chưa phân loại'],
+                ['Số trang', doc.pageCount === null ? '—' : `${doc.pageCount} trang`],
+                ['Dung lượng', formatSize(doc.sizeBytes)],
+                ['Ngày tải', new Date(doc.createdAt).toLocaleDateString('vi-VN')],
+                ['Trạng thái', STATUS_LABELS[doc.status]],
+              ].map(([name, value]) => (
+                <div key={name} className="contents">
+                  <dt className="text-slate-500">{name}</dt>
+                  <dd className="break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {doc.status === 'FAILED' && doc.errorMessage && (
+              <p className="notice-error mt-3 mb-0">{doc.errorMessage}</p>
+            )}
+            <button type="button" className="btn-primary mt-3 gap-2" onClick={() => void download()}>
+              <Download className="size-4" aria-hidden />
+              Tải về
+            </button>
+          </section>
+        </aside>
+      </div>
+    </>
+  )
+}

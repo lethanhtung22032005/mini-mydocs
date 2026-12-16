@@ -1,0 +1,150 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
+import { useEffect, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import App from '../App'
+
+vi.mock('../documents/pdf', () => ({
+  Document: (props: { children: ReactNode; suspense?: boolean; onLoadSuccess: (d: { numPages: number }) => void }) => {
+    const { onLoadSuccess } = props
+    useEffect(() => onLoadSuccess({ numPages: 5 }), [onLoadSuccess])
+    // react-pdf 11 mặc định dùng Suspense, làm cả trang nhấp nháy "Đang tải…" liên tục (thấy trên trình duyệt thật)
+    return <div>{props.suspense === false ? props.children : 'phải đặt suspense={false}'}</div>
+  },
+  Page: ({ pageNumber, width, scale }: { pageNumber: number; width?: number; scale: number }) => (
+    <div data-testid="page">{`trang ${pageNumber} rộng ${width} tỉ lệ ${scale}`}</div>
+  ),
+}))
+
+let calls: { key: string; params?: unknown }[]
+let doc: Record<string, unknown>
+let failures: Record<string, number>
+
+const adapter: AxiosAdapter = async (config) => {
+  const key = `${config.method!.toUpperCase()} ${config.url}`
+  calls.push({ key, params: config.params })
+  const reply = (data: unknown, status = 200) =>
+    ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
+  if (failures[key]) {
+    throw new AxiosError('lỗi', undefined, config, null, reply({ message: 'Lỗi máy chủ' }, failures[key]))
+  }
+  if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
+  if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
+  if (key === 'GET /documents/3') return reply(doc)
+  if (key === 'GET /documents/3/file') return reply(new Blob(['%PDF']))
+  return reply({}, 200)
+}
+
+beforeEach(() => {
+  calls = []
+  failures = {}
+  doc = {
+    id: 3,
+    title: 'Hợp đồng',
+    category: { id: 7, name: 'Công việc', color: '#4F46E5' },
+    pageCount: 5,
+    sizeBytes: 2 * 1024 * 1024,
+    status: 'READY',
+    errorMessage: null,
+    createdAt: '2026-12-01T10:00:00Z',
+  }
+  URL.createObjectURL = vi.fn(() => 'blob:pdf')
+  URL.revokeObjectURL = vi.fn()
+  api.defaults.adapter = adapter
+})
+afterEach(cleanup)
+
+const open = (path = '/documents/3') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+const page = async (text: RegExp) => waitFor(() => expect(screen.getByTestId('page').textContent).toMatch(text))
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const jump = (value: string) => {
+  const input = screen.getByLabelText('Số trang')
+  fireEvent.change(input, { target: { value } })
+  fireEvent.submit(input.closest('form')!)
+}
+
+describe('Chi tiết tài liệu', () => {
+  it('hiện thông tin và trang đầu', async () => {
+    open()
+    await screen.findByRole('heading', { level: 1, name: 'Hợp đồng' })
+    await page(/trang 1 /)
+    for (const text of ['Công việc', '5 trang', '2.0 MB', 'Sẵn sàng']) expect(screen.getByText(text)).toBeTruthy()
+    expect(screen.getByText('/ 5')).toBeTruthy()
+  })
+
+  it('chuyển trang bằng nút và ô nhập, không vượt phạm vi', async () => {
+    open()
+    await page(/trang 1 /)
+    expect((screen.getByRole('button', { name: 'Trang trước' }) as HTMLButtonElement).disabled).toBe(true)
+    press('Trang sau')
+    await page(/trang 2 /)
+    jump('5')
+    await page(/trang 5 /)
+    expect((screen.getByRole('button', { name: 'Trang sau' }) as HTMLButtonElement).disabled).toBe(true)
+    jump('99')
+    await page(/trang 5 /)
+    expect((screen.getByLabelText('Số trang') as HTMLInputElement).value).toBe('5')
+  })
+
+  it('mở đúng trang theo ?page=n, ngoài phạm vi thì về trang 1', async () => {
+    open('/documents/3?page=4')
+    await page(/trang 4 /)
+    cleanup()
+    open('/documents/3?page=40')
+    await page(/trang 1 /)
+  })
+
+  it('phóng to thu nhỏ trong khoảng 50–200% và vừa chiều rộng', async () => {
+    open()
+    await page(/tỉ lệ 1$/)
+    expect(screen.getByTestId('page').textContent).not.toContain('rộng undefined')
+    press('Phóng to')
+    await page(/rộng undefined tỉ lệ 1\.25/)
+    for (let i = 0; i < 6; i++) press('Phóng to')
+    await page(/tỉ lệ 2$/)
+    for (let i = 0; i < 9; i++) press('Thu nhỏ')
+    await page(/tỉ lệ 0\.5$/)
+    press('Vừa chiều rộng')
+    await page(/tỉ lệ 1$/)
+  })
+
+  it('tải về bản gốc', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    open()
+    await page(/trang 1 /)
+    press('Tải về')
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect(calls.at(-1)).toEqual({ key: 'GET /documents/3/file', params: { download: true } })
+    click.mockRestore()
+  })
+
+  it('tài liệu không tồn tại thì báo và có đường quay lại', async () => {
+    failures['GET /documents/3'] = 404
+    open()
+    await screen.findByText('Không tìm thấy tài liệu.')
+    expect(screen.getByRole('link', { name: 'Về Tài liệu của tôi' })).toBeTruthy()
+  })
+
+  it('tài liệu xử lý lỗi vẫn xem được file và thấy lý do', async () => {
+    doc = { ...doc, status: 'FAILED', errorMessage: 'PDF này là bản scan' }
+    open()
+    await screen.findByText('PDF này là bản scan')
+    await page(/trang 1 /)
+  })
+
+  it('lỗi tải file thì thử lại được', async () => {
+    failures['GET /documents/3/file'] = 500
+    open()
+    await screen.findByRole('button', { name: 'Thử lại' })
+    failures = {}
+    press('Thử lại')
+    await page(/trang 1 /)
+  })
+})
