@@ -31,6 +31,8 @@ const adapter: AxiosAdapter = async (config) => {
   const reply = (data: unknown, status = 200) =>
     ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
   const url = config.url!
+  // giữ lại yêu cầu chuyển hoặc xóa phiên để thử các thao tác chen giữa
+  if (config.method === 'delete' || /^\/chat\/sessions\/\d+$/.test(url)) await gate
   const data = config.data ? JSON.parse(config.data) : undefined
   if (config.method !== 'get') calls.push(`${config.method} ${url}`)
   if (config.method === 'patch') {
@@ -58,6 +60,7 @@ const adapter: AxiosAdapter = async (config) => {
 let sessions: { sessionId: number; documentId: number; title: string | null }[]
 let other: Record<number, unknown[]>
 let calls: string[]
+let gate: Promise<void> | undefined
 
 let partial = ''
 const event = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
@@ -87,6 +90,7 @@ beforeEach(() => {
   sessions = [{ sessionId: 9, documentId: 3, title: null }]
   other = {}
   calls = []
+  gate = undefined
   failure = undefined
   hold = undefined
   answer = cited
@@ -394,5 +398,60 @@ describe('Hỏi đáp AI', () => {
     await screen.findByText('Hạn đến khi nào?')
     expect(calls).toEqual(['delete /chat/sessions/9'])
     expect(screen.queryByRole('option', { name: 'Về giá thuê' })).toBeNull()
+  })
+
+  const holdGate = () => {
+    let release = () => {}
+    gate = new Promise((resolve) => (release = resolve))
+    return () => release()
+  }
+
+  it('đang chuyển phiên thì không gửi được câu nào vào phiên cũ', async () => {
+    two()
+    open()
+    await screen.findByText('Giá bao nhiêu?')
+    await screen.findByRole('option', { name: 'Về thời hạn' })
+    const release = holdGate()
+    fireEvent.change(picker(), { target: { value: '8' } })
+    type('Gửi vội')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect((screen.getByRole('button', { name: 'Gửi' }) as HTMLButtonElement).disabled).toBe(true)
+    release()
+    await screen.findByText('Hạn đến khi nào?')
+    expect(posts).toHaveLength(0)
+    expect(box().value).toBe('Gửi vội')
+    send()
+    await waitFor(() => expect(posts[0]?.url).toBe('/api/chat/sessions/8/messages/stream'))
+  })
+
+  it('đang xóa phiên thì không gửi được', async () => {
+    two()
+    open()
+    await screen.findByRole('option', { name: 'Về giá thuê' })
+    const release = holdGate()
+    press('Xóa phiên')
+    press('Xóa')
+    type('Gửi vội')
+    fireEvent.keyDown(box(), { key: 'Enter' })
+    expect(posts).toHaveLength(0)
+    release()
+    await screen.findByText('Hạn đến khi nào?')
+    expect(posts).toHaveLength(0)
+    expect(box().value).toBe('Gửi vội')
+  })
+
+  it('phản hồi chuyển phiên về sau khi đã rời trang thì bỏ qua', async () => {
+    two()
+    const first = open()
+    await screen.findByRole('option', { name: 'Về thời hạn' })
+    const release = holdGate()
+    fireEvent.change(picker(), { target: { value: '8' } })
+    first.unmount()
+    gate = undefined
+    open()
+    await screen.findByText('Giá bao nhiêu?')
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(chosen.get(3)).toBe(9)
   })
 })

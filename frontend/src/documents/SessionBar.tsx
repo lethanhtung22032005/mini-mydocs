@@ -13,6 +13,8 @@ type Props = {
   /** Đổi khi có tin nhắn mới, để đọc lại tên và thứ tự. */
   messageCount: number
   disabled: boolean
+  /** Đang chuyển, tạo hoặc xóa phiên: khung chat không được gửi vào phiên sắp rời đi. */
+  onBusy: (busy: boolean) => void
   onOpen: (chat: Chat) => void
   onRemoved: () => void
 }
@@ -20,7 +22,7 @@ type Props = {
 const icon = 'cursor-pointer rounded-lg border border-slate-300 p-2 disabled:cursor-default disabled:opacity-50'
 
 /** Chọn, tạo, đổi tên, xóa phiên chat của một tài liệu (FR-CHAT-10). */
-export function SessionBar({ documentId, sessionId, messageCount, disabled, onOpen, onRemoved }: Props) {
+export function SessionBar({ documentId, sessionId, messageCount, disabled, onBusy, onOpen, onRemoved }: Props) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [version, setVersion] = useState(0)
   const [action, setAction] = useState<'rename' | 'delete'>()
@@ -42,6 +44,7 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onOp
   async function run(work: () => Promise<void>) {
     setError('')
     setBusy(true)
+    onBusy(true)
     try {
       await work()
       setVersion((v) => v + 1)
@@ -49,6 +52,7 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onOp
       setError(errorMessage(e))
     }
     setBusy(false)
+    onBusy(false)
     setAction(undefined)
   }
 

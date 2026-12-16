@@ -66,12 +66,14 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
   const end = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
+  const [switching, setSwitching] = useState(false)
+  const removed = useRef(new Set<number>()) // phiên vừa xóa: lần đọc về muộn không được dựng lại
 
   /** Nhận lịch sử mới đọc; câu đang treo đã nằm trong đó thì bỏ báo lỗi và ô nhập. */
   const adopt = useCallback(
     (data: Chat) => {
       // Đã rời trang thì để nguyên cho lần mở sau đối chiếu
-      if (!alive.current) return
+      if (!alive.current || removed.current.has(data.sessionId)) return
       // lần đọc lại về muộn của phiên đã chuyển đi thì bỏ
       if ((chosen.get(documentId) ?? data.sessionId) !== data.sessionId) return
       chosen.set(documentId, data.sessionId)
@@ -157,10 +159,10 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   }, [chat?.messages.length, waiting, partial])
 
   const text = question.trim()
-  const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
+  const canSend = Boolean(text) && question.length <= MAX && waiting === undefined && !switching
 
   function ask(asked: string) {
-    if (!chat || waiting !== undefined) return
+    if (!chat || waiting !== undefined || switching) return
     failed.delete(documentId)
     unsure.delete(documentId)
     const after = Math.max(0, ...chat.messages.map((m) => m.messageId))
@@ -227,14 +229,19 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
         sessionId={chat.sessionId}
         messageCount={chat.messages.length}
         disabled={waiting !== undefined}
+        onBusy={setSwitching}
         onOpen={(opened) => {
+          if (!alive.current) return
           forget()
           chosen.set(documentId, opened.sessionId)
           setChat(opened)
         }}
         onRemoved={() => {
+          if (!alive.current) return
+          removed.current.add(chat.sessionId)
           forget()
           chosen.delete(documentId)
+          setChat(undefined)
           setVersion((v) => v + 1)
         }}
       />
@@ -273,7 +280,12 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
       {failure && (
         <div className="notice-error flex flex-wrap items-center justify-between gap-2">
           <span>{failure.message}</span>
-          <button type="button" className="cursor-pointer font-medium underline" onClick={() => ask(failure.question)}>
+          <button
+            type="button"
+            className="cursor-pointer font-medium underline disabled:opacity-50"
+            disabled={switching}
+            onClick={() => ask(failure.question)}
+          >
             Gửi lại
           </button>
         </div>
