@@ -1,5 +1,8 @@
 # Đè lên cấu hình chính khi chạy test, để test không phụ thuộc .env trên máy
 app:
+  ai:
+    # Test không bao giờ gọi Gemini thật, kể cả khi máy có GEMINI_API_KEY
+    api-key: ""
   security:
     jwt-secret: khoa-chi-dung-cho-test-khong-dung-that-0123456789
   storage:

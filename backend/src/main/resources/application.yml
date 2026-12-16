@@ -9,6 +9,21 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  ai:
+    google:
+      genai:
+        chat:
+          options:
+            model: ${GEMINI_CHAT_MODEL:gemini-3.8-flash}
+            temperature: 0.2
+        embedding:
+          text:
+            options:
+              model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+              dimensions: 768
+    retry:
+      # Thử lại có giới hạn khi Gemini lỗi tạm thời
+      max-attempts: 3
   servlet:
     multipart:
       max-file-size: 20MB
@@ -43,6 +58,11 @@ app:
     auto-start: true
     # Số luồng xử lý (FR-PRC-01)
     threads: 2
+
+  ai:
+    # Chỉ lấy từ biến môi trường; để trống thì chức năng AI báo không khả dụng
+    api-key: ${GEMINI_API_KEY:}
+    timeout: 60s
 
 management:
   endpoints:
