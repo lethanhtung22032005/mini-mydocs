@@ -143,7 +143,7 @@ function Detail({ id }: { id: number }) {
           </section>
           <section className="rounded-lg border border-slate-200 bg-white p-4">
             {doc.status === 'READY' ? (
-              <AiTabs documentId={id} onPage={showPage} />
+              <AiTabs documentId={id} title={doc.title} onPage={showPage} />
             ) : (
               <p className="text-sm text-slate-500">Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.</p>
             )}

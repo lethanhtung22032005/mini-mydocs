@@ -46,7 +46,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const onPage = vi.fn()
-const open = () => render(<SummaryPanel documentId={3} onPage={onPage} />)
+const open = () => render(<SummaryPanel documentId={3} title="Giáo trình.pdf" onPage={onPage} />)
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
 describe('Tóm tắt AI', () => {
@@ -152,5 +152,17 @@ describe('Tóm tắt AI', () => {
     await screen.findByRole('button', { name: 'Tạo tóm tắt' })
     expect(asked.at(-1)).toEqual({ method: 'GET', values: { style: 'BRIEF', from: 3, to: 4 } })
     expect((screen.getByLabelText('Từ trang') as HTMLInputElement).value).toBe('3')
+  })
+
+  it('xuất bản đang xem ra PDF kèm tên tài liệu', async () => {
+    replies.GET = [{ status: 200, data: summary('Bản cũ') }]
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Xuất PDF' }))
+    expect(document.querySelector('.print-sheet h1')!.textContent).toBe('Giáo trình.pdf')
+    expect(screen.getByRole('button', { name: 'Tải Markdown' })).toBeTruthy()
+    expect(print).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event('afterprint'))
+    print.mockRestore()
   })
 })
