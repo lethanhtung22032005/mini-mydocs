@@ -1,6 +1,6 @@
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, onSessionExpired, setAccessToken } from './client'
+import { api, onSessionExpired, refreshAccessToken, setAccessToken } from './client'
 
 type Reply = { status: number; data?: unknown }
 let calls: { url: string; auth: string | undefined }[] = []
@@ -81,5 +81,16 @@ describe('api client', () => {
     await api.get('/documents')
     expect(request).toHaveBeenCalledWith('mini-mydocs-refresh', expect.any(Function))
     vi.unstubAllGlobals()
+  })
+})
+
+describe('đăng xuất khi đang làm mới', () => {
+  it('kết quả làm mới đến muộn không được ghi lại token', async () => {
+    server((url) => (url === '/auth/refresh' ? { status: 200, data: { accessToken: 'mới' } } : { status: 200 }))
+    const pending = refreshAccessToken()
+    setAccessToken(null)
+    await pending
+    await api.get('/documents')
+    expect(calls.at(-1)!.auth).toBeUndefined()
   })
 })

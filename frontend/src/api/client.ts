@@ -6,9 +6,11 @@ export const api = axios.create({ baseURL: '/api' })
 let accessToken: string | null = null
 let sessionExpired: () => void = () => {}
 let refreshing: Promise<string> | null = null
+let session = 0 // đổi mỗi lần đăng nhập/đăng xuất, để lần làm mới đến muộn không ghi đè
 
 export function setAccessToken(token: string | null) {
   accessToken = token
+  session++
 }
 
 export function onSessionExpired(handler: () => void) {
@@ -17,9 +19,10 @@ export function onSessionExpired(handler: () => void) {
 
 /** Refresh token xoay vòng nên mọi nơi phải dùng chung một lần gọi đang chạy. */
 export function refreshAccessToken(): Promise<string> {
+  const startedIn = session
   refreshing ??= acrossTabs(async () => {
     const { data } = await api.post<{ accessToken: string }>('/auth/refresh')
-    accessToken = data.accessToken
+    if (startedIn === session) accessToken = data.accessToken
     return data.accessToken
   }).finally(() => {
     refreshing = null
@@ -52,7 +55,7 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
   } catch (refreshError) {
     // Chỉ 401 mới là hết phiên; mất mạng hay máy chủ lỗi thì cookie vẫn có thể còn dùng được
     if (!isAxiosError(refreshError) || refreshError.response?.status !== 401) throw refreshError
-    accessToken = null
+    setAccessToken(null)
     sessionExpired()
     throw error
   }

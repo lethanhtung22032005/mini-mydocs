@@ -1,0 +1,143 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { api, setAccessToken } from './api/client'
+import App from './App'
+
+type Reply = { status: number; data?: unknown }
+let calls: string[]
+let session: boolean
+let overrides: Record<string, Reply>
+
+const user = { id: 1, email: 'an@mail.com', fullName: 'Nguyễn Văn An', hasAvatar: false }
+
+const adapter: AxiosAdapter = async (config) => {
+  const key = `${config.method!.toUpperCase()} ${config.url}`
+  calls.push(key)
+  const defaults: Record<string, Reply> = {
+    'POST /auth/refresh': session ? { status: 200, data: { accessToken: 't' } } : { status: 401 },
+    'POST /auth/login': { status: 200, data: { accessToken: 't' } },
+    'GET /auth/me': { status: 200, data: user },
+    'POST /auth/register': { status: 201, data: user },
+    'POST /auth/logout': { status: 204 },
+  }
+  const { status, data } = overrides[key] ?? defaults[key] ?? { status: 404 }
+  const response = { status, data, config, headers: {}, statusText: '' } as AxiosResponse
+  if (status >= 400) throw new AxiosError('lỗi', undefined, config, null, response)
+  return response
+}
+
+beforeEach(() => {
+  calls = []
+  session = false
+  overrides = {}
+  setAccessToken(null)
+  api.defaults.adapter = adapter
+})
+afterEach(cleanup)
+
+const open = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+
+async function signIn() {
+  await heading('Đăng nhập')
+  type('Email', 'an@mail.com')
+  type('Mật khẩu', 'Matkhau123')
+  press('Đăng nhập')
+}
+
+describe('phiên đăng nhập', () => {
+  it('chưa có phiên thì chuyển về đăng nhập, đăng nhập xong quay lại trang định vào', async () => {
+    open('/documents')
+    await signIn()
+    await heading('Tài liệu của tôi')
+    expect(screen.getByText('Nguyễn Văn An')).toBeTruthy()
+    expect(screen.queryByText('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')).toBeNull()
+  })
+
+  it('còn cookie thì tải lại trang vẫn vào thẳng', async () => {
+    session = true
+    open('/categories')
+    await heading('Danh mục')
+    expect(calls).toEqual(['POST /auth/refresh', 'GET /auth/me'])
+  })
+
+  it('không kết nối được máy chủ thì có nút thử lại, không đẩy về đăng nhập', async () => {
+    overrides['POST /auth/refresh'] = { status: 503 }
+    open('/documents')
+    await screen.findByRole('button', { name: 'Thử lại' })
+    overrides = {}
+    session = true
+    press('Thử lại')
+    await heading('Tài liệu của tôi')
+  })
+
+  it('sai mật khẩu thì báo lỗi của máy chủ và ở lại trang', async () => {
+    overrides['POST /auth/login'] = { status: 401, data: { message: 'Email hoặc mật khẩu không đúng' } }
+    open('/login')
+    await signIn()
+    expect((await screen.findByRole('alert')).textContent).toContain('Email hoặc mật khẩu không đúng')
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('an@mail.com')
+  })
+
+  it('đăng xuất thì thu hồi token và về đăng nhập', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+    expect(calls).toContain('POST /auth/logout')
+  })
+
+  it('phiên hết hạn giữa chừng thì về đăng nhập kèm thông báo', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    session = false
+    await api.get('/documents', { adapter: async (config) => adapterExpired(config) }).catch(() => {})
+    await screen.findByText('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')
+  })
+})
+
+const adapterExpired: AxiosAdapter = async (config) => {
+  throw new AxiosError('lỗi', undefined, config, null, { status: 401, config } as AxiosResponse)
+}
+
+describe('đăng ký', () => {
+  const fill = async (password: string) => {
+    open('/register')
+    await heading('Đăng ký')
+    type('Họ tên', 'Nguyễn Văn An')
+    type('Email', 'an@mail.com')
+    type('Mật khẩu', password)
+    press('Đăng ký')
+  }
+
+  it('mật khẩu yếu thì báo tại trường, không gửi request', async () => {
+    await fill('abcdefgh')
+    expect(screen.getByText('Mật khẩu yếu: cần tối thiểu 8 ký tự, có cả chữ và số')).toBeTruthy()
+    expect(calls).not.toContain('POST /auth/register')
+  })
+
+  it('thành công thì sang đăng nhập kèm thông báo', async () => {
+    await fill('Matkhau123')
+    await heading('Đăng nhập')
+    expect(screen.getByText('Đăng ký thành công, mời bạn đăng nhập.')).toBeTruthy()
+  })
+
+  it('email đã dùng thì báo tại trường email', async () => {
+    overrides['POST /auth/register'] = { status: 409, data: { code: 'EMAIL_EXISTS', message: 'Email đã được sử dụng' } }
+    await fill('Matkhau123')
+    await screen.findByText('Email đã được sử dụng')
+    await waitFor(() => expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true'))
+  })
+})

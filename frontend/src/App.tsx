@@ -1,9 +1,48 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/context'
+import { Layout, NAV } from './components/Layout'
+import { ErrorState, Loading } from './components/states'
+import { LoginPage } from './pages/LoginPage'
+import { PlaceholderPage } from './pages/PlaceholderPage'
+import { RegisterPage } from './pages/RegisterPage'
+
+/** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */
+function Protected() {
+  const { session, retry } = useAuth()
+  const location = useLocation()
+  if (session.status === 'loading') return <Loading />
+  if (session.status === 'error') return <ErrorState message={session.message} onRetry={retry} />
+  if (session.status === 'anonymous') {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+  }
+  return <Outlet />
+}
+
+/** Chỉ cho khách: đã đăng nhập thì về trang định vào, mặc định Dashboard. */
+function Guest() {
+  const { session } = useAuth()
+  const from = (useLocation().state as { from?: string } | null)?.from
+  return session.status === 'signedIn' ? <Navigate to={from ?? '/'} replace /> : <Outlet />
+}
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="*" element={<h1 className="p-8 text-2xl font-semibold text-primary">Mini MyDocs</h1>} />
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route element={<Guest />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+        <Route element={<Protected />}>
+          <Route element={<Layout />}>
+            {NAV.map(({ to, label }) => (
+              <Route key={to} path={to} element={<PlaceholderPage title={label} />} />
+            ))}
+          </Route>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AuthProvider>
   )
 }
