@@ -10,10 +10,12 @@ import { DocumentsPage } from './pages/DocumentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 const PAGES: Record<string, ReactElement> = {
   '/documents': <DocumentsPage />,
   '/categories': <CategoriesPage />,
+  '/settings': <SettingsPage />,
 }
 
 /** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */

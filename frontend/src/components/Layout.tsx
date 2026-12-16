@@ -2,6 +2,7 @@ import { BookOpen, FileText, Folder, LayoutDashboard, LogOut, Menu, MessageSquar
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/context'
+import { Avatar } from './Avatar'
 import { UploadProvider } from '../documents/UploadProvider'
 
 export const NAV = [
@@ -75,12 +76,7 @@ export function Layout() {
             </button>
             <p className="flex min-w-0 items-center gap-3 font-medium">
               <span className="truncate">{name}</span>
-              <span
-                aria-hidden
-                className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-primary"
-              >
-                {Array.from(name)[0]}
-              </span>
+              {session.status === 'signedIn' && <Avatar user={session.user} />}
             </p>
           </header>
           <main className="p-4 lg:p-8">

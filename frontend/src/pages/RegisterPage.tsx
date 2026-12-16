@@ -2,10 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
+import { isWeak, PASSWORD_RULE, WEAK_PASSWORD } from '../auth/password'
 import { Field } from '../components/Field'
 import { AuthShell } from './AuthShell'
-
-const RULE = 'Tối thiểu 8 ký tự, có cả chữ và số'
 
 type Errors = Partial<Record<'fullName' | 'email' | 'password' | 'form', string>>
 
@@ -14,9 +13,7 @@ function validate(fullName: string, email: string, password: string): Errors {
   const errors: Errors = {}
   if (!fullName.trim()) errors.fullName = 'Vui lòng nhập họ tên'
   if (!/^\S+@\S+$/.test(email.trim())) errors.email = 'Email không hợp lệ'
-  if (password.length < 8 || !/\p{L}/u.test(password) || !/\d/.test(password)) {
-    errors.password = 'Mật khẩu yếu: cần tối thiểu 8 ký tự, có cả chữ và số'
-  }
+  if (isWeak(password)) errors.password = WEAK_PASSWORD
   return errors
 }
 
@@ -71,7 +68,7 @@ export function RegisterPage() {
           label="Mật khẩu"
           type="password"
           autoComplete="new-password"
-          hint={RULE}
+          hint={PASSWORD_RULE}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}

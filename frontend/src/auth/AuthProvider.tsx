@@ -44,5 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'anonymous', reason: 'signedOut' })
   }, [])
 
-  return <AuthContext value={{ session, retry, login, logout }}>{children}</AuthContext>
+  const updateUser = useCallback((changes: Partial<User>) => {
+    setSession((s) => (s.status === 'signedIn' ? { status: 'signedIn', user: { ...s.user, ...changes } } : s))
+  }, [])
+
+  return <AuthContext value={{ session, retry, login, logout, updateUser }}>{children}</AuthContext>
 }

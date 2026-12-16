@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type User = { id: number; email: string; fullName: string; hasAvatar: boolean }
+export type User = { id: number; email: string; fullName: string; hasAvatar: boolean; avatarVersion?: number }
 
 export type Session =
   | { status: 'loading' }
@@ -13,6 +13,7 @@ export type Auth = {
   retry: () => void
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  updateUser: (changes: Partial<User>) => void
 }
 
 export const AuthContext = createContext<Auth | null>(null)
