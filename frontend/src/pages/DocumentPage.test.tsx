@@ -73,6 +73,7 @@ beforeEach(() => {
   doc = {
     id: 3,
     title: 'Hợp đồng',
+    originalName: 'Hợp đồng.pdf',
     category: { id: 7, name: 'Công việc', color: '#4F46E5' },
     pageCount: 5,
     sizeBytes: 2 * 1024 * 1024,
@@ -246,5 +247,24 @@ describe('Chi tiết tài liệu', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Tóm tắt' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Hỏi đáp' }))
     expect(chats()).toBe(1)
+  })
+
+  it('file Word đang chuyển đổi thì chưa gọi trình xem', async () => {
+    doc = { ...doc, originalName: 'Hợp đồng.docx', status: 'PROCESSING' }
+    open()
+    await screen.findByText('Đang chuyển file Word sang PDF để xem…')
+    expect(calls.some((c) => c.key === 'GET /documents/3/file')).toBe(false)
+  })
+
+  it('tải về file Word giữ đúng tên gốc', async () => {
+    doc = { ...doc, originalName: 'Hợp đồng.docx' }
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải về' }))
+    await waitFor(() => expect(names).toEqual(['Hợp đồng.docx']))
+    click.mockRestore()
   })
 })

@@ -51,7 +51,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
         className={`flex flex-wrap items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm ${dragging ? 'border-primary bg-indigo-50' : 'border-slate-300 bg-white'}`}
       >
         <FileUp className="size-6 text-primary" aria-hidden />
-        <p>Kéo thả PDF vào đây, tối đa {MAX_FILES} file, mỗi file ≤ 20 MB</p>
+        <p>Kéo thả PDF hoặc Word vào đây, tối đa {MAX_FILES} file, mỗi file ≤ 20 MB</p>
         <select
           aria-label="Danh mục cho file tải lên"
           value={categoryId}
@@ -69,8 +69,8 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
           Chọn file
           <input
             type="file"
-            aria-label="Chọn file PDF"
-            accept=".pdf,application/pdf"
+            aria-label="Chọn file PDF hoặc Word"
+            accept=".pdf,.docx,.doc,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             multiple
             className="sr-only"
             onChange={(e) => {

@@ -18,6 +18,9 @@ const back = (
   </Link>
 )
 
+/** Máy chủ đổi file Word sang PDF khi xử lý; trình xem và trích dẫn dùng bản PDF đó. */
+const isWord = (doc: Doc) => /\.docx?$/i.test(doc.originalName)
+
 export default function DocumentPage() {
   const id = Number(useParams().id)
   // Đổi tài liệu thì dựng lại từ đầu, không mang theo dữ liệu của tài liệu trước
@@ -85,7 +88,7 @@ function Detail({ id }: { id: number }) {
       })
       const link = document.createElement('a')
       link.href = URL.createObjectURL(data)
-      link.download = `${doc!.title}.pdf`
+      link.download = isWord(doc!) ? doc!.originalName : `${doc!.title}.pdf`
       link.click()
       URL.revokeObjectURL(link.href)
     } catch (e) {
@@ -115,7 +118,11 @@ function Detail({ id }: { id: number }) {
       {/* Màn hình nhỏ: viewer và khung bên cạnh xếp dọc (FR-VIEW-01) */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div ref={viewer}>
-          <PdfViewer documentId={id} page={page} onPage={goTo} />
+          {isWord(doc) && (doc.status === 'UPLOADED' || doc.status === 'PROCESSING') ? (
+            <Loading label="Đang chuyển file Word sang PDF để xem…" />
+          ) : (
+            <PdfViewer documentId={id} page={page} onPage={goTo} />
+          )}
         </div>
         <aside className="space-y-4">
           <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">

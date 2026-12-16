@@ -41,7 +41,7 @@ public class OfficeConverter {
     private static final int MAX_ENTRIES = 5000;
     private static final byte[] OLE_MAGIC = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
     private static final List<Path> USUAL_PLACES = List.of(
-            Path.of("C:/Program Files/LibreOffice/program/soffice.exe"), Path.of("/usr/bin/soffice"));
+            Path.of("C:/Program Files/LibreOffice/program/soffice.com"), Path.of("/usr/bin/soffice"));
 
     /** Không chạy macro, không tải liên kết từ tài liệu không tin cậy, không cập nhật liên kết khi mở. */
     private static final String SETTINGS = """

@@ -38,7 +38,7 @@ export function toMarkdown({ title, heading, summary }: Sheet) {
 
 export const fileName = (title: string) =>
   `${title
-    .replace(/\.pdf$/i, '')
+    .replace(/\.(pdf|docx?)$/i, '')
     // eslint-disable-next-line no-control-regex
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
     .slice(0, 100)} - tom-tat.md`

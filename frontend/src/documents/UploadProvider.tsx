@@ -4,12 +4,16 @@ import { apiError, errorMessage } from '../api/errors'
 import { UploadContext, type UploadItem } from './uploads'
 
 const MAX_BYTES = 20 * 1024 * 1024
+// 4 byte đầu: %PDF, zip (docx) và OLE2 (doc, cả docx đặt mật khẩu)
+const HEADS: Record<string, string[]> = { pdf: ['25504446'], docx: ['504b0304', 'd0cf11e0'], doc: ['d0cf11e0'] }
 
 /** Cùng luật với máy chủ (FR-UPL-02, 03); máy chủ vẫn kiểm tra lại. */
 async function problem(file: File) {
   try {
-    const pdf = file.name.toLowerCase().endsWith('.pdf') && (await file.slice(0, 4).text()) === '%PDF'
-    if (!pdf) return 'Chỉ hỗ trợ file PDF'
+    const extension = /\.(pdf|docx|doc)$/i.exec(file.name)?.[1].toLowerCase()
+    const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    const head = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    if (!extension || !HEADS[extension].includes(head)) return 'Chỉ hỗ trợ file PDF hoặc Word'
   } catch {
     return 'Không đọc được file.'
   }

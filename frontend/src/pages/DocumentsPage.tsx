@@ -131,7 +131,7 @@ export function DocumentsPage() {
   return (
     <>
       <h1 className="text-2xl font-bold">Tài liệu của tôi</h1>
-      <p className="mb-4 text-slate-600">Quản lý, phân loại và xử lý tài liệu PDF của bạn.</p>
+      <p className="mb-4 text-slate-600">Quản lý, phân loại và xử lý tài liệu PDF và Word của bạn.</p>
 
       <UploadPanel categories={categories} />
 
