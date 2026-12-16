@@ -118,14 +118,14 @@ describe('Cài đặt', () => {
     await screen.findByText('Mật khẩu hiện tại không đúng')
   })
 
-  it('đổi xong thì đăng nhập lại bằng mật khẩu mới để giữ phiên này', async () => {
+  it('đổi xong thì giữ nguyên phiên, không đăng nhập lại', async () => {
     await open()
     type('Mật khẩu hiện tại', 'Matkhau123')
     type('Mật khẩu mới', 'Matkhaumoi1')
     type('Nhập lại mật khẩu mới', 'Matkhaumoi1')
     press('Đổi mật khẩu')
     await screen.findByText('Đã đổi mật khẩu.')
-    expect(sent('POST /auth/login')[0].data).toEqual({ email: 'an@mail.com', password: 'Matkhaumoi1' })
+    expect(sent('POST /auth/login')).toHaveLength(0)
     expect((screen.getByLabelText('Mật khẩu hiện tại') as HTMLInputElement).value).toBe('')
   })
 })

@@ -165,10 +165,10 @@ describe('hoàn thiện trải nghiệm', () => {
   it('tiêu đề trình duyệt đổi theo trang', async () => {
     open('/categories')
     await heading('Đăng nhập')
-    expect(document.title).toBe('Đăng nhập – Mini MyDocs')
+    await waitFor(() => expect(document.title).toBe('Đăng nhập – Mini MyDocs'))
     await signIn()
     await heading('Danh mục')
-    expect(document.title).toBe('Danh mục – Mini MyDocs')
+    await waitFor(() => expect(document.title).toBe('Danh mục – Mini MyDocs'))
     fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }))
     await waitFor(() => expect(document.title).toBe('Cài đặt – Mini MyDocs'))
   })

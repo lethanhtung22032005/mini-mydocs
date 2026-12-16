@@ -105,7 +105,7 @@ describe('Chi tiết tài liệu', () => {
     open()
     await screen.findByRole('heading', { level: 1, name: 'Hợp đồng' })
     await page(/trang 1 /)
-    expect(document.title).toBe('Hợp đồng – Mini MyDocs')
+    await waitFor(() => expect(document.title).toBe('Hợp đồng – Mini MyDocs'))
     for (const text of ['Công việc', '5 trang', '2.0 MB', 'Sẵn sàng']) expect(screen.getByText(text)).toBeTruthy()
     expect(screen.getByText('/ 5')).toBeTruthy()
   })

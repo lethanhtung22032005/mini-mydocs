@@ -53,7 +53,7 @@ export function SettingsPage() {
           <ProfileForm profile={profile} />
           <div className="space-y-4">
             <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
-            <PasswordForm email={profile.email} />
+            <PasswordForm />
           </div>
         </div>
       )}
@@ -153,8 +153,7 @@ function Storage({ used, quota }: { used: number; quota: number }) {
 
 type PasswordErrors = { currentPassword?: string; newPassword?: string; confirm?: string }
 
-function PasswordForm({ email }: { email: string }) {
-  const { login } = useAuth()
+function PasswordForm() {
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -184,8 +183,6 @@ function PasswordForm({ email }: { email: string }) {
     setConfirm('')
     setBusy(false)
     toast('Đã đổi mật khẩu.')
-    // Cookie refresh không được gửi tới /api/profile nên máy chủ thu hồi cả phiên này: đăng nhập lại để giữ phiên
-    await login(email, next).catch(() => toast('Hãy đăng nhập lại bằng mật khẩu mới khi được hỏi.', 'error'))
   }
 
   return (

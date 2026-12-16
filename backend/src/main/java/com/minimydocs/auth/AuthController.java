@@ -81,13 +81,16 @@ public class AuthController {
                 .body(new TokenResponse(tokens.accessToken(userId), accessTtl.toSeconds()));
     }
 
-    /** Chỉ gửi kèm tới /api/auth; SameSite=Strict thay cho token CSRF. */
+    /**
+     * Path=/api chứ không chỉ /api/auth: đổi mật khẩu (/api/profile/password) cần cookie để giữ phiên hiện tại
+     * (US-05.1). HttpOnly, và SameSite=Strict thay cho token CSRF.
+     */
     private String refreshCookie(String value, Duration maxAge) {
         return ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(secureCookie)
                 .sameSite("Strict")
-                .path("/api/auth")
+                .path("/api")
                 .maxAge(maxAge)
                 .build()
                 .toString();
