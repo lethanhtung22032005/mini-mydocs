@@ -44,7 +44,7 @@ describe('Trang AI Chat', () => {
     expect(calls.some((c) => c.key.endsWith('/chat'))).toBe(false)
     fireEvent.change(select, { target: { value: '5' } })
     await screen.findByLabelText('Câu hỏi')
-    expect(calls.at(-1)?.key).toBe('GET /documents/5/chat')
+    expect(calls.map((c) => c.key)).toContain('GET /documents/5/chat')
   })
 
   it('nhớ tài liệu đang chọn trên URL', async () => {

@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { type AxiosAdapter, type AxiosResponse } from 'axios'
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { chosen } from './chatMemory'
 import { ChatPanel } from './ChatPanel'
 
 let posts: { url: string; question: string }[]
@@ -29,8 +30,34 @@ const cited = message(2, 'ASSISTANT', 'Thời hạn là **12 tháng** [1].', {
 const adapter: AxiosAdapter = async (config) => {
   const reply = (data: unknown, status = 200) =>
     ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
-  return reply({ sessionId: 9, messages: history })
+  const url = config.url!
+  const data = config.data ? JSON.parse(config.data) : undefined
+  if (config.method !== 'get') calls.push(`${config.method} ${url}`)
+  if (config.method === 'patch') {
+    sessions = sessions.map((s) => (url.endsWith(`/${s.sessionId}`) ? { ...s, title: data.title } : s))
+    return reply({})
+  }
+  if (config.method === 'delete') {
+    sessions = sessions.filter((s) => !url.endsWith(`/${s.sessionId}`))
+    return reply(undefined, 204)
+  }
+  if (config.method === 'post') {
+    sessions = [{ sessionId: 20, documentId: 3, title: null }, ...sessions]
+    return reply({ sessionId: 20, messages: [] }, 201)
+  }
+  if (url === '/chat/sessions') return reply(sessions)
+  const chosen = /^\/chat\/sessions\/(\d+)$/.exec(url)?.[1]
+  if (chosen) {
+    if (!sessions.some((s) => s.sessionId === Number(chosen)))
+      throw new AxiosError('lỗi', undefined, config, null, reply({}, 404))
+    return reply({ sessionId: Number(chosen), messages: other[Number(chosen)] ?? history })
+  }
+  const latest = sessions[0]?.sessionId ?? 30
+  return reply({ sessionId: latest, messages: other[latest] ?? history })
 }
+let sessions: { sessionId: number; documentId: number; title: string | null }[]
+let other: Record<number, unknown[]>
+let calls: string[]
 
 let partial = ''
 const event = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
@@ -56,6 +83,10 @@ const streaming = async (url: string, init: RequestInit) => {
 beforeEach(() => {
   posts = []
   history = []
+  chosen.clear()
+  sessions = [{ sessionId: 9, documentId: 3, title: null }]
+  other = {}
+  calls = []
   failure = undefined
   hold = undefined
   answer = cited
@@ -292,5 +323,76 @@ describe('Hỏi đáp AI', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByRole('button', { name: 'Gửi lại' })).toBeTruthy()
     expect(box().value).toBe('Thời hạn?')
+  })
+
+  const picker = () => screen.getByLabelText('Phiên chat') as HTMLSelectElement
+  const two = () => {
+    sessions = [
+      { sessionId: 9, documentId: 3, title: 'Về giá thuê' },
+      { sessionId: 8, documentId: 3, title: 'Về thời hạn' },
+    ]
+    other = { 9: [message(31, 'USER', 'Giá bao nhiêu?')], 8: [message(21, 'USER', 'Hạn đến khi nào?')] }
+  }
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('chọn phiên khác thì hiện lịch sử phiên đó và hỏi vào đúng phiên đó, rời trang quay lại vẫn giữ', async () => {
+    two()
+    const first = open()
+    await screen.findByText('Giá bao nhiêu?')
+    await screen.findByRole('option', { name: 'Về thời hạn' })
+    fireEvent.change(picker(), { target: { value: '8' } })
+    await screen.findByText('Hạn đến khi nào?')
+    expect(screen.queryByText('Giá bao nhiêu?')).toBeNull()
+    first.unmount()
+    open()
+    await screen.findByText('Hạn đến khi nào?')
+    type('Câu nữa')
+    send()
+    await screen.findByText('12 tháng')
+    expect(posts[0].url).toBe('/api/chat/sessions/8/messages/stream')
+  })
+
+  it('Chat mới mở phiên trống; đang chờ trả lời thì không đổi phiên được', async () => {
+    two()
+    hold = new Promise(() => {})
+    open()
+    await screen.findByText('Giá bao nhiêu?')
+    press('Chat mới')
+    await screen.findByText('Hãy đặt câu hỏi về nội dung tài liệu này.')
+    expect(calls).toEqual(['post /documents/3/chat/sessions'])
+    await waitFor(() => expect(picker().value).toBe('20'))
+    type('Hỏi')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(picker().disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Chat mới' }) as HTMLButtonElement).disabled).toBe(true)
+    press('Dừng')
+    await waitFor(() => expect(picker().disabled).toBe(false))
+  })
+
+  it('đổi tên phiên đang mở', async () => {
+    two()
+    open()
+    await screen.findByRole('option', { name: 'Về giá thuê' })
+    press('Đổi tên phiên')
+    fireEvent.change(screen.getByLabelText('Tên phiên'), { target: { value: 'Tiền cọc' } })
+    press('Lưu')
+    await screen.findByRole('option', { name: 'Tiền cọc' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(calls).toEqual(['patch /chat/sessions/9'])
+  })
+
+  it('xóa phiên cần xác nhận rồi chuyển sang phiên còn lại', async () => {
+    two()
+    open()
+    await screen.findByRole('option', { name: 'Về giá thuê' })
+    press('Xóa phiên')
+    press('Hủy')
+    expect(calls).toEqual([])
+    press('Xóa phiên')
+    press('Xóa')
+    await screen.findByText('Hạn đến khi nào?')
+    expect(calls).toEqual(['delete /chat/sessions/9'])
+    expect(screen.queryByRole('option', { name: 'Về giá thuê' })).toBeNull()
   })
 })
