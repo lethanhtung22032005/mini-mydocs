@@ -14,6 +14,8 @@ type Chat = { sessionId: number; messages: Message[] }
 const MAX = 1000
 const asking = inFlight<Message>()
 const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
+// Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
+const failed = new Map<number, { question: string; message: string }>()
 
 /** Ảnh và liên kết trong câu trả lời có thể do tài liệu cài vào để gửi dữ liệu ra ngoài: không hiển thị. */
 const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
@@ -23,9 +25,9 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [chat, setChat] = useState<Chat>()
   const [loadError, setLoadError] = useState('')
   const [version, setVersion] = useState(0)
-  const [question, setQuestion] = useState('')
+  const [question, setQuestion] = useState(() => failed.get(documentId)?.question ?? '')
   const [waiting, setWaiting] = useState(() => (asking.get(documentId) ? questions.get(documentId) : undefined))
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState(() => failed.get(documentId))
   const end = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -40,23 +42,26 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   }, [documentId, version])
 
   // Trả lời xong thì đọc lại lịch sử: cả câu hỏi lẫn câu trả lời đã được máy chủ lưu
-  const follow = useCallback((request: Promise<Message>, asked: string) => {
-    request.then(
-      (reply) => {
-        setChat((c) => {
-          if (!c || c.messages.some((m) => m.messageId === reply.messageId)) return c
-          const mine: Message = { messageId: -reply.messageId, role: 'USER', answer: asked, citations: [] }
-          return { ...c, messages: [...c.messages, mine, reply] }
-        })
-        setWaiting(undefined)
-      },
-      (e: unknown) => {
-        setError(errorMessage(e))
-        setQuestion(asked) // lỗi thì không mất câu hỏi
-        setWaiting(undefined)
-      },
-    )
-  }, [])
+  const follow = useCallback(
+    (request: Promise<Message>, asked: string) => {
+      request.then(
+        (reply) => {
+          setChat((c) => {
+            if (!c || c.messages.some((m) => m.messageId === reply.messageId)) return c
+            const mine: Message = { messageId: -reply.messageId, role: 'USER', answer: asked, citations: [] }
+            return { ...c, messages: [...c.messages, mine, reply] }
+          })
+          setWaiting(undefined)
+        },
+        () => {
+          setFailure(failed.get(documentId))
+          setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
+          setWaiting(undefined)
+        },
+      )
+    },
+    [documentId],
+  )
 
   useEffect(() => {
     const running = asking.get(documentId)
@@ -70,20 +75,29 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const text = question.trim()
   const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
 
-  function send(event?: FormEvent) {
-    event?.preventDefault()
-    if (!canSend || !chat) return
-    setError('')
-    setQuestion('')
-    setWaiting(text)
-    questions.set(documentId, text)
-    follow(
-      asking.start(
-        documentId,
-        async () => (await api.post<Message>(`/chat/sessions/${chat.sessionId}/messages`, { question: text })).data,
+  function ask(asked: string) {
+    if (!chat || waiting !== undefined) return
+    failed.delete(documentId)
+    setFailure(undefined)
+    setQuestion((draft) => (draft.trim() === asked ? '' : draft))
+    setWaiting(asked)
+    questions.set(documentId, asked)
+    const url = `/chat/sessions/${chat.sessionId}/messages`
+    const request = asking.start(documentId, () =>
+      api.post<Message>(url, { question: asked }).then(
+        ({ data }) => data,
+        (e: unknown) => {
+          failed.set(documentId, { question: asked, message: errorMessage(e) })
+          throw e
+        },
       ),
-      text,
     )
+    follow(request, asked)
+  }
+
+  function send(event: FormEvent | KeyboardEvent) {
+    event.preventDefault()
+    if (canSend) ask(text)
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -134,10 +148,10 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
         )}
         <div ref={end} />
       </div>
-      {error && (
+      {failure && (
         <div className="notice-error flex flex-wrap items-center justify-between gap-2">
-          <span>{error}</span>
-          <button type="button" className="cursor-pointer font-medium underline" onClick={() => send()}>
+          <span>{failure.message}</span>
+          <button type="button" className="cursor-pointer font-medium underline" onClick={() => ask(failure.question)}>
             Gửi lại
           </button>
         </div>

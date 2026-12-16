@@ -142,4 +142,44 @@ describe('Hỏi đáp AI', () => {
     await screen.findByText(/bấm đây/)
     expect(container.querySelector('img, a[href*="ke-xau"]')).toBeNull()
   })
+
+  it('lỗi xảy ra khi đang ở trang khác thì quay lại vẫn còn câu hỏi', async () => {
+    let release = () => {}
+    hold = new Promise((resolve) => (release = resolve))
+    failure = { status: 503, data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    const first = open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    first.unmount()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    open()
+    await screen.findByText('AI đang bận, vui lòng thử lại sau.')
+    expect(box().value).toBe('Thời hạn?')
+    failure = undefined
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại' }))
+    await screen.findByText('12 tháng')
+    expect(box().value).toBe('')
+  })
+
+  it('lỗi không đè câu đang gõ dở; Gửi lại gửi đúng câu bị lỗi', async () => {
+    let release = () => {}
+    hold = new Promise((resolve) => (release = resolve))
+    failure = { status: 503, data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    open()
+    await ready()
+    type('Câu một')
+    send()
+    type('Câu hai đang gõ')
+    release()
+    await screen.findByText('AI đang bận, vui lòng thử lại sau.')
+    expect(box().value).toBe('Câu hai đang gõ')
+    failure = undefined
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi lại' }))
+    await screen.findByText('12 tháng')
+    expect(posts[1].question).toBe('Câu một')
+    expect(box().value).toBe('Câu hai đang gõ')
+  })
 })
