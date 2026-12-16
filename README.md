@@ -2,8 +2,21 @@
 
 Ứng dụng web quản lý tài liệu PDF cá nhân, có AI tóm tắt và hỏi đáp (RAG) kèm trích dẫn số trang.
 
-> Đang phát triển. Backend đã có: đăng nhập, quản lý tài liệu và danh mục, xử lý PDF, tóm tắt và hỏi đáp kèm số trang.
-> Giao diện web chưa làm.
+![Trang chi tiết tài liệu: trình xem PDF và khung hỏi đáp](docs/images/chi-tiet.png)
+
+| Dashboard | Tài liệu của tôi |
+|---|---|
+| ![Dashboard](docs/images/dashboard.png) | ![Danh sách tài liệu](docs/images/tai-lieu.png) |
+
+## Tính năng
+- Đăng ký, đăng nhập, hồ sơ và ảnh đại diện, đổi mật khẩu.
+- Tải lên PDF (kéo thả, nhiều file), tìm kiếm, lọc, danh mục có màu, xử lý lại khi lỗi.
+- Xem PDF: chuyển trang, phóng to, nhảy tới trang, tải về.
+- Tóm tắt có cấu trúc: tổng quan, ý chính kèm số trang, từ khóa.
+- Hỏi đáp trên từng tài liệu, mỗi câu trả lời kèm nguồn `[tài liệu – trang n]` và đoạn trích.
+- Dashboard: số tài liệu, dung lượng, theo danh mục, hoạt động AI 30 ngày.
+
+Giới hạn: PDF có lớp chữ (không đọc bản scan), tối đa 20 MB và 300 trang mỗi file, 500 MB mỗi người dùng.
 
 **Công nghệ:** Java 21, Spring Boot 3, Spring AI + Google Gemini, MySQL 8, React + Vite + Tailwind CSS, Docker.
 
@@ -13,6 +26,21 @@
 - [API (OpenAPI)](docs/openapi.yaml)
 - [Cấu trúc backend và quy ước](docs/03-kien-truc-backend.md)
 - [Hỏi đáp RAG](docs/04-rag.md)
+- [Rà soát bảo mật](docs/05-bao-mat.md)
+
+## Chạy bằng Docker (khuyên dùng)
+
+Chỉ cần Docker.
+
+1. Sao chép `.env.example` thành `.env`, điền `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET` (ít nhất 32 byte) và `GEMINI_API_KEY`.
+2. `docker compose up -d --build`
+3. Mở http://localhost (đổi cổng bằng `WEB_PORT` trong `.env`).
+
+Dữ liệu nằm trong volume nên còn nguyên sau `docker compose down` rồi `up` (đừng thêm `-v` nếu muốn giữ).
+
+Biến môi trường đặt sẵn trong terminal được ưu tiên hơn `.env`: nếu máy đã có `GEMINI_API_KEY` thì container dùng khóa đó.
+
+Cấu hình này chỉ nghe ở `127.0.0.1` và chạy HTTP. Khi đưa ra Internet cần HTTPS, `COOKIE_SECURE=true` và xem mục "Còn mở" trong tài liệu bảo mật.
 
 ## Chạy ở máy (dev)
 
