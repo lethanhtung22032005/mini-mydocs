@@ -20,12 +20,12 @@ import org.springframework.stereotype.Component;
 public class Chunker {
     static final int MAX_CHARS = 2400;          // ~600 token
     private static final int MIN_CHARS = 1200;  // không cắt sớm hơn mức này
-    private static final int OVERLAP_CHARS = 320; // ~80 token
+    private static final int OVERLAP_CHARS = 240; // ~10%
     private static final int CHARS_PER_TOKEN = 4;
 
     private static final int EDGE_LINES = 2;          // số dòng đầu/cuối trang xét là header/footer
     private static final int MIN_PAGES_FOR_EDGES = 3;
-    private static final double REPEAT_RATIO = 0.6;
+    private static final double REPEAT_RATIO = 0.5;
 
     private static final int MAX_LABEL_CHARS = 100; // header/footer dài hơn mức này không xét
     private static final int MAX_MARKS = 30;         // dấu tổ hợp liên tiếp (NFC chạy bậc hai nếu quá dài)
@@ -54,7 +54,23 @@ public class Chunker {
         return Arrays.stream(raw.split("\\R"))
                 .map(Chunker::cleanLine)
                 .filter(l -> !l.isEmpty())
-                .toList();
+                .collect(Collectors.collectingAndThen(Collectors.toList(), Chunker::joinHyphenated));
+    }
+
+    /** "infor-" + "mation system" thành "information" và "system": chỉ nối khi hai bên là chữ thường. */
+    private static List<String> joinHyphenated(List<String> lines) {
+        for (int i = 0; i + 1 < lines.size(); i++) {
+            String line = lines.get(i);
+            String next = lines.get(i + 1);
+            int end = line.length() - 1;
+            if (end < 1 || line.charAt(end) != '-' || !Character.isLowerCase(line.charAt(end - 1))
+                    || !Character.isLowerCase(next.charAt(0))) continue;
+            int space = next.indexOf(' ');
+            lines.set(i, line.substring(0, end) + (space < 0 ? next : next.substring(0, space)));
+            if (space < 0) lines.remove(i + 1);
+            else lines.set(i + 1, next.substring(space + 1));
+        }
+        return lines;
     }
 
     /** Bỏ ký tự điều khiển, ký tự ẩn, surrogate lẻ (MySQL không lưu được), cắt chuỗi dấu rồi chuẩn hóa NFC. */

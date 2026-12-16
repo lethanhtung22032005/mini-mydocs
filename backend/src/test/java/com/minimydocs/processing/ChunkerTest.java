@@ -155,4 +155,19 @@ class ChunkerTest {
         assertThat(chunker.split(List.of(trang(1, "a" + "\u0301\u0323".repeat(400_000)))))
                 .singleElement().satisfies(c -> assertThat(c.content().length()).isLessThanOrEqualTo(31));
     }
+
+    @Test
+    void noiTuBiNgatDong() {
+        assertThat(noiDung(trang(1, "data infor-\nmation system\nA-\nZ và -\nkhác")))
+                .containsExactly("data information\nsystem\nA-\nZ và -\nkhác");
+    }
+
+    @Test
+    void boHeaderLapTrenMotNuaSoTrang() {
+        var pages = new ArrayList<PageText>();
+        for (int i = 1; i <= 6; i++) {
+            pages.add(trang(i, (i <= 3 ? "Đại học ABC" : "Mở đầu " + "abcdef".charAt(i - 1)) + "\nthân\ncuối " + "abcdef".charAt(i - 1)));
+        }
+        assertThat(chunker.split(pages)).extracting(TextChunk::content).noneMatch(c -> c.contains("Đại học ABC"));
+    }
 }
