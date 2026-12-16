@@ -3,6 +3,8 @@ import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import { Layout, NAV } from './components/Layout'
 import { ErrorState, Loading } from './components/states'
+import { ToastProvider } from './components/ToastProvider'
+import { DocumentsPage } from './pages/DocumentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -31,20 +33,26 @@ function Guest() {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route element={<Guest />}>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-        </Route>
-        <Route element={<Protected />}>
-          <Route element={<Layout />}>
-            {NAV.map(({ to, label }) => (
-              <Route key={to} path={to} element={<PlaceholderPage title={label} />} />
-            ))}
+      <ToastProvider>
+        <Routes>
+          <Route element={<Guest />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
           </Route>
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route element={<Protected />}>
+            <Route element={<Layout />}>
+              {NAV.map(({ to, label }) => (
+                <Route
+                  key={to}
+                  path={to}
+                  element={to === '/documents' ? <DocumentsPage /> : <PlaceholderPage title={label} />}
+                />
+              ))}
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ToastProvider>
     </AuthProvider>
   )
 }

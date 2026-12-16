@@ -1,0 +1,166 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { api } from '../api/client'
+import App from '../App'
+
+type Call = { key: string; params?: Record<string, unknown>; body?: unknown }
+let calls: Call[]
+let docs: ReturnType<typeof doc>[]
+let failures: Record<string, { status: number; message: string }>
+
+const doc = (id: number, title: string, status = 'READY') => ({
+  id,
+  title,
+  originalName: `${title}.pdf`,
+  category: null as { id: number; name: string; color: string } | null,
+  pageCount: 3,
+  sizeBytes: 2 * 1024 * 1024,
+  status,
+  errorCode: null,
+  errorMessage: status === 'FAILED' ? 'PDF này là bản scan' : null,
+  createdAt: '2026-12-01T10:00:00Z',
+})
+
+const adapter: AxiosAdapter = async (config) => {
+  const key = `${config.method!.toUpperCase()} ${config.url}`
+  const body = config.data ? JSON.parse(config.data as string) : undefined
+  calls.push({ key, params: config.params, body })
+  const reply = (data: unknown, status = 200) =>
+    ({ status, data, config, headers: {}, statusText: '' }) as AxiosResponse
+  const failure = failures[key]
+  if (failure) {
+    throw new AxiosError('lỗi', undefined, config, null, reply({ message: failure.message }, failure.status))
+  }
+  if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
+  if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
+  if (key === 'GET /categories') {
+    return reply({ items: [{ id: 7, name: 'Công việc', color: '#4F46E5', documentCount: 0 }], uncategorizedCount: 1 })
+  }
+  if (key === 'GET /documents') {
+    const { page = 0, size = 12 } = config.params as { page?: number; size?: number }
+    const items = docs.slice(page * size, page * size + size)
+    return reply({ items, page, size, totalItems: docs.length, totalPages: Math.ceil(docs.length / size) })
+  }
+  if (config.method === 'delete') docs = docs.filter((d) => config.url !== `/documents/${d.id}`)
+  return reply({}, 200)
+}
+
+beforeEach(() => {
+  calls = []
+  failures = {}
+  docs = [doc(1, 'Hợp đồng'), doc(2, 'Bản scan', 'FAILED')]
+  api.defaults.adapter = adapter
+})
+afterEach(cleanup)
+
+const open = async (path = '/documents') => {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', { level: 1, name: 'Tài liệu của tôi' })
+}
+
+const row = async (title: string) => (await screen.findByText(title)).closest('tr')!
+const listParams = () => calls.filter((c) => c.key === 'GET /documents').at(-1)!.params
+const select = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+describe('Tài liệu của tôi', () => {
+  it('hiện danh sách kèm trạng thái và lý do lỗi', async () => {
+    await open()
+    expect(within(await row('Hợp đồng')).getByText('Sẵn sàng')).toBeTruthy()
+    expect(within(await row('Bản scan')).getByText('PDF này là bản scan')).toBeTruthy()
+    expect(screen.getByText('Hiển thị 1–2 trên 2 tài liệu')).toBeTruthy()
+    expect(listParams()).toEqual({ page: 0, size: 12, sort: 'createdAt,desc' })
+  })
+
+  it('tìm, lọc, sắp xếp gửi đúng tham số và đọc được từ URL', async () => {
+    docs = Array.from({ length: 13 }, (_, i) => doc(i + 1, `Tài liệu ${i + 1}`))
+    await open('/documents?status=FAILED&page=1')
+    await screen.findByText('Tài liệu 13')
+    await waitFor(() => expect(listParams()).toMatchObject({ status: 'FAILED', page: 1 }))
+    select('Danh mục', 'none')
+    select('Sắp xếp', 'title,asc')
+    fireEvent.change(screen.getByLabelText('Tìm theo tiêu đề'), { target: { value: 'hợp' } })
+    await waitFor(() =>
+      expect(listParams()).toEqual({
+        page: 0,
+        size: 12,
+        sort: 'title,asc',
+        status: 'FAILED',
+        categoryId: 'none',
+        q: 'hợp',
+      }),
+    )
+    // gõ liền tay chỉ gọi một lần sau khi ngừng
+    expect(calls.filter((c) => c.params?.q).length).toBe(1)
+  })
+
+  it('chưa có tài liệu và không khớp bộ lọc hiện hai câu khác nhau', async () => {
+    docs = []
+    await open()
+    await screen.findByText('Bạn chưa có tài liệu nào.')
+    select('Trạng thái', 'READY')
+    await screen.findByText('Không có tài liệu khớp bộ lọc.')
+  })
+
+  it('lỗi tải danh sách thì có nút thử lại', async () => {
+    failures['GET /documents'] = { status: 500, message: 'Lỗi hệ thống' }
+    await open()
+    await screen.findByText('Lỗi hệ thống')
+    failures = {}
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    await screen.findByText('Hợp đồng')
+  })
+
+  it('đổi tên rồi tải lại danh sách và báo thành công', async () => {
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Đổi tên' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Tiêu đề'), { target: { value: 'Hợp đồng 2026' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã đổi tên tài liệu.')
+    expect(calls.find((c) => c.key === 'PATCH /documents/1')!.body).toEqual({ title: 'Hợp đồng 2026' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('đổi danh mục gửi categoryId, chọn chưa phân loại gửi null', async () => {
+    docs[0].category = { id: 7, name: 'Công việc', color: '#4F46E5' }
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Đổi danh mục' }))
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Danh mục mới'), { target: { value: '' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã đổi danh mục.')
+    expect(calls.find((c) => c.key === 'PATCH /documents/1')!.body).toEqual({ categoryId: null })
+  })
+
+  it('xóa phải xác nhận', async () => {
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Xóa' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hủy' }))
+    expect(calls.some((c) => c.key.startsWith('DELETE'))).toBe(false)
+
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Xóa' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa tài liệu' }))
+    await screen.findByText('Đã xóa tài liệu.')
+    await waitFor(() => expect(screen.queryByText('Hợp đồng')).toBeNull())
+  })
+
+  it('xóa dòng cuối của trang thì lùi về trang trước', async () => {
+    docs = Array.from({ length: 13 }, (_, i) => doc(i + 1, `Tài liệu ${i + 1}`))
+    await open('/documents?page=1')
+    fireEvent.click(within(await row('Tài liệu 13')).getByRole('button', { name: 'Xóa' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xóa tài liệu' }))
+    await screen.findByText('Tài liệu 12')
+  })
+
+  it('xử lý lại lỗi thì hiện thông báo của máy chủ', async () => {
+    failures['POST /documents/2/reprocess'] = { status: 429, message: 'Đã xử lý lại quá nhiều lần' }
+    await open()
+    fireEvent.click(within(await row('Bản scan')).getByRole('button', { name: 'Xử lý lại' }))
+    await screen.findByText('Đã xử lý lại quá nhiều lần')
+  })
+})
