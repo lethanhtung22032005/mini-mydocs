@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.google.genai.errors.ClientException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +23,8 @@ class EmbeddingServiceTest {
     final List<Integer> batches = new ArrayList<>();
 
     private EmbeddingService service(String key) {
-        return new EmbeddingService(model, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-embedding-001");
+        return new EmbeddingService(model, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-embedding-001",
+                Duration.ofMillis(5));
     }
 
     private void answerWithTextNumber() {
@@ -61,7 +64,7 @@ class EmbeddingServiceTest {
 
         var other = mock(EmbeddingModel.class);
         when(other.embed(anyList())).thenReturn(List.of(new float[] {1}));
-        var broken = new EmbeddingService(other, new AiSettings("k", Duration.ofSeconds(1), null), "m");
+        var broken = new EmbeddingService(other, new AiSettings("k", Duration.ofSeconds(1), null), "m", Duration.ZERO);
         assertThatThrownBy(() -> broken.embed(texts(2), () -> true)).isInstanceOf(AiUnavailableException.class);
     }
 
@@ -74,5 +77,36 @@ class EmbeddingServiceTest {
 
         assertThat(vectors).isNull();
         verify(model).embed(anyList()); // chỉ một lô
+    }
+
+    @Test
+    void moiLoKhongVuotQua60000KyTu() {
+        when(model.embed(anyList())).thenAnswer(call -> {
+            List<String> texts = call.getArgument(0);
+            batches.add(texts.size());
+            return texts.stream().map(t -> new float[] {1}).toList();
+        });
+
+        var vectors = service("k").embed(java.util.Collections.nCopies(60, "x".repeat(2400)), () -> true);
+
+        assertThat(batches).containsExactly(25, 25, 10);
+        assertThat(vectors).hasSize(60);
+    }
+
+    @Test
+    void hetHanMucThiChoRoiGuiLaiDungLoDo() {
+        var quota = new IllegalStateException("x", new ClientException(429, "RESOURCE_EXHAUSTED", "quota"));
+        when(model.embed(anyList())).thenThrow(quota).thenThrow(quota).thenReturn(List.of(new float[] {1}));
+
+        assertThat(service("k").embed(texts(1), () -> true)).hasSize(1);
+        verify(model, times(3)).embed(anyList());
+    }
+
+    @Test
+    void hetHanMucKeoDaiThiDungSauNamLanCho() {
+        when(model.embed(anyList())).thenThrow(new ClientException(429, "RESOURCE_EXHAUSTED", "quota"));
+
+        assertThatThrownBy(() -> service("k").embed(texts(1), () -> true)).isInstanceOf(AiUnavailableException.class);
+        verify(model, times(6)).embed(anyList());
     }
 }
