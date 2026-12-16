@@ -63,6 +63,12 @@ public class DocumentController {
         return documents.update(Long.parseLong(jwt.getSubject()), id, DocumentPatch.parse(body));
     }
 
+    @PostMapping("/{id}/reprocess")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    DocumentResponse reprocess(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        return documents.reprocess(Long.parseLong(jwt.getSubject()), id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {

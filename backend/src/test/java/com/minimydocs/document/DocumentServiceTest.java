@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.minimydocs.processing.DocumentProcessor;
+import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -47,8 +49,12 @@ class DocumentServiceTest {
         when(transaction.execute(any())).thenAnswer(i -> ((TransactionCallback<?>) i.getArgument(0)).doInTransaction(null));
         when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(owner));
         when(storage.store(eq(1L), any())).thenReturn("1/abc.pdf");
-        when(documents.saveAndFlush(any(Document.class))).thenAnswer(i -> i.getArgument(0));
-        service = new DocumentService(documents, users, ownership, storage, transaction, QUOTA);
+        when(documents.saveAndFlush(any(Document.class))).thenAnswer(i -> {
+            ReflectionTestUtils.setField((Object) i.getArgument(0), "id", 9L);
+            return i.getArgument(0);
+        });
+        service = new DocumentService(documents, users, ownership, storage, transaction, QUOTA,
+                mock(DocumentChunkRepository.class), mock(DocumentProcessor.class), mock(EntityManager.class));
     }
 
     private static MockMultipartFile pdf(String name, int size) {

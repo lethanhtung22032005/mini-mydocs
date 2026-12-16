@@ -28,6 +28,10 @@ public enum ErrorCode {
     CATEGORY_NAME_EXISTS(HttpStatus.CONFLICT, "Tên danh mục đã tồn tại. Hãy chọn tên khác."),
     CATEGORY_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY,
             "Bạn đã đạt tối đa 50 danh mục. Hãy xóa bớt danh mục không dùng rồi thử lại."),
+    INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT,
+            "Chỉ xử lý lại được tài liệu đã xử lý xong hoặc bị lỗi. Hãy chờ tài liệu xử lý xong."),
+    REPROCESS_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
+            "Mỗi tài liệu chỉ xử lý lại được 3 lần trong một giờ. Hãy thử lại sau."),
     PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,
             "Bạn đã nhập sai mật khẩu hiện tại quá nhiều lần. Hãy thử lại sau 15 phút.");
 

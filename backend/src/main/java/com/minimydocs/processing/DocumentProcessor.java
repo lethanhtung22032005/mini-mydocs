@@ -1,0 +1,164 @@
+package com.minimydocs.processing;
+
+import com.minimydocs.document.Document;
+import com.minimydocs.document.DocumentChunkRepository;
+import com.minimydocs.document.DocumentRepository;
+import com.minimydocs.document.DocumentStatus;
+import com.minimydocs.document.StorageService;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Pipeline xử lý PDF chạy nền: trích chữ → chia chunk → READY, hoặc FAILED kèm mã lỗi. Chunk và trạng thái ghi trong
+ * cùng một transaction có khóa dòng tài liệu, nên không để lại chunk dở dang và dừng êm nếu tài liệu đã bị xóa.
+ * Log chỉ ghi id tài liệu và loại lỗi, không ghi nội dung.
+ */
+@Slf4j
+@Component
+public class DocumentProcessor {
+    private static final long STALE_MINUTES = 15;
+
+    private final DocumentRepository documents;
+    private final DocumentChunkRepository chunks;
+    private final StorageService storage;
+    private final PdfTextExtractor extractor;
+    private final Chunker chunker;
+    private final ChunkStore store;
+    private final TransactionTemplate transaction;
+    private final TaskExecutor executor;
+    private final boolean autoStart;
+    /** Tài liệu đang chờ hoặc đang chạy trong tiến trình này: không coi là kẹt. */
+    private final Set<Long> active = ConcurrentHashMap.newKeySet();
+
+    DocumentProcessor(DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
+            PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager,
+            @Qualifier("processingExecutor") TaskExecutor executor,
+            @Value("${app.processing.auto-start:true}") boolean autoStart) {
+        this.documents = documents;
+        this.chunks = chunks;
+        this.storage = storage;
+        this.extractor = extractor;
+        this.chunker = chunker;
+        this.store = store;
+        // READ_COMMITTED: không khóa khoảng trống chỉ mục chunk, kẻo hai tài liệu ghi song song bị deadlock
+        this.transaction = new TransactionTemplate(transactionManager);
+        this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        this.executor = executor;
+        this.autoStart = autoStart;
+    }
+
+    /** Tài liệu vừa tải lên (UPLOADED). */
+    public void submitNew(long id) {
+        submit(id, () -> processNew(id));
+    }
+
+    /** Tài liệu đã được chuyển sang PROCESSING (xử lý lại). */
+    public void submitClaimed(long id) {
+        submit(id, () -> processClaimed(id));
+    }
+
+    private void submit(long id, Runnable job) {
+        if (!autoStart) return;
+        active.add(id);
+        executor.execute(() -> {
+            try {
+                job.run();
+            } finally {
+                active.remove(id);
+            }
+        });
+    }
+
+    void processNew(long id) {
+        if (documents.claim(id, Instant.now()) == 1) processClaimed(id);
+    }
+
+    void processClaimed(long id) {
+        var document = documents.findById(id).orElse(null);
+        if (document == null || document.getStatus() != DocumentStatus.PROCESSING) return;
+        try {
+            var pdf = extractor.extract(pathOf(document.getStoragePath()));
+            var pieces = chunker.split(pdf.pages());
+            finish(id, current -> {
+                store.replace(current, pieces);
+                current.setStatus(DocumentStatus.READY);
+                current.setPageCount(pdf.pageCount());
+            });
+        } catch (PdfProcessingException e) {
+            fail(id, ProcessingError.of(e.getFailure()));
+        } catch (Throwable e) { // kể cả Error: tài liệu không được kẹt ở PROCESSING
+            log.error("Xử lý tài liệu {} lỗi: {}", id, e.getClass().getName());
+            fail(id, ProcessingError.INTERNAL);
+        }
+    }
+
+    private Path pathOf(String storedPath) {
+        try {
+            return storage.load(storedPath).getFile().toPath();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void fail(long id, ProcessingError error) {
+        try {
+            finish(id, current -> {
+                chunks.deleteByDocumentId(id);
+                markFailed(current, error);
+            });
+        } catch (RuntimeException e) {
+            // ghi trạng thái cũng lỗi (mất DB...): lần quét tài liệu kẹt sẽ xử lý
+            log.error("Không ghi được trạng thái lỗi của tài liệu {}: {}", id, e.getClass().getName());
+        }
+    }
+
+    private static void markFailed(Document document, ProcessingError error) {
+        document.setStatus(DocumentStatus.FAILED);
+        document.setErrorCode(error.name());
+        document.setErrorMessage(error.message());
+    }
+
+    /** Khóa dòng tài liệu; chỉ ghi khi nó còn tồn tại và vẫn đang PROCESSING. */
+    private void finish(long id, Consumer<Document> change) {
+        transaction.executeWithoutResult(status -> documents.lockById(id)
+                .filter(d -> d.getStatus() == DocumentStatus.PROCESSING)
+                .ifPresent(d -> {
+                    change.accept(d);
+                    d.setProcessedAt(Instant.now());
+                }));
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void onStartup() {
+        failStale();
+        List<Long> waiting = documents.findIdsByStatus(DocumentStatus.UPLOADED);
+        waiting.forEach(this::submitNew);
+    }
+
+    /** PROCESSING quá 15 phút mà không còn tác vụ nào chạy (server khởi động lại) → FAILED/INTERRUPTED. */
+    @Scheduled(initialDelay = 5 * 60_000, fixedDelay = 5 * 60_000)
+    void failStale() {
+        var before = Instant.now().minus(STALE_MINUTES, ChronoUnit.MINUTES);
+        documents.findStaleProcessing(before).stream()
+                .filter(id -> !active.contains(id))
+                .forEach(id -> fail(id, ProcessingError.INTERRUPTED));
+    }
+}

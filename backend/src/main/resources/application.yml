@@ -38,6 +38,12 @@ app:
     # Tổng ký tự tối đa mỗi PDF, chặn PDF nén bung ra quá lớn
     max-chars: 20000000
 
+  processing:
+    # Tự xử lý PDF sau khi upload
+    auto-start: true
+    # Số luồng xử lý (FR-PRC-01)
+    threads: 2
+
 management:
   endpoints:
     web:

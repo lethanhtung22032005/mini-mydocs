@@ -5,3 +5,6 @@ app:
   storage:
     # Test không được ghi vào thư mục storage thật của dự án
     dir: ${java.io.tmpdir}/minimydocs-test-storage
+  processing:
+    # Test tự bật khi cần: kẻo tác vụ nền đổi trạng thái giữa chừng các test khác
+    auto-start: false

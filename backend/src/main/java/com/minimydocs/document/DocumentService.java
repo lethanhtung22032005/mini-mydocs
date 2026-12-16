@@ -8,11 +8,15 @@ import com.minimydocs.document.DocumentDtos.DocumentPage;
 import com.minimydocs.document.DocumentDtos.DocumentPatch;
 import com.minimydocs.document.DocumentDtos.StoredFile;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
+import com.minimydocs.processing.DocumentProcessor;
+import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +38,7 @@ public class DocumentService {
 
     static final long MAX_BYTES = 20L * 1024 * 1024;
     private static final int MAX_NAME_LENGTH = 255;
+    private static final int MAX_REPROCESS_PER_HOUR = 3;
     private static final String EXTENSION = ".pdf";
     private static final byte[] PDF_MAGIC = "%PDF".getBytes(StandardCharsets.US_ASCII);
 
@@ -43,10 +48,17 @@ public class DocumentService {
     private final StorageService storage;
     private final TransactionTemplate transaction;
     private final long quotaBytes;
+    private final DocumentChunkRepository chunks;
+    private final DocumentProcessor processor;
+    private final EntityManager entityManager;
 
     DocumentService(DocumentRepository documents, UserRepository users, OwnershipService ownership,
             StorageService storage, TransactionTemplate transaction,
-            @Value("${app.storage.quota-bytes}") long quotaBytes) {
+            @Value("${app.storage.quota-bytes}") long quotaBytes, DocumentChunkRepository chunks,
+            DocumentProcessor processor, EntityManager entityManager) {
+        this.chunks = chunks;
+        this.processor = processor;
+        this.entityManager = entityManager;
         this.transaction = transaction;
         this.documents = documents;
         this.users = users;
@@ -107,6 +119,42 @@ public class DocumentService {
         }
     }
 
+    /**
+     * FAILED/READY → PROCESSING (FR-PRC-06), tối đa 3 lần mỗi giờ cho một tài liệu. Chunk cũ bị xóa ngay; tác vụ nền
+     * chỉ được đưa vào hàng đợi sau khi commit.
+     */
+    public DocumentResponse reprocess(long userId, long id) {
+        var response = transaction.execute(status -> {
+            users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+            ownership.document(id, userId);
+            var document = documents.lockById(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+            // đọc lại dưới khóa dòng: tác vụ nền có thể vừa đổi trạng thái
+            entityManager.refresh(document);
+            if (document.getStatus() != DocumentStatus.READY && document.getStatus() != DocumentStatus.FAILED) {
+                throw new ApiException(ErrorCode.INVALID_STATUS_TRANSITION);
+            }
+            var now = Instant.now();
+            var start = document.getReprocessWindowStart();
+            if (start == null || start.isBefore(now.minus(1, ChronoUnit.HOURS))) {
+                document.setReprocessWindowStart(now);
+                document.setReprocessCount(0);
+            }
+            if (document.getReprocessCount() >= MAX_REPROCESS_PER_HOUR) {
+                throw new ApiException(ErrorCode.REPROCESS_LIMIT);
+            }
+            document.setReprocessCount(document.getReprocessCount() + 1);
+            document.setStatus(DocumentStatus.PROCESSING);
+            document.setProcessingStartedAt(now);
+            document.setProcessedAt(null);
+            document.setErrorCode(null);
+            document.setErrorMessage(null);
+            chunks.deleteByDocumentId(id);
+            return DocumentResponse.of(documents.saveAndFlush(document));
+        });
+        processor.submitClaimed(id);
+        return response;
+    }
+
     public Document upload(long userId, MultipartFile file, Long categoryId, boolean allowDuplicate) {
         var name = cleanName(file.getOriginalFilename());
         if (!name.toLowerCase(Locale.ROOT).endsWith(EXTENSION) || !startsWithPdfMagic(file)) {
@@ -119,8 +167,9 @@ public class DocumentService {
         var checksum = sha256(file);
         var base = name.substring(0, name.length() - EXTENSION.length()).strip();
         var storedPath = new AtomicReference<String>();
+        Document saved;
         try {
-            return transaction.execute(status -> {
+            saved = transaction.execute(status -> {
                 // Khóa người dùng: hai upload song song không cùng qua kiểm tra hạn mức hay kiểm tra trùng
                 var owner = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
                 var used = documents.tongDungLuong(userId);
@@ -152,6 +201,9 @@ public class DocumentService {
             }
             throw e;
         }
+        // Sau commit mới xử lý nền (FR-UPL-06); trả về ngay
+        processor.submitNew(saved.getId());
+        return saved;
     }
 
     private String store(long userId, MultipartFile file) {
