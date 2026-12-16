@@ -88,10 +88,12 @@ Index: `(user_id, status, created_at)`, `(user_id, checksum_sha256)`, `(category
 ## summaries
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| document_id | BIGINT | FK documents, CASCADE, UNIQUE (MVP: một bản) |
+| document_id | BIGINT | FK documents, CASCADE |
+| style | VARCHAR(12) | `KEY_POINTS`, `BRIEF`, `DETAILED`, `QUIZ` |
+| page_from, page_to | INT | 0 và 0 là cả tài liệu; UNIQUE (document_id, style, page_from, page_to) |
 | language | VARCHAR(2) | |
 | overview | TEXT | |
-| key_points | JSON | `[{point, pages[]}]` |
+| key_points | JSON | `[{point, pages[], answer?}]` (`answer` chỉ có ở câu hỏi ôn tập) |
 | keywords | JSON | |
 | model, prompt_version | VARCHAR(60) | |
 | created_at | DATETIME(6) | |
@@ -100,7 +102,8 @@ Index: `(user_id, status, created_at)`, `(user_id, checksum_sha256)`, `(category
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | user_id | BIGINT | FK users, CASCADE |
-| document_id | BIGINT | FK documents, CASCADE, UNIQUE (MVP: một phiên/tài liệu) |
+| document_id | BIGINT | FK documents, CASCADE; một tài liệu có nhiều phiên |
+| title | VARCHAR(100) | NULL khi chưa hỏi và chưa đặt tên |
 | created_at, updated_at | DATETIME(6) | |
 
 ## chat_messages

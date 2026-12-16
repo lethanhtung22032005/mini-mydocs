@@ -153,10 +153,10 @@ class RepositoryTest extends MySqlTest {
         assertThat(chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(taiLieu.getId(), chu.getId()))
                 .singleElement()
                 .satisfies(c -> assertThat(c.getEmbedding()).containsExactly(vector));
-        Summary s = summaries.findByDocumentIdAndDocumentUserId(taiLieu.getId(), chu.getId()).orElseThrow();
+        Summary s = summaries.findByDocumentIdAndDocumentUserIdAndStyleAndPageFromAndPageTo(taiLieu.getId(), chu.getId(), com.minimydocs.ai.SummaryStyle.KEY_POINTS, 0, 0).orElseThrow();
         assertThat(s.getKeyPoints()).containsExactly(new KeyPoint("Ý chính", List.of(1, 2)));
         assertThat(s.getKeywords()).containsExactly("đại số");
-        assertThat(summaries.findByDocumentIdAndDocumentUserId(taiLieu.getId(), nguoiKhac.getId())).isEmpty();
+        assertThat(summaries.findByDocumentIdAndDocumentUserIdAndStyleAndPageFromAndPageTo(taiLieu.getId(), nguoiKhac.getId(), com.minimydocs.ai.SummaryStyle.KEY_POINTS, 0, 0)).isEmpty();
     }
 
     @Test

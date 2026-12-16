@@ -11,7 +11,9 @@ import com.minimydocs.document.Document;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,8 +23,13 @@ import lombok.Setter;
 @Entity
 @Table(name = "summaries")
 public class Summary extends CreatedEntity {
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Document document;
+    @Enumerated(EnumType.STRING)
+    private SummaryStyle style = SummaryStyle.KEY_POINTS;
+    /** 0 và 0 là cả tài liệu. */
+    private int pageFrom;
+    private int pageTo;
     private String language;
     @Column(columnDefinition = "text")
     private String overview;
