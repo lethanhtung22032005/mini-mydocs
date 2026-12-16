@@ -6,8 +6,8 @@ import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
+import { AiTabs } from '../documents/AiTabs'
 import { PdfViewer } from '../documents/PdfViewer'
-import { SummaryPanel } from '../documents/SummaryPanel'
 import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
 
 const back = (
@@ -140,9 +140,8 @@ function Detail({ id }: { id: number }) {
             </button>
           </section>
           <section className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 className="mb-3 font-bold">Tóm tắt AI</h2>
             {doc.status === 'READY' ? (
-              <SummaryPanel documentId={id} onPage={showPage} />
+              <AiTabs documentId={id} onPage={showPage} />
             ) : (
               <p className="text-sm text-slate-500">Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.</p>
             )}

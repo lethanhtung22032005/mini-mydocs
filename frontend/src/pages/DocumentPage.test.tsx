@@ -60,6 +60,7 @@ const adapter: AxiosAdapter = async (config) => {
       createdAt: doc.createdAt,
     })
   }
+  if (key === 'GET /documents/3/chat') return reply({ sessionId: 1, messages: [] })
   return reply({}, 200)
 }
 
@@ -231,5 +232,17 @@ describe('Chi tiết tài liệu', () => {
     open()
     await screen.findByText('Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.')
     expect(calls.map((c) => c.key)).not.toContain('GET /documents/3/summary')
+  })
+
+  it('tab Hỏi đáp chỉ tải khi mở, đổi tab không tải lại', async () => {
+    open()
+    await screen.findByRole('button', { name: 'Trang 4' })
+    const chats = () => calls.filter((c) => c.key === 'GET /documents/3/chat').length
+    expect(chats()).toBe(0)
+    fireEvent.click(screen.getByRole('tab', { name: 'Hỏi đáp' }))
+    await screen.findByLabelText('Câu hỏi')
+    fireEvent.click(screen.getByRole('tab', { name: 'Tóm tắt' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Hỏi đáp' }))
+    expect(chats()).toBe(1)
   })
 })

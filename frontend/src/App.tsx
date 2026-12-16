@@ -15,9 +15,16 @@ import { SettingsPage } from './pages/SettingsPage'
 // pdf.js nặng nên chỉ tải khi mở một tài liệu
 const DocumentPage = lazy(() => import('./pages/DocumentPage'))
 
+const ChatPage = lazy(() => import('./pages/ChatPage'))
+
 const PAGES: Record<string, ReactElement> = {
   '/documents': <DocumentsPage />,
   '/categories': <CategoriesPage />,
+  '/chat': (
+    <Suspense fallback={<Loading />}>
+      <ChatPage />
+    </Suspense>
+  ),
   '/settings': <SettingsPage />,
 }
 
