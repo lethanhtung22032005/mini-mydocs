@@ -53,7 +53,7 @@ Các bước: kiểm tra mã hóa và số trang → đọc text từng trang �
 ## Tóm tắt
 
 - ≤ 30 trang: 1 lần gọi. > 30 trang: tóm tắt từng nhóm 15 trang rồi gộp.
-- Text theo trang được đọc lại từ file PDF, để không bị lặp do chunk chồng lấn.
+- Text theo trang được ghép lại từ chunk đã làm sạch, bỏ phần chồng lấn (`PageTexts.merge`), không đọc lại file PDF.
 - Đã có bản tóm tắt thì trả bản lưu, không gọi Gemini.
 
 ## Ràng buộc kiến trúc

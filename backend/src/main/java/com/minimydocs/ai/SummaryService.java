@@ -6,6 +6,8 @@ import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentChunkRepository;
 import com.minimydocs.document.DocumentStatus;
+import com.minimydocs.processing.PageText;
+import com.minimydocs.processing.PageTexts;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -57,8 +59,11 @@ public class SummaryService {
         }
         var language = users.findById(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED)).getAiLanguage();
-        var sections = chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(documentId, userId).stream()
-                .map(c -> new SummaryGenerator.Section(c.getPageNumber(), c.getContent()))
+        var stored = chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(documentId, userId).stream()
+                .map(c -> new PageText(c.getPageNumber(), c.getContent()))
+                .toList();
+        var sections = PageTexts.merge(stored).stream()
+                .map(p -> new SummaryGenerator.Section(p.pageNumber(), p.text()))
                 .toList();
         SummaryGenerator.SummaryResult result;
         try {
