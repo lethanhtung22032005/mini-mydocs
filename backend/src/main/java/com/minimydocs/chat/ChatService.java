@@ -12,6 +12,9 @@ import com.minimydocs.document.DocumentStatus;
 import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -62,14 +65,30 @@ public class ChatService {
      */
     public ChatDtos.Message ask(long userId, long sessionId, String question) {
         var context = transaction.execute(status -> context(userId, sessionId));
+        return reply(userId, sessionId, question, context,
+                texts -> generator.answer(question, texts, context.history(), context.language()));
+    }
+
+    /**
+     * Như {@link #ask} nhưng trả lời dần (FR-CHAT-09). Kiểm tra quyền và trạng thái ngay; việc còn lại nằm trong
+     * {@code Supplier} để người gọi chạy ở luồng khác. {@code onDelta} ném lỗi thì không lưu gì.
+     */
+    public Supplier<ChatDtos.Message> askStream(long userId, long sessionId, String question,
+            Consumer<String> onDelta) {
+        var context = transaction.execute(status -> context(userId, sessionId));
+        return () -> reply(userId, sessionId, question, context,
+                texts -> generator.stream(question, texts, context.history(), context.language(), onDelta));
+    }
+
+    private ChatDtos.Message reply(long userId, long sessionId, String question, Context context,
+            Function<List<String>, AnswerGenerator.Answer> generate) {
         List<Match> matches;
         AnswerGenerator.Answer answer = null;
         try {
             matches = retrieval.retrieve(userId, context.documentId(), question);
             if (!matches.isEmpty()) {
                 var texts = matches.stream().map(Match::content).toList();
-                answer = AiUsage.in(userId, context.documentId(),
-                        () -> generator.answer(question, texts, context.history(), context.language()));
+                answer = AiUsage.in(userId, context.documentId(), () -> generate.apply(texts));
             }
         } catch (AiUnavailableException e) {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);

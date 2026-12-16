@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -105,7 +106,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private static ResponseEntity<ApiError> error(ErrorCode code, Map<String, ?> details) {
-        return ResponseEntity.status(code.getStatus()).body(ApiError.of(code, details));
+        // nêu rõ JSON: client mở dòng SSE chỉ Accept text/event-stream vẫn phải nhận đúng mã lỗi
+        return ResponseEntity.status(code.getStatus()).contentType(MediaType.APPLICATION_JSON)
+                .body(ApiError.of(code, details));
     }
 
     /** Chỉ ghi loại lỗi và vị trí: message của exception có thể chứa dữ liệu người dùng (NFR-SEC-07). */

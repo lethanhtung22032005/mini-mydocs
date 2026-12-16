@@ -31,3 +31,22 @@ User: `<ngu_canh>` gồm các đoạn `[1]..[k]`, `<lich_su>` 6 tin nhắn gần
 ## Ngưỡng
 Đo 16/12/2026 (3 đoạn tiếng Việt, 9 câu): liên quan 0,651–0,816; không liên quan 0,460–0,507. Giữ 0,55, đo lại bằng
 bộ 20 câu ở tuần 12 (OI-01).
+
+## Trả lời dạng dòng (FR-CHAT-09)
+`POST /api/chat/sessions/{sid}/messages/stream` trả `text/event-stream`:
+
+| Sự kiện | Dữ liệu |
+|---|---|
+| `delta` | `{"text": "..."}` phần chữ mới |
+| `done` | tin nhắn đã lưu, giống `POST .../messages`; thay toàn bộ phần đã nhận |
+| `error` | `{"code", "message"}`; không lưu gì |
+
+Lỗi quyền, dữ liệu, trạng thái tài liệu trả JSON như thường, trước khi mở dòng.
+Người dùng dừng hoặc mất kết nối: hủy lời gọi Gemini và không lưu gì.
+
+Prompt giống `rag-v1` nhưng yêu cầu văn bản thường; không có câu trả lời thì model viết `KHONG_TIM_THAY`.
+Số nguồn lấy từ ký hiệu `[n]` trong câu trả lời.
+
+**Độ trễ (NFR-PERF-06, ≤ 3 giây):** phụ thuộc model. Đo ngày 16/12/2026 ở gói miễn phí:
+`gemini-3.5-flash-lite` ra chữ đầu sau 3 đến 40 giây, `gemini-3.1-flash-lite` khoảng 1 giây.
+

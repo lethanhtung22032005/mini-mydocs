@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import reactor.core.publisher.Flux;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,5 +77,61 @@ class AnswerGeneratorTest {
         answers("{}");
         assertThatThrownBy(() -> generator("k").answer("q", List.of("x"), List.of(), "vi"))
                 .isInstanceOf(AiUnavailableException.class);
+    }
+
+    private void streams(String... parts) {
+        when(chat.stream(any(Prompt.class))).thenReturn(Flux.fromArray(parts)
+                .map(part -> new ChatResponse(List.of(new Generation(new AssistantMessage(part))))));
+    }
+
+    @Test
+    void dongTraVeTungPhanVaNguyenVan() {
+        streams("Mười hai ", "tháng [1].");
+        var deltas = new ArrayList<String>();
+
+        var result = generator("k").stream("Bao lâu?", List.of("x"), List.of(), "vi", deltas::add);
+
+        assertThat(deltas).containsExactly("Mười hai ", "tháng [1].");
+        assertThat(result).isEqualTo(new AnswerGenerator.Answer("Mười hai tháng [1].", List.of(), false));
+    }
+
+    @Test
+    void dauHieuKhongTimThayKhongLoRaNgoai() {
+        streams(" KHONG_", "TIM_", "THAY");
+        var deltas = new ArrayList<String>();
+
+        assertThat(generator("k").stream("q", List.of("x"), List.of(), "vi", deltas::add).notFound()).isTrue();
+        assertThat(deltas).isEmpty();
+
+        streams("KHO", " hàng ở tầng 2 [1]");
+        assertThat(generator("k").stream("q", List.of("x"), List.of(), "vi", deltas::add).notFound()).isFalse();
+        assertThat(String.join("", deltas)).isEqualTo("KHO hàng ở tầng 2 [1]");
+    }
+
+    @Test
+    void dongLoiHoacRongThiBaoKhongKhaDung() {
+        when(chat.stream(any(Prompt.class))).thenReturn(Flux.error(new IllegalStateException("503")));
+        assertThatThrownBy(() -> generator("k").stream("q", List.of("x"), List.of(), "vi", d -> {}))
+                .isInstanceOf(AiUnavailableException.class);
+
+        streams("", "  ");
+        assertThatThrownBy(() -> generator("k").stream("q", List.of("x"), List.of(), "vi", d -> {}))
+                .isInstanceOf(AiUnavailableException.class);
+
+        assertThatThrownBy(() -> generator("").stream("q", List.of("x"), List.of(), "vi", d -> {}))
+                .isInstanceOf(AiUnavailableException.class);
+    }
+
+    @Test
+    void nguoiNhanBoNgangThiDungDongVaGiuNguyenLoi() {
+        var cancelled = new boolean[1];
+        when(chat.stream(any(Prompt.class))).thenReturn(Flux.interval(Duration.ofMillis(5))
+                .map(i -> new ChatResponse(List.of(new Generation(new AssistantMessage("a ")))))
+                .doOnCancel(() -> cancelled[0] = true));
+        var gone = new java.io.UncheckedIOException(new java.io.IOException("đã ngắt"));
+
+        assertThatThrownBy(() -> generator("k").stream("q", List.of("x"), List.of(), "vi", d -> { throw gone; }))
+                .isSameAs(gone);
+        assertThat(cancelled[0]).isTrue();
     }
 }

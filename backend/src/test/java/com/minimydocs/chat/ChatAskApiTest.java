@@ -211,4 +211,105 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(ask(a, "Bao lâu?").getStatus()).isEqualTo(404);
         assertThat(messageCount()).isZero();
     }
+
+    private MockHttpServletResponse askStream(Account who, String question) throws Exception {
+        var result = mvc.perform(post("/api/chat/sessions/" + sessionId + "/messages/stream")
+                .header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("question", question)))).andReturn();
+        if (result.getRequest().isAsyncStarted()) result.getAsyncResult(5000);
+        return result.getResponse();
+    }
+
+    /** Tên sự kiện → dữ liệu JSON, theo thứ tự nhận. */
+    private List<Map.Entry<String, JsonNode>> events(MockHttpServletResponse response) throws Exception {
+        var events = new java.util.ArrayList<Map.Entry<String, JsonNode>>();
+        for (var block : response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).split("\n\n")) {
+            String name = null;
+            for (var line : block.split("\n")) {
+                if (line.startsWith("event:")) name = line.substring(6);
+                else if (line.startsWith("data:")) events.add(Map.entry(name, json.readTree(line.substring(5))));
+            }
+        }
+        return events;
+    }
+
+    private void geminiTraTheoDong(boolean notFound, String... parts) {
+        when(generator.stream(any(), any(), any(), any(), any())).thenAnswer(call -> {
+            java.util.function.Consumer<String> onDelta = call.getArgument(4);
+            for (var part : parts) onDelta.accept(part);
+            return new AnswerGenerator.Answer(String.join("", parts), List.of(), notFound);
+        });
+    }
+
+    @Test
+    void dongGuiTungPhanRoiCauTraLoiCuoiKemNguonVaLuu() throws Exception {
+        geminiTraTheoDong(false, "Mười hai ", "tháng [1] [9].");
+
+        var response = askStream(a, "Bao lâu?");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getContentType()).startsWith("text/event-stream");
+        assertThat(response.getHeader("X-Accel-Buffering")).isEqualTo("no");
+        var events = events(response);
+        assertThat(events).extracting(Map.Entry::getKey).containsExactly("delta", "delta", "done");
+        assertThat(events.get(0).getValue().path("text").asText()).isEqualTo("Mười hai ");
+        var done = events.get(2).getValue();
+        assertThat(done.path("answer").asText()).isEqualTo("Mười hai tháng [1].");
+        assertThat(done.path("citations").get(0).path("page").asInt()).isEqualTo(2);
+        assertThat(messageCount()).isEqualTo(2);
+    }
+
+    @Test
+    void dongKhongTimThayVaKhongCoNguon() throws Exception {
+        geminiTraTheoDong(true);
+
+        var events = events(askStream(a, "Bao lâu?"));
+
+        assertThat(events).extracting(Map.Entry::getKey).containsExactly("done");
+        assertThat(events.get(0).getValue().path("notFound").asBoolean()).isTrue();
+        assertThat(events.get(0).getValue().path("answer").asText())
+                .isEqualTo("Không tìm thấy thông tin này trong tài liệu.");
+    }
+
+    @Test
+    void dongLoiAiGuiSuKienLoiVaKhongLuu() throws Exception {
+        when(generator.stream(any(), any(), any(), any(), any())).thenThrow(new AiUnavailableException("x"));
+
+        var events = events(askStream(a, "Bao lâu?"));
+
+        assertThat(events).extracting(Map.Entry::getKey).containsExactly("error");
+        assertThat(events.get(0).getValue().path("code").asText()).isEqualTo("AI_UNAVAILABLE");
+        assertThat(events.get(0).getValue().path("message").asText()).isNotBlank();
+        assertThat(messageCount()).isZero();
+    }
+
+    @Test
+    void dongBiNgatThiKhongLuu() throws Exception {
+        when(generator.stream(any(), any(), any(), any(), any()))
+                .thenThrow(new java.io.UncheckedIOException(new java.io.IOException("đã ngắt")));
+
+        askStream(a, "Bao lâu?");
+
+        assertThat(messageCount()).isZero();
+    }
+
+    @Test
+    void dongCuaNguoiKhacTra404TruocKhiMoDong() throws Exception {
+        var response = askStream(account(), "Bao lâu?");
+
+        assertThat(response.getStatus()).isEqualTo(404);
+        verify(generator, never()).stream(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void dongLoiVanTraJsonKhiClientChiNhanEventStream() throws Exception {
+        var response = mvc.perform(post("/api/chat/sessions/999999999/messages/stream")
+                .header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.TEXT_EVENT_STREAM)
+                .content(json.writeValueAsString(Map.of("question", "a")))).andReturn().getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(404);
+        assertThat(body(response).path("code").asText()).isEqualTo("NOT_FOUND");
+    }
 }
