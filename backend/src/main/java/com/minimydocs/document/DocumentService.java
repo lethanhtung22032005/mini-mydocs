@@ -13,6 +13,8 @@ import com.minimydocs.processing.DocumentProcessor;
 import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -21,7 +23,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.zip.ZipInputStream;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -248,14 +251,24 @@ public class DocumentService {
         }
     }
 
+    /** Chỉ đọc mục lục của zip (không giải nén), nên zip bomb không làm tốn CPU của request. */
     private static boolean hasWordBody(MultipartFile file) {
-        try (var zip = new ZipInputStream(file.getInputStream())) {
-            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                if (entry.getName().equals("word/document.xml")) return true;
+        try {
+            var copy = Files.createTempFile("docx-", ".zip");
+            try {
+                try (var in = file.getInputStream()) {
+                    Files.copy(in, copy, StandardCopyOption.REPLACE_EXISTING);
+                }
+                try (var zip = new ZipFile(copy.toFile())) {
+                    return zip.getEntry("word/document.xml") != null && zip.getEntry("mimetype") == null;
+                } catch (ZipException | IllegalArgumentException e) { // zip hỏng hoặc tên mục không đọc được
+                    return false;
+                }
+            } finally {
+                Files.delete(copy);
             }
-            return false;
-        } catch (IOException | IllegalArgumentException e) { // zip hỏng hoặc tên mục không đọc được
-            return false;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 

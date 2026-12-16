@@ -13,7 +13,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
@@ -25,6 +27,8 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
@@ -37,8 +41,17 @@ import org.xml.sax.helpers.DefaultHandler;
  */
 @Component
 public class OfficeConverter {
+    private static final Logger log = LoggerFactory.getLogger(OfficeConverter.class);
     private static final long MAX_UNZIPPED_BYTES = 200L * 1024 * 1024;
     private static final int MAX_ENTRIES = 5000;
+    private static final int MAX_RELS_BYTES = 1024 * 1024;
+    private static final long MAX_PDF_BYTES = 200L * 1024 * 1024;
+    /** Phần nhúng mà LibreOffice sẽ mở bằng bộ đọc khác, nơi liên kết ngoài không cắt được. */
+    private static final Pattern FOREIGN_PART = Pattern.compile("(?i).*\\.(html?|xht(ml)?|mht(ml)?|rtf|docx?|odt)");
+    /** Biến môi trường cần để chạy; khóa API, mật khẩu... không được truyền cho tiến trình đọc file lạ. */
+    private static final Set<String> KEPT_ENVIRONMENT = Set.of(
+            "PATH", "HOME", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
+            "COMSPEC", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA");
     private static final byte[] OLE_MAGIC = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
     private static final List<Path> USUAL_PLACES = List.of(
             Path.of("C:/Program Files/LibreOffice/program/soffice.com"), Path.of("/usr/bin/soffice"));
@@ -51,6 +64,14 @@ public class OfficeConverter {
             <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
             <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
             <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
+            </item>
+            <item oor:path="/org.openoffice.Inet/Settings">
+            <prop oor:name="ooInetProxyType" oor:op="fuse"><value>2</value></prop>
+            <prop oor:name="ooInetHTTPProxyName" oor:op="fuse"><value>127.0.0.1</value></prop>
+            <prop oor:name="ooInetHTTPProxyPort" oor:op="fuse"><value>9</value></prop>
+            <prop oor:name="ooInetHTTPSProxyName" oor:op="fuse"><value>127.0.0.1</value></prop>
+            <prop oor:name="ooInetHTTPSProxyPort" oor:op="fuse"><value>9</value></prop>
+            <prop oor:name="ooInetNoProxy" oor:op="fuse"><value></value></prop>
             </item>
             <item oor:path="/org.openoffice.Office.Writer/Content/Update">
             <prop oor:name="Link" oor:op="fuse"><value>0</value></prop>
@@ -88,9 +109,10 @@ public class OfficeConverter {
                 } else {
                     Files.copy(source, input);
                 }
-                run(work, input);
+                run(work, input, kind);
                 var output = work.resolve("input.pdf");
                 if (!Files.isRegularFile(output)) throw new PdfProcessingException(PdfFailure.CORRUPT);
+                if (Files.size(output) > MAX_PDF_BYTES) throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
                 var result = Files.createTempFile("mydocs-", ".pdf");
                 Files.move(output, result, StandardCopyOption.REPLACE_EXISTING);
                 return result;
@@ -102,13 +124,19 @@ public class OfficeConverter {
         }
     }
 
-    private void run(Path work, Path input) throws IOException {
+    private void run(Path work, Path input, FileKind kind) throws IOException {
         var profile = work.resolve("profile");
         Files.createDirectories(profile.resolve("user"));
         Files.writeString(profile.resolve("user/registrymodifications.xcu"), SETTINGS);
         var builder = new ProcessBuilder(command, "-env:UserInstallation=" + profile.toUri(), "--headless",
-                "--norestore", "--nolockcheck", "--nodefault", "--convert-to", "pdf", "--outdir", work.toString(),
+                "--norestore", "--nolockcheck", "--nodefault",
+                "--infilter=" + (kind == FileKind.DOCX ? "MS Word 2007 XML" : "MS Word 97"),
+                "--convert-to", "pdf", "--outdir", work.toString(),
                 input.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        var environment = builder.environment();
+        environment.keySet().removeIf(name -> !KEPT_ENVIRONMENT.contains(name.toUpperCase(Locale.ROOT)));
+        environment.put("http_proxy", "http://127.0.0.1:9");
+        environment.put("https_proxy", "http://127.0.0.1:9");
         Process process;
         try {
             process = builder.start();
@@ -117,6 +145,7 @@ public class OfficeConverter {
         }
         try {
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                log.warn("Đổi file Word quá {} giây, đã dừng", timeout.toSeconds());
                 throw new PdfProcessingException(PdfFailure.CORRUPT);
             }
         } catch (InterruptedException e) {
@@ -126,6 +155,7 @@ public class OfficeConverter {
             if (process.isAlive()) {
                 process.descendants().forEach(ProcessHandle::destroyForcibly);
                 process.destroyForcibly();
+                process.onExit().orTimeout(10, TimeUnit.SECONDS).exceptionally(e -> null).join();
             }
         }
     }
@@ -136,7 +166,7 @@ public class OfficeConverter {
         }
     }
 
-    /** Chép .docx, vô hiệu mọi liên kết ra ngoài (ảnh, mẫu, đối tượng liên kết...) trừ siêu liên kết để bấm. */
+    /** Chép .docx, bỏ phần chèn dạng khác (altChunk) và vô hiệu mọi liên kết ra ngoài trừ siêu liên kết để bấm. */
     static void clean(Path source, Path target) throws IOException {
         long total = 0;
         int entries = 0;
@@ -145,12 +175,18 @@ public class OfficeConverter {
             var buffer = new byte[8192];
             for (var entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
                 if (++entries > MAX_ENTRIES) throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
+                // "mimetype" là dấu hiệu của file ODF đội lốt .docx
+                if (entry.getName().equals("mimetype")) throw new PdfProcessingException(PdfFailure.CORRUPT);
+                if (FOREIGN_PART.matcher(entry.getName()).matches()) continue;
                 out.putNextEntry(new ZipEntry(entry.getName()));
                 boolean rels = entry.getName().toLowerCase(Locale.ROOT).endsWith(".rels");
                 var held = new ByteArrayOutputStream();
                 for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
                     total += n; // đếm khi giải nén thật: kích thước ghi trong zip có thể nói dối
                     if (total > MAX_UNZIPPED_BYTES) throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
+                    if (rels && held.size() + n > MAX_RELS_BYTES) {
+                        throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
+                    }
                     if (rels) held.write(buffer, 0, n);
                     else out.write(buffer, 0, n);
                 }
@@ -171,9 +207,11 @@ public class OfficeConverter {
             builder.setErrorHandler(new DefaultHandler()); // không in nội dung lỗi ra console
             var document = builder.parse(new ByteArrayInputStream(xml));
             var all = document.getElementsByTagNameNS("*", "Relationship");
-            for (int i = 0; i < all.getLength(); i++) {
+            for (int i = all.getLength() - 1; i >= 0; i--) { // đi lùi vì có xóa phần tử
                 var relationship = (Element) all.item(i);
-                if (relationship.getAttribute("TargetMode").equalsIgnoreCase("External")
+                if (relationship.getAttribute("Type").toLowerCase(Locale.ROOT).endsWith("/afchunk")) {
+                    relationship.getParentNode().removeChild(relationship);
+                } else if (relationship.getAttribute("TargetMode").equalsIgnoreCase("External")
                         && !relationship.getAttribute("Type").endsWith("/hyperlink")) {
                     relationship.setAttribute("Target", "#");
                 }
