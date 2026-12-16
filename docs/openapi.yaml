@@ -230,9 +230,10 @@ paths:
     get:
       tags: [Document]
       parameters:
-        - { name: download, in: query, schema: { type: boolean, default: false } }
+        - { name: download, in: query, schema: { type: boolean, default: false }, description: "true trả file gốc (PDF hoặc Word)" }
       responses:
-        "200": { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "200": { description: "Bản PDF để xem; với download=true là file gốc", content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { description: NOT_FOUND (cả khi file Word chưa đổi được sang PDF) }
         "206": { description: Một phần (HTTP Range) }
   /documents/{id}/reprocess:
     parameters:

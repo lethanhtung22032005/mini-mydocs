@@ -9,7 +9,8 @@ flowchart LR
     U[Trình duyệt] -->|HTTP/HTTPS| N[Nginx<br/>React SPA + proxy /api]
     N --> B[Spring Boot 3<br/>REST API]
     B --> DB[(MySQL 8<br/>dữ liệu + vector)]
-    B --> FS[(Volume PDF<br/>userId/uuid.pdf)]
+    B --> FS[(Volume file<br/>userId/uuid.pdf, .docx, .doc)]
+    B --> LO[LibreOffice<br/>Word → PDF]
     B -->|Spring AI| G[Gemini API<br/>chat + embedding]
 ```
 
