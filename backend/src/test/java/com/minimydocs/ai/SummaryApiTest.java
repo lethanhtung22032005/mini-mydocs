@@ -52,7 +52,7 @@ class SummaryApiTest extends MySqlTest {
     @BeforeEach
     void geminiGia() {
         when(generator.model()).thenReturn("gemini-x");
-        when(generator.generate(any(), any())).thenReturn(result("Bản 1"));
+        when(generator.generate(any(), any(), any())).thenReturn(result("Bản 1"));
     }
 
     private static SummaryResult result(String overview) {
@@ -106,7 +106,7 @@ class SummaryApiTest extends MySqlTest {
         jdbc.update("update users set ai_language = 'en' where id = ?", a.id());
 
         var scope = new AiUsage.Scope[1];
-        when(generator.generate(any(), any())).thenAnswer(call -> {
+        when(generator.generate(any(), any(), any())).thenAnswer(call -> {
             scope[0] = AiUsage.current();
             return result("Bản 1");
         });
@@ -123,9 +123,9 @@ class SummaryApiTest extends MySqlTest {
         assertThat(saved.path("keywords").toString()).isEqualTo("[\"khóa\"]");
         assertThat(saved.path("createdAt").asText()).isNotBlank();
         verify(generator, times(1)).generate(
-                eq(List.of(new Section(1, "trang một"), new Section(2, "trang hai"))), eq("en"));
+                eq(List.of(new Section(1, "trang một"), new Section(2, "trang hai"))), eq("en"), eq(SummaryStyle.KEY_POINTS));
         assertThat(jdbc.queryForMap("select model, prompt_version from summaries where document_id = ?", id))
-                .containsEntry("model", "gemini-x").containsEntry("prompt_version", "summary-v1");
+                .containsEntry("model", "gemini-x").containsEntry("prompt_version", "summary-v2");
     }
 
     @Test
@@ -134,7 +134,7 @@ class SummaryApiTest extends MySqlTest {
         var id = readyDocument(a);
         var first = body(create(a, id)).path("createdAt").asText();
         Thread.sleep(20);
-        when(generator.generate(any(), any())).thenReturn(result("Bản 2"));
+        when(generator.generate(any(), any(), any())).thenReturn(result("Bản 2"));
 
         var second = body(create(a, id));
 
@@ -144,7 +144,7 @@ class SummaryApiTest extends MySqlTest {
         assertThat(jdbc.queryForObject("select count(*) from summaries where document_id = ?", Integer.class, id))
                 .isEqualTo(1);
 
-        when(generator.generate(any(), any())).thenThrow(new AiUnavailableException("503"));
+        when(generator.generate(any(), any(), any())).thenThrow(new AiUnavailableException("503"));
         var failed = create(a, id);
         assertThat(failed.getStatus()).isEqualTo(503);
         assertThat(body(failed).path("code").asText()).isEqualTo("AI_UNAVAILABLE");
@@ -163,14 +163,14 @@ class SummaryApiTest extends MySqlTest {
         var response = create(a, id);
         assertThat(response.getStatus()).isEqualTo(409);
         assertThat(body(response).path("code").asText()).isEqualTo("DOCUMENT_NOT_READY");
-        verify(generator, never()).generate(any(), any());
+        verify(generator, never()).generate(any(), any(), any());
     }
 
     @Test
     void taiLieuBiXoaTrongLucTomTatThi404() throws Exception {
         var a = account();
         var id = readyDocument(a);
-        when(generator.generate(any(), any())).thenAnswer(call -> {
+        when(generator.generate(any(), any(), any())).thenAnswer(call -> {
             jdbc.update("delete from documents where id = ?", id);
             return result("muộn");
         });
@@ -178,5 +178,73 @@ class SummaryApiTest extends MySqlTest {
         assertThat(create(a, id).getStatus()).isEqualTo(404);
         assertThat(jdbc.queryForObject("select count(*) from summaries where document_id = ?", Integer.class, id))
                 .isZero();
+    }
+
+    private MockHttpServletResponse create(Account a, long id, String body) throws Exception {
+        return mvc.perform(post("/api/documents/" + id + "/summary").header("Authorization", a.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+    }
+
+    private JsonNode read(Account a, long id, String query) throws Exception {
+        return body(mvc.perform(get("/api/documents/" + id + "/summary" + query).header("Authorization", a.bearer()))
+                .andReturn().getResponse());
+    }
+
+    private void soTrang(long id, int pages) {
+        jdbc.update("update documents set page_count = ? where id = ?", pages, id);
+    }
+
+    @Test
+    void moiKieuVaKhoangTrangLuuMotBanRieng() throws Exception {
+        var a = account();
+        var id = readyDocument(a);
+        soTrang(id, 2);
+        when(generator.generate(any(), any(), eq(SummaryStyle.BRIEF))).thenReturn(result("Ngắn"));
+        when(generator.generate(any(), any(), eq(SummaryStyle.QUIZ))).thenReturn(result("Câu hỏi"));
+
+        create(a, id);
+        assertThat(create(a, id, "{\"style\":\"BRIEF\"}").getStatus()).isEqualTo(200);
+        var ranged = create(a, id, "{\"style\":\"QUIZ\",\"pageFrom\":2,\"pageTo\":2}");
+
+        assertThat(body(ranged).path("style").asText()).isEqualTo("QUIZ");
+        assertThat(body(ranged).path("pageFrom").asInt()).isEqualTo(2);
+        verify(generator).generate(eq(List.of(new Section(2, "trang hai"))), eq("vi"), eq(SummaryStyle.QUIZ));
+        assertThat(read(a, id, "").path("overview").asText()).isEqualTo("Bản 1");
+        assertThat(read(a, id, "?style=BRIEF").path("overview").asText()).isEqualTo("Ngắn");
+        assertThat(read(a, id, "?style=QUIZ&from=2&to=2").path("overview").asText()).isEqualTo("Câu hỏi");
+        assertThat(read(a, id, "?style=QUIZ").path("code").asText()).isEqualTo("SUMMARY_NOT_FOUND");
+
+        create(a, id, "{\"style\":\"BRIEF\"}"); // tạo lại chỉ thay đúng bản đó
+        var list = body(mvc.perform(get("/api/documents/" + id + "/summaries").header("Authorization", a.bearer()))
+                .andReturn().getResponse());
+        assertThat(list).hasSize(3);
+        assertThat(list.get(0).path("style").asText()).isEqualTo("BRIEF");
+        assertThat(list.get(0).path("createdAt").asText()).isNotBlank();
+    }
+
+    @Test
+    void kieuHoacKhoangTrangSaiThiKhongGoiGemini() throws Exception {
+        var a = account();
+        var id = readyDocument(a);
+        soTrang(id, 5); // trang 3–5 không có chữ
+
+        for (var bad : new String[] {"{\"style\":\"LA\"}", "{\"pageFrom\":1}", "{\"pageTo\":1}",
+                "{\"pageFrom\":0,\"pageTo\":1}", "{\"pageFrom\":2,\"pageTo\":1}",
+                "{\"pageFrom\":1,\"pageTo\":6}", "{\"pageFrom\":4,\"pageTo\":5}"}) {
+            assertThat(create(a, id, bad).getStatus()).as(bad).isEqualTo(400);
+        }
+        assertThat(mvc.perform(get("/api/documents/" + id + "/summary?style=LA").header("Authorization", a.bearer()))
+                .andReturn().getResponse().getStatus()).isEqualTo(400);
+        verify(generator, never()).generate(any(), any(), any());
+    }
+
+    @Test
+    void nguoiKhacKhongXemDuocDanhSachBanTomTat() throws Exception {
+        var a = account();
+        var id = readyDocument(a);
+        create(a, id);
+
+        assertThat(mvc.perform(get("/api/documents/" + id + "/summaries")
+                .header("Authorization", account().bearer())).andReturn().getResponse().getStatus()).isEqualTo(404);
     }
 }

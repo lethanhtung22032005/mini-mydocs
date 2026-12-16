@@ -2,6 +2,7 @@ package com.minimydocs.common;
 
 import com.minimydocs.ai.Summary;
 import com.minimydocs.ai.SummaryRepository;
+import com.minimydocs.ai.SummaryStyle;
 import com.minimydocs.category.Category;
 import com.minimydocs.category.CategoryRepository;
 import com.minimydocs.chat.ChatMessage;
@@ -59,8 +60,13 @@ public class OwnershipService {
 
     /** NOT_FOUND nếu tài liệu không phải của người dùng; rỗng nếu tài liệu của họ chưa có tóm tắt. */
     public Optional<Summary> summary(long documentId, long userId) {
+        return summary(documentId, userId, SummaryStyle.KEY_POINTS, 0, 0);
+    }
+
+    public Optional<Summary> summary(long documentId, long userId, SummaryStyle style, int pageFrom, int pageTo) {
         document(documentId, userId);
-        return summaries.findByDocumentIdAndDocumentUserId(documentId, userId);
+        return summaries.findByDocumentIdAndDocumentUserIdAndStyleAndPageFromAndPageTo(documentId, userId, style,
+                pageFrom, pageTo);
     }
 
     private static <T> T found(Optional<T> resource) {

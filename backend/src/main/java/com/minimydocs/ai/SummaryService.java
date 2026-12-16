@@ -10,6 +10,7 @@ import com.minimydocs.processing.PageText;
 import com.minimydocs.processing.PageTexts;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -19,11 +20,30 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class SummaryService {
 
+    /** {@code pageFrom} = {@code pageTo} = 0 là cả tài liệu. */
     public record SummaryResponse(String language, String overview, List<KeyPoint> keyPoints, List<String> keywords,
-            Instant createdAt) {
+            Instant createdAt, SummaryStyle style, int pageFrom, int pageTo) {
         static SummaryResponse of(Summary s) {
             return new SummaryResponse(s.getLanguage(), s.getOverview(), s.getKeyPoints(), s.getKeywords(),
-                    s.getCreatedAt());
+                    s.getCreatedAt(), s.getStyle(), s.getPageFrom(), s.getPageTo());
+        }
+    }
+
+    /** Một bản đã lưu, không kèm nội dung. */
+    public record Variant(SummaryStyle style, int pageFrom, int pageTo, Instant createdAt) {}
+
+    /** Kiểu và khoảng trang được yêu cầu; thiếu cả hai đầu khoảng là cả tài liệu. */
+    public record Options(SummaryStyle style, Integer pageFrom, Integer pageTo) {
+        public Options {
+            if (style == null) style = SummaryStyle.KEY_POINTS;
+        }
+
+        int from() {
+            return pageFrom == null ? 0 : pageFrom;
+        }
+
+        int to() {
+            return pageTo == null ? 0 : pageTo;
         }
     }
 
@@ -46,37 +66,54 @@ public class SummaryService {
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
-    public SummaryResponse show(long userId, long documentId) {
-        return ownership.summary(documentId, userId).map(SummaryResponse::of)
+    public SummaryResponse show(long userId, long documentId, Options options) {
+        return ownership.summary(documentId, userId, options.style(), options.from(), options.to())
+                .map(SummaryResponse::of)
                 .orElseThrow(() -> new ApiException(ErrorCode.SUMMARY_NOT_FOUND));
     }
 
+    public List<Variant> list(long userId, long documentId) {
+        ownership.document(documentId, userId);
+        return summaries.findByDocumentIdAndDocumentUserIdOrderByCreatedAtDescIdDesc(documentId, userId).stream()
+                .map(s -> new Variant(s.getStyle(), s.getPageFrom(), s.getPageTo(), s.getCreatedAt()))
+                .toList();
+    }
+
     /** Gọi Gemini ngoài giao dịch; lỗi thì bản cũ (nếu có) giữ nguyên. */
-    public SummaryResponse create(long userId, long documentId) {
+    public SummaryResponse create(long userId, long documentId, Options options) {
         var document = ownership.document(documentId, userId);
         if (document.getStatus() != DocumentStatus.READY) {
             throw new ApiException(ErrorCode.DOCUMENT_NOT_READY);
         }
+        checkRange(options, document.getPageCount());
         var language = users.findById(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED)).getAiLanguage();
         var stored = chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(documentId, userId).stream()
                 .map(c -> new PageText(c.getPageNumber(), c.getContent()))
                 .toList();
         var sections = PageTexts.merge(stored).stream()
+                .filter(p -> options.from() == 0
+                        || (p.pageNumber() >= options.from() && p.pageNumber() <= options.to()))
                 .map(p -> new SummaryGenerator.Section(p.pageNumber(), p.text()))
                 .toList();
+        if (options.from() != 0 && sections.isEmpty()) {
+            throw invalidRange("Các trang này không có chữ để tóm tắt");
+        }
         SummaryGenerator.SummaryResult result;
         try {
-            result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language));
+            result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language, options.style()));
         } catch (AiUnavailableException e) {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         return transaction.execute(status -> {
             users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
             var current = ownership.document(documentId, userId); // có thể đã bị xóa trong lúc chờ Gemini
-            summaries.deleteByDocumentId(documentId);
+            summaries.deleteVariant(documentId, options.style(), options.from(), options.to());
             var summary = new Summary();
             summary.setDocument(current);
+            summary.setStyle(options.style());
+            summary.setPageFrom(options.from());
+            summary.setPageTo(options.to());
             summary.setLanguage(language);
             summary.setOverview(result.overview());
             summary.setKeyPoints(result.keyPoints());
@@ -85,5 +122,18 @@ public class SummaryService {
             summary.setPromptVersion(SummaryGenerator.PROMPT_VERSION);
             return SummaryResponse.of(summaries.saveAndFlush(summary));
         });
+    }
+
+    private static void checkRange(Options options, Integer pageCount) {
+        if (options.pageFrom() == null && options.pageTo() == null) return;
+        int last = pageCount == null ? 0 : pageCount;
+        if (options.pageFrom() == null || options.pageTo() == null || options.from() < 1
+                || options.from() > options.to() || options.to() > last) {
+            throw invalidRange("Khoảng trang phải nằm trong 1–" + last);
+        }
+    }
+
+    private static ApiException invalidRange(String message) {
+        return new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("pageFrom", message));
     }
 }
