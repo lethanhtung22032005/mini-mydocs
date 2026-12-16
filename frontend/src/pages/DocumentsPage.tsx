@@ -9,6 +9,7 @@ import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { formatSize, STATUS_LABELS, type Category, type Doc, type Status } from '../documents/types'
 import { UploadPanel } from '../documents/UploadPanel'
+import { useUploads } from '../documents/uploads'
 import { useCategories, useDocuments } from '../documents/useDocuments'
 
 const PAGE_SIZE = 12
@@ -86,6 +87,13 @@ export function DocumentsPage() {
     status: status || undefined,
   })
   const categories = useCategories()
+  const { completed } = useUploads()
+  const seenCompleted = useRef(completed)
+  useEffect(() => {
+    if (completed === seenCompleted.current) return
+    seenCompleted.current = completed
+    reload()
+  }, [completed, reload])
   const toast = useToast()
   const [action, setAction] = useState<Action | null>(null)
   const close = useCallback(() => setAction(null), [])
@@ -125,7 +133,7 @@ export function DocumentsPage() {
       <h1 className="text-2xl font-bold">Tài liệu của tôi</h1>
       <p className="mb-4 text-slate-600">Quản lý, phân loại và xử lý tài liệu PDF của bạn.</p>
 
-      <UploadPanel categories={categories} onUploaded={reload} />
+      <UploadPanel categories={categories} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <input

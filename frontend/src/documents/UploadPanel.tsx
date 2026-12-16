@@ -1,83 +1,41 @@
 import { FileUp } from 'lucide-react'
-import { useRef, useState, type DragEvent } from 'react'
-import { api } from '../api/client'
-import { apiError, errorMessage } from '../api/errors'
+import { useEffect, useState, type DragEvent } from 'react'
 import type { Category } from './types'
+import { useUploads } from './uploads'
 
 const MAX_FILES = 10
-const MAX_BYTES = 20 * 1024 * 1024
 
-type Item = {
-  id: number
-  file: File
-  categoryId: string
-  progress: number
-  state: 'waiting' | 'uploading' | 'done' | 'duplicate' | 'failed'
-  message?: string
-}
-
-/** Cùng luật với máy chủ (FR-UPL-02, 03); máy chủ vẫn kiểm tra lại. */
-async function problem(file: File) {
-  const pdf = file.name.toLowerCase().endsWith('.pdf') && (await file.slice(0, 4).text()) === '%PDF'
-  if (!pdf) return 'Chỉ nhận file PDF.'
-  if (file.size > MAX_BYTES) return 'File vượt quá 20 MB.'
-}
-
-export function UploadPanel({ categories, onUploaded }: { categories: Category[]; onUploaded: () => void }) {
-  const [items, setItems] = useState<Item[]>([])
+export function UploadPanel({ categories }: { categories: Category[] }) {
+  const { items, add, retryDuplicate, remove } = useUploads()
   const [categoryId, setCategoryId] = useState('')
   const [notice, setNotice] = useState('')
   const [dragging, setDragging] = useState(false)
-  const nextId = useRef(0)
-  const queue = useRef(Promise.resolve())
 
-  const change = (id: number, patch: Partial<Item>) =>
-    setItems((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)))
-
-  async function upload({ id, file, categoryId }: Item, allowDuplicate = false) {
-    const invalid = await problem(file)
-    if (invalid) return change(id, { state: 'failed', message: invalid })
-    change(id, { state: 'uploading', progress: 0, message: undefined })
-    const form = new FormData()
-    form.append('file', file)
-    if (categoryId) form.append('categoryId', categoryId)
-    try {
-      await api.post('/documents', form, {
-        params: allowDuplicate ? { allowDuplicate: true } : undefined,
-        onUploadProgress: (e) => change(id, { progress: Math.round((e.loaded / (e.total || file.size || 1)) * 100) }),
-      })
-      change(id, { state: 'done' })
-      onUploaded()
-    } catch (e) {
-      const { code } = apiError(e)
-      if (code === 'DUPLICATE_DOCUMENT') {
-        const details = (apiError(e) as { details?: { title?: string } }).details
-        change(id, { state: 'duplicate', message: `Tài liệu đã tồn tại: ${details?.title ?? ''}` })
-      } else {
-        change(id, { state: 'failed', message: errorMessage(e) })
-      }
+  // Thả trượt ra ngoài vùng thì trình duyệt sẽ mở file và mất cả phiên tải
+  useEffect(() => {
+    const block = (e: Event) => {
+      if ((e as globalThis.DragEvent).dataTransfer?.types.includes('Files')) e.preventDefault()
     }
-  }
+    window.addEventListener('dragover', block)
+    window.addEventListener('drop', block)
+    return () => {
+      window.removeEventListener('dragover', block)
+      window.removeEventListener('drop', block)
+    }
+  }, [])
 
-  /** Lần lượt từng file: máy chủ khóa theo người dùng nên gửi song song cũng phải chờ nhau. */
-  const enqueue = (item: Item, allowDuplicate?: boolean) => {
-    queue.current = queue.current.then(() => upload(item, allowDuplicate))
-  }
-
-  function add(files: FileList | File[] | null) {
+  function choose(files: FileList | null) {
     const list = Array.from(files ?? [])
     if (!list.length) return
     if (list.length > MAX_FILES) return setNotice(`Mỗi lần chỉ tải tối đa ${MAX_FILES} file.`)
     setNotice('')
-    const added = list.map((file): Item => ({ id: nextId.current++, file, categoryId, progress: 0, state: 'waiting' }))
-    setItems((current) => [...current.filter((i) => i.state !== 'done'), ...added])
-    added.forEach((item) => enqueue(item))
+    add(list, categoryId)
   }
 
   function drop(event: DragEvent) {
     event.preventDefault()
     setDragging(false)
-    add(event.dataTransfer.files)
+    choose(event.dataTransfer.files)
   }
 
   return (
@@ -116,7 +74,7 @@ export function UploadPanel({ categories, onUploaded }: { categories: Category[]
             multiple
             className="sr-only"
             onChange={(e) => {
-              add(e.target.files)
+              choose(e.target.files)
               e.target.value = ''
             }}
           />
@@ -141,18 +99,14 @@ export function UploadPanel({ categories, onUploaded }: { categories: Category[]
               {item.state === 'duplicate' && (
                 <button
                   type="button"
-                  onClick={() => enqueue(item, true)}
+                  onClick={() => retryDuplicate(item)}
                   className="cursor-pointer font-semibold text-primary"
                 >
                   Vẫn tải lên
                 </button>
               )}
               {(item.state === 'duplicate' || item.state === 'failed') && (
-                <button
-                  type="button"
-                  onClick={() => setItems((list) => list.filter((i) => i.id !== item.id))}
-                  className="cursor-pointer text-slate-500"
-                >
+                <button type="button" onClick={() => remove(item.id)} className="cursor-pointer text-slate-500">
                   Bỏ
                 </button>
               )}

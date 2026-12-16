@@ -9,6 +9,7 @@ let uploads: { name: string; categoryId: string | null; allowDuplicate: string |
 let lists: number
 let statuses: string[]
 let duplicate: boolean
+let holds: Record<string, Promise<void>>
 
 const item = (status: string) => ({
   id: 1,
@@ -33,6 +34,7 @@ const adapter: AxiosAdapter = async (config) => {
     const file = form.get('file') as File
     const allowDuplicate = (config.params?.allowDuplicate as boolean | undefined) ? 'true' : null
     uploads.push({ name: file.name, categoryId: form.get('categoryId') as string | null, allowDuplicate })
+    await holds[file.name]
     if (duplicate && !allowDuplicate) {
       throw fail(409, { code: 'DUPLICATE_DOCUMENT', message: 'Tài liệu đã tồn tại', details: { title: 'Hợp đồng' } })
     }
@@ -48,6 +50,7 @@ beforeEach(() => {
   lists = 0
   statuses = ['READY']
   duplicate = false
+  holds = {}
   api.defaults.adapter = adapter
 })
 afterEach(() => {
@@ -116,6 +119,69 @@ describe('tải lên', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Vẫn tải lên' }))
     await within(row).findByText('Đã tải lên')
     expect(uploads.map((u) => u.allowDuplicate)).toEqual([null, 'true'])
+  })
+})
+
+const hold = (name: string) => {
+  let release = () => {}
+  holds[name] = new Promise<void>((r) => (release = r))
+  return () => release()
+}
+const go = (link: string) => fireEvent.click(screen.getByRole('link', { name: link }))
+
+describe('hàng đợi tải lên', () => {
+  it('một file không đọc được không làm kẹt các file sau', async () => {
+    await open()
+    const broken = pdf('hong.pdf')
+    Object.defineProperty(broken, 'slice', { value: () => ({ text: () => Promise.reject(new Error('mất file')) }) })
+    choose(broken, pdf('sau.pdf'))
+    await within(await line('hong.pdf')).findByText('Không đọc được file.')
+    await within(await line('sau.pdf')).findByText('Đã tải lên')
+  })
+
+  it('bấm đúp Vẫn tải lên khi hàng đợi bận chỉ gửi một lần', async () => {
+    duplicate = true
+    await open()
+    choose(pdf('trung.pdf'))
+    const button = await within(await line('trung.pdf')).findByRole('button', { name: 'Vẫn tải lên' })
+    const release = hold('cham.pdf')
+    choose(pdf('cham.pdf'))
+    fireEvent.click(button)
+    fireEvent.click(button)
+    release()
+    await within(await line('trung.pdf')).findByText('Đã tải lên')
+    expect(uploads.filter((u) => u.name === 'trung.pdf' && u.allowDuplicate)).toHaveLength(1)
+  })
+
+  it('thả file ra ngoài vùng không làm trình duyệt mở file', async () => {
+    await open()
+    const dataTransfer = { types: ['Files'], files: [] }
+    expect(fireEvent.dragOver(document.body, { dataTransfer })).toBe(false)
+    expect(fireEvent.drop(document.body, { dataTransfer })).toBe(false)
+  })
+
+  it('sang trang khác rồi quay lại vẫn thấy tiến trình', async () => {
+    const release = hold('a.pdf')
+    await open()
+    choose(pdf('a.pdf'))
+    await screen.findByLabelText('Tiến trình a.pdf')
+    go('Danh mục')
+    go('Tài liệu của tôi')
+    expect(await screen.findByLabelText('Tiến trình a.pdf')).toBeTruthy()
+    release()
+    await within(await line('a.pdf')).findByText('Đã tải lên')
+  })
+
+  it('đăng xuất thì file còn chờ không được tải lên nữa', async () => {
+    const release = hold('a.pdf')
+    await open()
+    choose(pdf('a.pdf'), pdf('b.pdf'))
+    await screen.findByLabelText('Tiến trình a.pdf')
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    await screen.findByRole('heading', { name: 'Đăng nhập' })
+    release()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(uploads.map((u) => u.name)).toEqual(['a.pdf'])
   })
 })
 
