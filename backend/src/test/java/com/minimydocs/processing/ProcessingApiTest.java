@@ -1,6 +1,7 @@
 package com.minimydocs.processing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -19,6 +20,8 @@ import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
@@ -296,5 +299,45 @@ class ProcessingApiTest extends MySqlTest {
             pool.shutdown();
         }
         assertThat(loi).isEmpty();
+    }
+
+    private void thatBai(Account a, byte[] bytes, String code, String message) throws Exception {
+        var id = upload(a, bytes);
+        awaitStatus(id, DocumentStatus.FAILED);
+        assertThat(row(id)).containsEntry("error_code", code);
+        assertThat((String) row(id).get("error_message")).contains(message);
+        assertThat(chunkCount(id)).isZero();
+        // tài liệu lỗi vẫn xem được trong viewer
+        assertThat(mvc.perform(get("/api/documents/" + id + "/file").header("Authorization", a.bearer()))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void banScanItChuBaoNoTextLayer() throws Exception {
+        var a = account();
+        var scan = "PDF này là bản scan (không có lớp chữ), hiện chưa được hỗ trợ";
+        thatBai(a, pdf("", ""), "NO_TEXT_LAYER", scan);
+        // chỉ có số trang/đóng dấu: trung bình dưới 50 ký tự mỗi trang
+        thatBai(a, pdf("Scanned by CamScanner 1", "Scanned by CamScanner 2"), "NO_TEXT_LAYER", scan);
+    }
+
+    @Test
+    void trungBinhDuNamMuoiKyTuThiChapNhanDuCoTrangTrang() throws Exception {
+        var id = upload(account(), pdf(line(1) + " " + line(1), ""));
+        awaitStatus(id, DocumentStatus.READY);
+    }
+
+    @Test
+    void pdfCoMatKhauVaQua300TrangBaoDungThongBao() throws Exception {
+        var a = account();
+        try (var document = new PDDocument(); var out = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            document.protect(new StandardProtectionPolicy("chu", "mat-khau", new AccessPermission()));
+            document.save(out);
+            thatBai(a, out.toByteArray(), "ENCRYPTED", "PDF được bảo vệ bằng mật khẩu");
+        }
+        var pages = new String[301];
+        java.util.Arrays.fill(pages, "");
+        thatBai(a, pdf(pages), "TOO_MANY_PAGES", "Tài liệu vượt quá 300 trang");
     }
 }

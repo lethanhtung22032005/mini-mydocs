@@ -37,6 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class DocumentProcessor {
     private static final long STALE_MINUTES = 15;
+    private static final int MIN_CHARS_PER_PAGE = 50;
 
     private final DocumentRepository documents;
     private final UserRepository users;
@@ -117,6 +118,10 @@ public class DocumentProcessor {
         if (document == null || document.getStatus() != DocumentStatus.PROCESSING) return;
         try {
             var pdf = extractor.extract(pathOf(document.getStoragePath()));
+            if (isScan(pdf)) {
+                fail(id, ProcessingError.NO_TEXT_LAYER);
+                return;
+            }
             var pieces = chunker.split(pdf.pages());
             finish(id, current -> {
                 store.replace(current, pieces);
@@ -129,6 +134,14 @@ public class DocumentProcessor {
             log.error("Xử lý tài liệu {} lỗi: {}", id, e.getClass().getName());
             fail(id, ProcessingError.INTERNAL);
         }
+    }
+
+    /** Trung bình quá ít chữ mỗi trang: bản scan, chỉ có số trang hay dấu của máy quét (FR-PRC-05). */
+    private static boolean isScan(ExtractedPdf pdf) {
+        long visible = pdf.pages().stream()
+                .mapToLong(p -> p.text().codePoints().filter(c -> !Character.isWhitespace(c)).count())
+                .sum();
+        return visible < (long) MIN_CHARS_PER_PAGE * pdf.pageCount();
     }
 
     private Path pathOf(String storedPath) {
