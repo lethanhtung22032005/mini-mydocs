@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PdfTextExtractor {
 
+    private static final float CONVERTED_TOLERANCE = 1.5f;
+
     private final int maxPages;
     private final long maxChars;
 
@@ -31,6 +33,14 @@ public class PdfTextExtractor {
     }
 
     public ExtractedPdf extract(Path file) {
+        return extract(file, false);
+    }
+
+    /**
+     * @param converted PDF do LibreOffice đổi từ Word: đã có sẵn ký tự khoảng trắng, còn vị trí chữ có khe nhỏ
+     *        khiến mặc định của PDFBox tách rời chữ tiếng Việt ("chấ m dứ t"), nên nới ngưỡng suy đoán khoảng trắng
+     */
+    public ExtractedPdf extract(Path file, boolean converted) {
         // Luồng nội dung giải nén ghi ra file tạm, không giữ hết trong heap
         try (PDDocument document = Loader.loadPDF(file.toFile(), "", null, null,
                 IOUtils.createTempFileOnlyStreamCache())) {
@@ -42,6 +52,10 @@ public class PdfTextExtractor {
                 throw new PdfProcessingException(PdfFailure.TOO_MANY_PAGES);
             }
             var stripper = new PDFTextStripper();
+            if (converted) {
+                stripper.setSpacingTolerance(CONVERTED_TOLERANCE);
+                stripper.setAverageCharTolerance(CONVERTED_TOLERANCE);
+            }
             var pages = new ArrayList<PageText>(pageCount);
             var hasText = false;
             long totalChars = 0;

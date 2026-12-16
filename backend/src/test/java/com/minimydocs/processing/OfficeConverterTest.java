@@ -83,4 +83,20 @@ class OfficeConverterTest {
             Files.deleteIfExists(pdf);
         }
     }
+
+    @Test
+    void chuVietKhongBiTachRoiSauKhiDoi() throws Exception {
+        assumeTrue(OfficeConverter.installed(), "Máy chưa cài LibreOffice");
+        var sentence = "Bên muốn chấm dứt hợp đồng phải báo trước ít nhất 30 ngày. Nếu không báo trước thì mất tiền đặt cọc.";
+        var run = "<w:p><w:r><w:rPr><w:rFonts w:ascii=\"Cambria\" w:hAnsi=\"Cambria\"/><w:sz w:val=\"22\"/></w:rPr><w:t>"
+                + sentence + "</w:t></w:r></w:p>";
+
+        var pdf = converter.toPdf(file("a.docx", docx(run)), FileKind.DOCX);
+        try {
+            var text = new PdfTextExtractor(300, 1_000_000).extract(pdf, true).pages().getFirst().text();
+            assertThat(text.replaceAll("\\s+", " ")).contains(sentence);
+        } finally {
+            Files.deleteIfExists(pdf);
+        }
+    }
 }

@@ -135,7 +135,7 @@ public class DocumentProcessor {
                     return;
                 }
             }
-            var pdf = extractor.extract(pathOf(FileKind.viewPath(path)));
+            var pdf = extractor.extract(pathOf(FileKind.viewPath(path)), kind.isWord());
             // chữ trong file Word là chữ thật, nên ngắn vẫn nhận; PDF quá ít chữ là bản scan
             if (!kind.isWord() && isScan(pdf)) {
                 fail(id, ProcessingError.NO_TEXT_LAYER);
