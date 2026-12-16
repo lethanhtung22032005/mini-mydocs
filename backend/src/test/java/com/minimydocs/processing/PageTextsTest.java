@@ -23,6 +23,15 @@ class PageTextsTest {
     }
 
     @Test
+    void chuLapDeuKhongBiCatQuaDoChongLan() {
+        var before = "Đầu trang. " + "mục | số | ".repeat(60);
+        var after = "mục | số | ".repeat(60) + "Cuối trang.";
+        var merged = PageTexts.merge(List.of(new PageText(1, before), new PageText(1, after)));
+        assertThat(merged.getFirst().text().length())
+                .isGreaterThanOrEqualTo(before.length() + after.length() - Chunker.OVERLAP_CHARS);
+    }
+
+    @Test
     void khongCatKhiHaiDoanChiTrungVaiKyTu() {
         var merged = PageTexts.merge(List.of(new PageText(1, "một hai ba"), new PageText(1, "ba bốn")));
         assertThat(merged.getFirst().text()).isEqualTo("một hai ba\nba bốn");

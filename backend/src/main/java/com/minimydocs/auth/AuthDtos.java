@@ -1,5 +1,6 @@
 package com.minimydocs.auth;
 
+import com.minimydocs.common.Texts;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -18,7 +19,7 @@ public final class AuthDtos {
 
         public RegisterRequest {
             email = email == null ? null : email.strip();
-            fullName = fullName == null ? null : fullName.strip();
+            fullName = Texts.clean(fullName);
         }
     }
 

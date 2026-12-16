@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 public class Chunker {
     static final int MAX_CHARS = 2400;          // ~600 token
     private static final int MIN_CHARS = 1200;  // không cắt sớm hơn mức này
-    private static final int OVERLAP_CHARS = 240; // ~10%
+    static final int OVERLAP_CHARS = 240; // ~10%
     private static final int CHARS_PER_TOKEN = 4;
 
     private static final int EDGE_LINES = 2;          // số dòng đầu/cuối trang xét là header/footer

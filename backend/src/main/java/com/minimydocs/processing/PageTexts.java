@@ -28,7 +28,7 @@ public final class PageTexts {
 
     /** Độ dài phần cuối của before trùng phần đầu của after (chồng lấn tối đa vài trăm ký tự). */
     private static int overlap(String before, String after) {
-        int max = Math.min(Math.min(before.length(), after.length()), Chunker.MAX_CHARS / 4);
+        int max = Math.min(Math.min(before.length(), after.length()), Chunker.OVERLAP_CHARS);
         for (int length = max; length >= MIN_OVERLAP; length--) {
             if (before.regionMatches(before.length() - length, after, 0, length)) return length;
         }

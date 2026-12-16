@@ -1,5 +1,6 @@
 package com.minimydocs.document;
 
+import com.minimydocs.common.Texts;
 import java.time.Instant;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.minimydocs.common.ApiException;
@@ -47,9 +48,9 @@ public final class DocumentDtos {
                 if (!node.isTextual()) {
                     throw invalid("title");
                 }
-                title = node.asText().strip();
+                title = Texts.clean(node.asText());
                 if (title.isEmpty() || title.codePointCount(0, title.length()) > MAX_TITLE
-                        || title.codePoints().anyMatch(Character::isISOControl)) {
+                        || node.asText().strip().codePoints().anyMatch(Character::isISOControl)) {
                     throw invalid("title");
                 }
             }

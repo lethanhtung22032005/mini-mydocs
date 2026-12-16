@@ -25,6 +25,6 @@ class ChatController {
     @PostMapping("/chat/sessions/{sid}/messages")
     ChatDtos.Message ask(@AuthenticationPrincipal Jwt jwt, @PathVariable long sid,
             @Valid @RequestBody ChatDtos.AskRequest request) {
-        return chat.ask(Long.parseLong(jwt.getSubject()), sid, request.question().strip());
+        return chat.ask(Long.parseLong(jwt.getSubject()), sid, request.question());
     }
 }

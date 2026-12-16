@@ -1,5 +1,6 @@
 package com.minimydocs.category;
 
+import com.minimydocs.common.Texts;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -16,7 +17,7 @@ public final class CategoryDtos {
             @NotBlank @Pattern(regexp = "#[0-9A-Fa-f]{6}", message = "phải có dạng #RRGGBB") String color) {
 
         public CategoryRequest {
-            name = name == null ? null : name.strip();
+            name = Texts.clean(name);
             color = color == null ? null : color.strip().toUpperCase(Locale.ROOT);
         }
     }
