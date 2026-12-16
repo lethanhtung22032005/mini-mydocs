@@ -1,5 +1,8 @@
 package com.minimydocs.ai;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -29,6 +32,10 @@ public class SummaryGenerator {
     private static final int ATTEMPTS = 2;
     private static final int MAX_ITEMS = 10;
     private static final Pattern DELIMITER = Pattern.compile("(?i)<(/?)\\s*(tai_lieu|tom_tat_tung_phan)");
+
+    private static final Pattern FENCE = Pattern.compile("^```(json)?\\s*|\\s*```$");
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     public record Section(int pageNumber, String text) {}
 
@@ -132,10 +139,11 @@ public class SummaryGenerator {
 
     /** Trả null nếu không đúng cấu trúc (FR-SUM-03). */
     private SummaryResult parse(String reply, Set<Integer> validPages) {
+        // Tự parse: BeanOutputConverter.convert ghi nguyên câu trả lời (nội dung tài liệu) vào log khi lỗi
         SummaryResult raw;
         try {
-            raw = converter.convert(reply);
-        } catch (RuntimeException e) {
+            raw = reply == null ? null : JSON.readValue(FENCE.matcher(reply.strip()).replaceAll(""), SummaryResult.class);
+        } catch (JsonProcessingException e) {
             return null;
         }
         if (raw == null || isBlank(raw.overview()) || raw.keyPoints() == null) return null;

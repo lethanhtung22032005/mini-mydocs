@@ -13,12 +13,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 
+@ExtendWith(OutputCaptureExtension.class)
 class SummaryGeneratorTest {
 
     final ChatModel chat = mock(ChatModel.class);
@@ -118,5 +122,14 @@ class SummaryGeneratorTest {
 
         when(chat.call(any(Prompt.class))).thenThrow(new IllegalStateException("503"));
         assertThatThrownBy(() -> generator("k").generate(pages(1), "vi")).isInstanceOf(AiUnavailableException.class);
+    }
+
+    @Test
+    void traLoiSaiKhongDuocGhiVaoLog(CapturedOutput log) {
+        answers("{\"overview\":\"BI-MAT-NGUOI-DUNG", "```json\n" + json(1) + "\n```");
+
+        assertThat(generator("k").generate(pages(1), "vi").overview()).isEqualTo("Tổng quan.");
+
+        assertThat(log.getAll()).doesNotContain("BI-MAT");
     }
 }
