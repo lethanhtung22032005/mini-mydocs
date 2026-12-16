@@ -49,25 +49,32 @@ class ChunkStoreTest extends MySqlTest {
         document = documents.save(d);
     }
 
+    private void luu(List<TextChunk> pieces) {
+        store.replace(document, pieces, pieces.stream().map(p -> new float[] {p.chunkIndex(), 0.5f}).toList(), "m1");
+    }
+
     private List<DocumentChunk> daLuu() {
         return chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(document.getId(), userId);
     }
 
     @Test
     void luuChunkGiuSoTrang() {
-        store.replace(document, List.of(new TextChunk(1, 0, "một 😀", 2), new TextChunk(3, 1, "ba", 1)));
+        luu(List.of(new TextChunk(1, 0, "một 😀", 2), new TextChunk(3, 1, "ba", 1)));
 
         assertThat(daLuu())
                 .extracting(DocumentChunk::getPageNumber, DocumentChunk::getChunkIndex,
                         DocumentChunk::getContent, DocumentChunk::getTokenCount)
                 .containsExactly(tuple(1, 0, "một 😀", 2), tuple(3, 1, "ba", 1));
-        assertThat(daLuu()).allSatisfy(c -> assertThat(c.getEmbedding()).isNull());
+        assertThat(daLuu()).allSatisfy(c -> {
+            assertThat(c.getEmbedding()).containsExactly(c.getChunkIndex(), 0.5f);
+            assertThat(c.getEmbeddingModel()).isEqualTo("m1");
+        });
     }
 
     @Test
     void chiaLaiThiThayChunkCu() {
-        store.replace(document, List.of(new TextChunk(1, 0, "cũ 1", 1), new TextChunk(2, 1, "cũ 2", 1)));
-        store.replace(document, List.of(new TextChunk(1, 0, "mới", 1)));
+        luu(List.of(new TextChunk(1, 0, "cũ 1", 1), new TextChunk(2, 1, "cũ 2", 1)));
+        luu(List.of(new TextChunk(1, 0, "mới", 1)));
 
         assertThat(daLuu()).extracting(DocumentChunk::getContent).containsExactly("mới");
     }

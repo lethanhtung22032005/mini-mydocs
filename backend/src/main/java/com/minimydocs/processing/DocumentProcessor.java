@@ -1,5 +1,7 @@
 package com.minimydocs.processing;
 
+import com.minimydocs.ai.AiUnavailableException;
+import com.minimydocs.ai.EmbeddingService;
 import com.minimydocs.auth.UserRepository;
 import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentChunkRepository;
@@ -29,7 +31,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Pipeline xử lý PDF chạy nền: trích chữ → chia chunk → READY, hoặc FAILED kèm mã lỗi. Chunk và trạng thái ghi trong
+ * Pipeline xử lý PDF chạy nền: trích chữ → chia chunk → embedding → READY, hoặc FAILED kèm mã lỗi. Chunk và trạng thái ghi trong
  * cùng một transaction có khóa dòng tài liệu, nên không để lại chunk dở dang và dừng êm nếu tài liệu đã bị xóa.
  * Log chỉ ghi id tài liệu và loại lỗi, không ghi nội dung.
  */
@@ -46,6 +48,7 @@ public class DocumentProcessor {
     private final PdfTextExtractor extractor;
     private final Chunker chunker;
     private final ChunkStore store;
+    private final EmbeddingService embeddings;
     private final TransactionTemplate transaction;
     private final TaskExecutor executor;
     private final boolean autoStart;
@@ -53,7 +56,7 @@ public class DocumentProcessor {
     private final Set<Long> active = ConcurrentHashMap.newKeySet();
 
     DocumentProcessor(UserRepository users, DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
-            PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager,
+            PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager, EmbeddingService embeddings,
             @Qualifier("processingExecutor") TaskExecutor executor,
             @Value("${app.processing.auto-start:true}") boolean autoStart) {
         this.users = users;
@@ -63,6 +66,7 @@ public class DocumentProcessor {
         this.extractor = extractor;
         this.chunker = chunker;
         this.store = store;
+        this.embeddings = embeddings;
         // READ_COMMITTED: không khóa khoảng trống chỉ mục chunk, kẻo hai tài liệu ghi song song bị deadlock
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -123,11 +127,18 @@ public class DocumentProcessor {
                 return;
             }
             var pieces = chunker.split(pdf.pages());
+            // gọi Gemini ngoài giao dịch; tài liệu bị xóa giữa chừng thì dừng
+            var vectors = embeddings.embed(pieces.stream().map(TextChunk::content).toList(),
+                    () -> documents.existsById(id));
+            if (vectors == null) return;
             finish(id, current -> {
-                store.replace(current, pieces);
+                store.replace(current, pieces, vectors, embeddings.model());
                 current.setStatus(DocumentStatus.READY);
                 current.setPageCount(pdf.pageCount());
             });
+        } catch (AiUnavailableException e) {
+            log.warn("Tài liệu {} chưa có embedding: {}", id, e.getMessage());
+            fail(id, ProcessingError.AI_UNAVAILABLE);
         } catch (PdfProcessingException e) {
             fail(id, ProcessingError.of(e.getFailure()));
         } catch (Throwable e) { // kể cả Error: tài liệu không được kẹt ở PROCESSING

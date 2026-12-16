@@ -7,6 +7,7 @@ enum ProcessingError {
     CORRUPTED("File PDF bị hỏng nên không đọc được. Hãy kiểm tra file rồi tải lại."),
     TOO_MANY_PAGES("Tài liệu vượt quá 300 trang. Hãy tách file rồi tải lại."),
     TOO_MUCH_TEXT("Tài liệu chứa quá nhiều chữ để xử lý. Hãy tách file rồi tải lại."),
+    AI_UNAVAILABLE("Chức năng AI đang không khả dụng nên tài liệu chưa xử lý xong. Hãy bấm “Xử lý lại” sau."),
     INTERRUPTED("Việc xử lý bị gián đoạn. Hãy bấm “Xử lý lại”."),
     INTERNAL("Hệ thống gặp lỗi khi xử lý tài liệu. Hãy bấm “Xử lý lại” sau.");
 

@@ -1,6 +1,9 @@
 package com.minimydocs.processing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -15,6 +18,7 @@ import com.minimydocs.document.DocumentStatus;
 import java.io.ByteArrayOutputStream;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -24,7 +28,10 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,7 +43,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "app.processing.auto-start=true")
+@SpringBootTest(properties = {"app.processing.auto-start=true", "app.ai.api-key=khoa-gia"})
 @AutoConfigureMockMvc
 class ProcessingApiTest extends MySqlTest {
 
@@ -47,6 +54,13 @@ class ProcessingApiTest extends MySqlTest {
     @Autowired DocumentProcessor processor;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate transaction;
+    @MockitoBean EmbeddingModel embeddingModel;
+
+    @BeforeEach
+    void geminiGia() {
+        doAnswer(call -> ((List<?>) call.getArgument(0)).stream().map(t -> new float[] {0.5f, -1f}).toList())
+                .when(embeddingModel).embed(anyList());
+    }
 
     record Account(long id, String bearer) {}
 
@@ -362,5 +376,36 @@ class ProcessingApiTest extends MySqlTest {
             assertThat(content.split("Marker-")).hasSize(2);
         });
         assertThat(chunks).extracting(c -> c.get("page_number")).containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+    }
+
+    @Test
+    void chunkCoEmbeddingVaTenModel() throws Exception {
+        var id = upload(account(), pdf(line(1), line(2)));
+        awaitStatus(id, DocumentStatus.READY);
+
+        var rows = jdbc.queryForList(
+                "select embedding, embedding_model from document_chunks where document_id = ?", id);
+        assertThat(rows).hasSize(2).allSatisfy(r -> {
+            assertThat((byte[]) r.get("embedding")).hasSize(8);
+            assertThat(r.get("embedding_model")).isEqualTo("gemini-embedding-001");
+        });
+    }
+
+    /** US-16.4: Gemini lỗi thì FAILED, không để lại chunk; xử lý lại khi Gemini chạy được thì READY, không trùng. */
+    @Test
+    void geminiLoiThiFailedRoiXuLyLaiThanhReady() throws Exception {
+        doThrow(new IllegalStateException("503")).when(embeddingModel).embed(anyList());
+        var a = account();
+        var id = upload(a, pdf(line(1), line(2)));
+        awaitStatus(id, DocumentStatus.FAILED);
+        assertThat(row(id)).containsEntry("error_code", "AI_UNAVAILABLE");
+        assertThat((String) row(id).get("error_message")).contains("Xử lý lại");
+        assertThat(chunkCount(id)).isZero();
+
+        geminiGia();
+        assertThat(reprocess(a, id).getStatus()).isEqualTo(202);
+        awaitStatus(id, DocumentStatus.READY);
+        assertThat(chunkCount(id)).isEqualTo(2);
+        assertThat(row(id)).containsEntry("error_code", null);
     }
 }
