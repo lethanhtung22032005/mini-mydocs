@@ -13,7 +13,6 @@ import java.util.stream.IntStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -42,13 +41,15 @@ public class AnswerGenerator {
     public record Answer(String answer, List<Integer> usedSources, boolean notFound) {}
 
     private final ChatModel chat;
+    private final ChatStream streaming;
     private final AiSettings settings;
     private final String model;
     private final AiUsageRecorder usage;
 
-    public AnswerGenerator(ChatModel chat, AiSettings settings,
+    public AnswerGenerator(ChatModel chat, ChatStream streaming, AiSettings settings,
             @Value("${spring.ai.google.genai.chat.options.model}") String model, AiUsageRecorder usage) {
         this.chat = chat;
+        this.streaming = streaming;
         this.settings = settings;
         this.model = model;
         this.usage = usage;
@@ -76,29 +77,28 @@ public class AnswerGenerator {
     /**
      * Như {@link #answer} nhưng trả chữ dần qua {@code onDelta}. Mô hình viết văn bản thường kèm [n];
      * {@code usedSources} để trống, người gọi lấy số nguồn từ ký hiệu trong câu trả lời.
-     * Ngoại lệ do {@code onDelta} ném (người nhận đã ngắt) được giữ nguyên và hủy lời gọi Gemini.
+     * Ngoại lệ do {@code onDelta} ném (người nhận đã dừng) được giữ nguyên và đóng kết nối tới Gemini.
      */
     public Answer stream(String question, List<String> contexts, List<Turn> history, String language,
             Consumer<String> onDelta) {
         if (!settings.available()) {
             throw new AiUnavailableException("Chưa cấu hình GEMINI_API_KEY");
         }
-        var prompt = new Prompt(List.of(new SystemMessage(streamSystem(language)),
-                new UserMessage(user(question, contexts, history))));
         var start = System.nanoTime();
         var reply = new StringBuilder();
-        Usage tokens = null;
+        Integer promptTokens = null;
+        Integer completionTokens = null;
+        String finishReason = null;
         String error = "CANCELLED";
-        try (var chunks = open(prompt)) {
-            var iterator = chunks.iterator();
+        try (var response = open(streamSystem(language), user(question, contexts, history))) {
+            var iterator = response.iterator();
             boolean sending = false;
             int bytes = 0;
             for (var chunk = next(iterator); chunk != null; chunk = next(iterator)) {
-                if (chunk.getMetadata() != null && chunk.getMetadata().getUsage() != null) {
-                    tokens = chunk.getMetadata().getUsage();
-                }
-                var result = chunk.getResult();
-                var part = result == null ? null : result.getOutput().getText();
+                if (chunk.promptTokens() != null) promptTokens = chunk.promptTokens();
+                if (chunk.completionTokens() != null) completionTokens = chunk.completionTokens();
+                if (chunk.finishReason() != null) finishReason = chunk.finishReason();
+                var part = chunk.text();
                 if (part == null || part.isEmpty()) continue;
                 reply.append(part);
                 bytes += part.getBytes(StandardCharsets.UTF_8).length;
@@ -115,21 +115,21 @@ public class AnswerGenerator {
                 }
             }
             var text = reply.toString().strip();
-            if (text.isEmpty() || bytes > MAX_ANSWER_BYTES) {
+            // Không kết thúc bằng STOP là câu trả lời bị cắt (quá dài, bộ lọc, đứt giữa chừng)
+            if (text.isEmpty() || bytes > MAX_ANSWER_BYTES || !"STOP".equals(finishReason)) {
                 error = "INVALID_OUTPUT";
-                throw new AiUnavailableException("Gemini trả lời rỗng hoặc quá dài");
+                throw new AiUnavailableException("Gemini trả lời rỗng, quá dài hoặc bị cắt");
             }
             error = null;
             if (text.startsWith(NOT_FOUND)) return new Answer("", List.of(), true);
             if (!sending) onDelta.accept(reply.toString());
             return new Answer(text, List.of(), false);
         } catch (GeminiFailure e) {
-            error = AiUsageRecorder.errorCode((RuntimeException) e.getCause());
+            error = AiUsageRecorder.errorCode(e.getCause());
             log.warn("Gọi trả lời lỗi: {}", e.getCause().getClass().getName());
             throw new AiUnavailableException("Gọi Gemini lỗi");
         } finally {
-            usage.record(AiOperation.CHAT, model, tokens == null ? null : tokens.getPromptTokens(),
-                    tokens == null ? null : tokens.getCompletionTokens(), start, error);
+            usage.record(AiOperation.CHAT, model, promptTokens, completionTokens, start, error);
         }
     }
 
@@ -140,15 +140,15 @@ public class AnswerGenerator {
         }
     }
 
-    private java.util.stream.Stream<ChatResponse> open(Prompt prompt) {
+    private ChatStream.Response open(String system, String user) {
         try {
-            return chat.stream(prompt).timeout(settings.timeout()).toStream(1);
+            return streaming.open(system, user);
         } catch (RuntimeException e) {
             throw new GeminiFailure(e);
         }
     }
 
-    private static ChatResponse next(Iterator<ChatResponse> chunks) {
+    private static ChatStream.Chunk next(Iterator<ChatStream.Chunk> chunks) {
         try {
             return chunks.hasNext() ? chunks.next() : null;
         } catch (RuntimeException e) {

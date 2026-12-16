@@ -1,6 +1,7 @@
 package com.minimydocs.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -44,6 +45,7 @@ class ChatAskApiTest extends MySqlTest {
     @Autowired JdbcTemplate jdbc;
     @MockitoBean RetrievalService retrieval;
     @MockitoBean AnswerGenerator generator;
+    @Autowired ChatService chat;
 
     record Account(long id, String bearer) {}
 
@@ -285,16 +287,6 @@ class ChatAskApiTest extends MySqlTest {
     }
 
     @Test
-    void dongBiNgatThiKhongLuu() throws Exception {
-        when(generator.stream(any(), any(), any(), any(), any()))
-                .thenThrow(new java.io.UncheckedIOException(new java.io.IOException("đã ngắt")));
-
-        askStream(a, "Bao lâu?");
-
-        assertThat(messageCount()).isZero();
-    }
-
-    @Test
     void dongCuaNguoiKhacTra404TruocKhiMoDong() throws Exception {
         var response = askStream(account(), "Bao lâu?");
 
@@ -311,5 +303,31 @@ class ChatAskApiTest extends MySqlTest {
 
         assertThat(response.getStatus()).isEqualTo(404);
         assertThat(body(response).path("code").asText()).isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    void daDungThiKhongLuuDuCauTraLoiDaXong() {
+        geminiTraTheoDong(true);
+        var cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        var work = chat.askStream(a.id(), sessionId, "Bao lâu?", delta -> {}, cancelled::get);
+        cancelled.set(true);
+
+        assertThatThrownBy(work::get).isInstanceOf(java.util.concurrent.CancellationException.class);
+        assertThat(messageCount()).isZero();
+        verify(generator, never()).stream(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void dungTrongLucChoGeminiThiKhongLuu() {
+        var cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        when(generator.stream(any(), any(), any(), any(), any())).thenAnswer(call -> {
+            cancelled.set(true); // người dùng bấm Dừng khi Gemini chưa trả chữ nào
+            return new AnswerGenerator.Answer("", List.of(), true);
+        });
+
+        var work = chat.askStream(a.id(), sessionId, "Bao lâu?", delta -> {}, cancelled::get);
+
+        assertThatThrownBy(work::get).isInstanceOf(java.util.concurrent.CancellationException.class);
+        assertThat(messageCount()).isZero();
     }
 }

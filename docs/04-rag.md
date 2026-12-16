@@ -42,11 +42,15 @@ bộ 20 câu ở tuần 12 (OI-01).
 | `error` | `{"code", "message"}`; không lưu gì |
 
 Lỗi quyền, dữ liệu, trạng thái tài liệu trả JSON như thường, trước khi mở dòng.
-Người dùng dừng hoặc mất kết nối: hủy lời gọi Gemini và không lưu gì.
+Người dùng dừng hoặc mất kết nối: đóng kết nối tới Gemini ở phần chữ kế tiếp và không lưu gì. Server gửi dòng
+chú thích `:ping` mỗi giây để phát hiện việc này ngay cả khi model chưa trả chữ. Dừng trong khoảng một đến hai giây
+cuối trước khi trả lời xong thì tin nhắn vẫn có thể được lưu.
+
+Câu trả lời không kết thúc bằng `STOP` (bị cắt) thì báo lỗi. Cả lời gọi tối đa `app.ai.timeout` (60 giây).
+Chưa giới hạn số dòng chạy đồng thời (T075).
 
 Prompt giống `rag-v1` nhưng yêu cầu văn bản thường; không có câu trả lời thì model viết `KHONG_TIM_THAY`.
 Số nguồn lấy từ ký hiệu `[n]` trong câu trả lời.
 
-**Độ trễ (NFR-PERF-06, ≤ 3 giây):** phụ thuộc model. Đo ngày 16/12/2026 ở gói miễn phí:
-`gemini-3.5-flash-lite` ra chữ đầu sau 3 đến 40 giây, `gemini-3.1-flash-lite` khoảng 1 giây.
-
+**Độ trễ (NFR-PERF-06, ≤ 3 giây):** đo ngày 17/12/2026 với `gemini-3.1-flash-lite`, câu trả lời dài: ký tự đầu sau
+3,0 đến 3,3 giây (sát ngưỡng), xong sau khoảng 4 giây. Phụ thuộc model và tải của Gemini.

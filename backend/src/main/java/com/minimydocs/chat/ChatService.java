@@ -12,6 +12,8 @@ import com.minimydocs.document.DocumentStatus;
 import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
 import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -66,22 +68,25 @@ public class ChatService {
     public ChatDtos.Message ask(long userId, long sessionId, String question) {
         var context = transaction.execute(status -> context(userId, sessionId));
         return reply(userId, sessionId, question, context,
-                texts -> generator.answer(question, texts, context.history(), context.language()));
+                texts -> generator.answer(question, texts, context.history(), context.language()), () -> false);
     }
 
     /**
      * Như {@link #ask} nhưng trả lời dần (FR-CHAT-09). Kiểm tra quyền và trạng thái ngay; việc còn lại nằm trong
-     * {@code Supplier} để người gọi chạy ở luồng khác. {@code onDelta} ném lỗi thì không lưu gì.
+     * {@code Supplier} để người gọi chạy ở luồng khác. {@code onDelta} ném lỗi hoặc {@code cancelled} trả true
+     * (người dùng đã dừng) thì ném {@link CancellationException} hay chính lỗi đó, và không lưu gì.
      */
     public Supplier<ChatDtos.Message> askStream(long userId, long sessionId, String question,
-            Consumer<String> onDelta) {
+            Consumer<String> onDelta, BooleanSupplier cancelled) {
         var context = transaction.execute(status -> context(userId, sessionId));
-        return () -> reply(userId, sessionId, question, context,
-                texts -> generator.stream(question, texts, context.history(), context.language(), onDelta));
+        return () -> reply(userId, sessionId, question, context, texts -> {
+            stopIfCancelled(cancelled);
+            return generator.stream(question, texts, context.history(), context.language(), onDelta);
+        }, cancelled);
     }
 
     private ChatDtos.Message reply(long userId, long sessionId, String question, Context context,
-            Function<List<String>, AnswerGenerator.Answer> generate) {
+            Function<List<String>, AnswerGenerator.Answer> generate, BooleanSupplier cancelled) {
         List<Match> matches;
         AnswerGenerator.Answer answer = null;
         try {
@@ -96,7 +101,12 @@ public class ChatService {
         var sources = answer == null || answer.notFound() ? List.<Integer>of() : validSources(answer, matches.size());
         var text = sources.isEmpty() ? notFoundText(context.language()) : withoutUnknownMarkers(answer.answer(), sources);
         var found = matches;
+        stopIfCancelled(cancelled);
         return transaction.execute(status -> save(userId, sessionId, question, text, sources, found));
+    }
+
+    private static void stopIfCancelled(BooleanSupplier cancelled) {
+        if (cancelled.getAsBoolean()) throw new CancellationException("Người dùng đã dừng");
     }
 
     private Context context(long userId, long sessionId) {
