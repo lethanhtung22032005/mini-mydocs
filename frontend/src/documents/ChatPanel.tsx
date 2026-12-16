@@ -1,9 +1,10 @@
-import { SendHorizontal } from 'lucide-react'
+import { SendHorizontal, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { postStream } from '../api/stream'
 import { ErrorState, Loading } from '../components/states'
 import { inFlight } from './inFlight'
 
@@ -12,8 +13,28 @@ type Message = { messageId: number; role: 'USER' | 'ASSISTANT'; answer: string; 
 type Chat = { sessionId: number; messages: Message[] }
 
 const MAX = 1000
+const RECHECK_MS = 2500
 const asking = inFlight<Message>()
 const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
+// Phần trả lời đã nhận, nút dừng và nơi đang nghe: cũng nằm ngoài component
+const partials = new Map<number, string>()
+const stops = new Map<number, AbortController>()
+const listeners = new Map<number, (text: string) => void>()
+// Dừng hoặc đứt dòng: máy chủ có thể đã lưu. Giữ câu hỏi và mã tin nhắn mới nhất lúc gửi để đối chiếu
+const unsure = new Map<number, { question: string; after: number }>()
+
+/** Lịch sử đã có câu hỏi vừa bị dừng hay lỗi (lưu sau lúc gửi) thì không còn gì để gửi lại. */
+function wasSaved(documentId: number, chat: Chat) {
+  const pending = unsure.get(documentId)
+  const found = chat.messages.some(
+    (m) => m.role === 'USER' && m.messageId > (pending?.after ?? Infinity) && m.answer === pending?.question,
+  )
+  if (found) {
+    unsure.delete(documentId)
+    failed.delete(documentId)
+  }
+  return found ? pending!.question : undefined
+}
 // Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
 const failed = new Map<number, { question: string; message: string }>()
 
@@ -28,18 +49,56 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [question, setQuestion] = useState(() => failed.get(documentId)?.question ?? '')
   const [waiting, setWaiting] = useState(() => (asking.get(documentId) ? questions.get(documentId) : undefined))
   const [failure, setFailure] = useState(() => failed.get(documentId))
+  const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
   const end = useRef<HTMLDivElement>(null)
+  const alive = useRef(true)
+
+  /** Nhận lịch sử mới đọc; câu đang treo đã nằm trong đó thì bỏ báo lỗi và ô nhập. */
+  const adopt = useCallback(
+    (data: Chat) => {
+      // Đã rời trang thì để nguyên cho lần mở sau đối chiếu
+      if (!alive.current) return
+      const saved = wasSaved(documentId, data)
+      if (saved !== undefined) {
+        setFailure(undefined)
+        setQuestion((draft) => (draft.trim() === saved ? '' : draft))
+      }
+      setChat(data)
+    },
+    [documentId],
+  )
 
   useEffect(() => {
     let current = true
     api.get<Chat>(`/documents/${documentId}/chat`).then(
-      ({ data }) => current && setChat(data),
+      ({ data }) => current && adopt(data),
       (e: unknown) => current && setLoadError(errorMessage(e)),
     )
     return () => {
       current = false
     }
-  }, [documentId, version])
+  }, [documentId, version, adopt])
+
+  // Đọc lại ngay và thêm một lần sau đó, phòng máy chủ lưu chậm hơn
+  const timer = useRef<number>(undefined)
+  const recheck = useCallback(() => {
+    if (!alive.current) return
+    const read = () =>
+      api.get<Chat>(`/documents/${documentId}/chat`).then(
+        ({ data }) => adopt(data),
+        () => {}, // không đọc được thì giữ nguyên, người dùng vẫn gửi lại được
+      )
+    void read()
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => unsure.has(documentId) && void read(), RECHECK_MS)
+  }, [documentId, adopt])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      window.clearTimeout(timer.current)
+    }
+  }, [])
 
   // Trả lời xong thì đọc lại lịch sử: cả câu hỏi lẫn câu trả lời đã được máy chủ lưu
   const follow = useCallback(
@@ -57,11 +116,19 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
           setFailure(failed.get(documentId))
           setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
           setWaiting(undefined)
+          recheck()
         },
       )
     },
-    [documentId],
+    [documentId, recheck],
   )
+
+  useEffect(() => {
+    listeners.set(documentId, setPartial)
+    return () => {
+      listeners.delete(documentId)
+    }
+  }, [documentId])
 
   useEffect(() => {
     const running = asking.get(documentId)
@@ -70,7 +137,7 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [chat?.messages.length, waiting])
+  }, [chat?.messages.length, waiting, partial])
 
   const text = question.trim()
   const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
@@ -78,19 +145,30 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   function ask(asked: string) {
     if (!chat || waiting !== undefined) return
     failed.delete(documentId)
+    unsure.delete(documentId)
+    const after = Math.max(0, ...chat.messages.map((m) => m.messageId))
     setFailure(undefined)
     setQuestion((draft) => (draft.trim() === asked ? '' : draft))
     setWaiting(asked)
     questions.set(documentId, asked)
-    const url = `/chat/sessions/${chat.sessionId}/messages`
+    const url = `/chat/sessions/${chat.sessionId}/messages/stream`
+    const stop = new AbortController()
+    stops.set(documentId, stop)
+    const show = (text: string) => {
+      partials.set(documentId, text)
+      listeners.get(documentId)?.(text)
+    }
+    show('')
+    let received = ''
     const request = asking.start(documentId, () =>
-      api.post<Message>(url, { question: asked }).then(
-        ({ data }) => data,
-        (e: unknown) => {
-          failed.set(documentId, { question: asked, message: errorMessage(e) })
+      postStream<Message>(url, { question: asked }, stop.signal, (delta) => show((received += delta)))
+        .catch((e: unknown) => {
+          // tự bấm Dừng thì không phải lỗi
+          if (!stop.signal.aborted) failed.set(documentId, { question: asked, message: errorMessage(e) })
+          unsure.set(documentId, { question: asked, after })
           throw e
-        },
-      ),
+        })
+        .finally(() => show('')),
     )
     follow(request, asked)
   }
@@ -131,9 +209,7 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
             </p>
           ) : (
             <div key={m.messageId} className="rounded-lg bg-slate-100 px-3 py-2">
-              <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
-                <Markdown {...SAFE}>{m.answer}</Markdown>
-              </div>
+              <Answer text={m.answer} />
               {m.citations.map((c) => (
                 <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
               ))}
@@ -143,7 +219,13 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
         {waiting !== undefined && (
           <>
             <p className={bubble}>{waiting}</p>
-            <Loading label="Đang trả lời…" />
+            {partial ? (
+              <div className="rounded-lg bg-slate-100 px-3 py-2">
+                <Answer text={partial} />
+              </div>
+            ) : (
+              <Loading label="Đang trả lời…" />
+            )}
           </>
         )}
         <div ref={end} />
@@ -166,13 +248,41 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
           placeholder="Hỏi về tài liệu (Enter để gửi)"
           className="min-w-0 flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2"
         />
-        <button type="submit" aria-label="Gửi" disabled={!canSend} className="btn-primary">
-          <SendHorizontal className="size-4" aria-hidden />
-        </button>
+        {waiting === undefined ? (
+          <button
+            type="submit"
+            aria-label="Gửi"
+            disabled={!canSend}
+            className="btn-primary"
+            // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
+            onClick={(e) => e.detail > 1 && e.preventDefault()}
+          >
+            <SendHorizontal className="size-4" aria-hidden />
+          </button>
+        ) : (
+          // key khác để bấm đúp vào Gửi không trúng ngay nút Dừng
+          <button
+            key="stop"
+            type="button"
+            aria-label="Dừng"
+            className="btn-primary"
+            onClick={(e) => e.detail < 2 && stops.get(documentId)?.abort()}
+          >
+            <Square className="size-4" aria-hidden />
+          </button>
+        )}
       </form>
       {question.length > MAX && (
         <p className="text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
       )}
+    </div>
+  )
+}
+
+function Answer({ text }: { text: string }) {
+  return (
+    <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+      <Markdown {...SAFE}>{text}</Markdown>
     </div>
   )
 }
