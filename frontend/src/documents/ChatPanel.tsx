@@ -2,15 +2,15 @@ import { SendHorizontal, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
+import { isAxiosError } from 'axios'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { postStream } from '../api/stream'
 import { ErrorState, Loading } from '../components/states'
+import { chosen } from './chatMemory'
+import type { Chat, Citation, Message } from './chatTypes'
 import { inFlight } from './inFlight'
-
-type Citation = { sourceNo: number; documentId: number; documentTitle: string; page: number; excerpt: string }
-type Message = { messageId: number; role: 'USER' | 'ASSISTANT'; answer: string; citations: Citation[] }
-type Chat = { sessionId: number; messages: Message[] }
+import { SessionBar } from './SessionBar'
 
 const MAX = 1000
 const RECHECK_MS = 2500
@@ -22,6 +22,20 @@ const stops = new Map<number, AbortController>()
 const listeners = new Map<number, (text: string) => void>()
 // Dừng hoặc đứt dòng: máy chủ có thể đã lưu. Giữ câu hỏi và mã tin nhắn mới nhất lúc gửi để đối chiếu
 const unsure = new Map<number, { question: string; after: number }>()
+
+/** Phiên đang xem; chưa chọn hoặc phiên đã bị xóa thì lấy phiên dùng gần nhất. */
+async function loadChat(documentId: number): Promise<Chat> {
+  const id = chosen.get(documentId)
+  if (id !== undefined) {
+    try {
+      return (await api.get<Chat>(`/chat/sessions/${id}`)).data
+    } catch (error) {
+      if (!isAxiosError(error) || error.response?.status !== 404) throw error
+      chosen.delete(documentId)
+    }
+  }
+  return (await api.get<Chat>(`/documents/${documentId}/chat`)).data
+}
 
 /** Lịch sử đã có câu hỏi vừa bị dừng hay lỗi (lưu sau lúc gửi) thì không còn gì để gửi lại. */
 function wasSaved(documentId: number, chat: Chat) {
@@ -52,12 +66,17 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
   const end = useRef<HTMLDivElement>(null)
   const alive = useRef(true)
+  const [switching, setSwitching] = useState(false)
+  const removed = useRef(new Set<number>()) // phiên vừa xóa: lần đọc về muộn không được dựng lại
 
   /** Nhận lịch sử mới đọc; câu đang treo đã nằm trong đó thì bỏ báo lỗi và ô nhập. */
   const adopt = useCallback(
     (data: Chat) => {
       // Đã rời trang thì để nguyên cho lần mở sau đối chiếu
-      if (!alive.current) return
+      if (!alive.current || removed.current.has(data.sessionId)) return
+      // lần đọc lại về muộn của phiên đã chuyển đi thì bỏ
+      if ((chosen.get(documentId) ?? data.sessionId) !== data.sessionId) return
+      chosen.set(documentId, data.sessionId)
       const saved = wasSaved(documentId, data)
       if (saved !== undefined) {
         setFailure(undefined)
@@ -70,8 +89,8 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
 
   useEffect(() => {
     let current = true
-    api.get<Chat>(`/documents/${documentId}/chat`).then(
-      ({ data }) => current && adopt(data),
+    loadChat(documentId).then(
+      (data) => current && adopt(data),
       (e: unknown) => current && setLoadError(errorMessage(e)),
     )
     return () => {
@@ -84,8 +103,8 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const recheck = useCallback(() => {
     if (!alive.current) return
     const read = () =>
-      api.get<Chat>(`/documents/${documentId}/chat`).then(
-        ({ data }) => adopt(data),
+      loadChat(documentId).then(
+        adopt,
         () => {}, // không đọc được thì giữ nguyên, người dùng vẫn gửi lại được
       )
     void read()
@@ -140,10 +159,10 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   }, [chat?.messages.length, waiting, partial])
 
   const text = question.trim()
-  const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
+  const canSend = Boolean(text) && question.length <= MAX && waiting === undefined && !switching
 
   function ask(asked: string) {
-    if (!chat || waiting !== undefined) return
+    if (!chat || waiting !== undefined || switching) return
     failed.delete(documentId)
     unsure.delete(documentId)
     const after = Math.max(0, ...chat.messages.map((m) => m.messageId))
@@ -173,6 +192,13 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
     follow(request, asked)
   }
 
+  /** Câu lỗi và lần đối chiếu thuộc về phiên cũ: bỏ khi chuyển phiên. */
+  function forget() {
+    failed.delete(documentId)
+    unsure.delete(documentId)
+    setFailure(undefined)
+  }
+
   function send(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
     if (canSend) ask(text)
@@ -198,6 +224,27 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
 
   return (
     <div className="space-y-3 text-sm">
+      <SessionBar
+        documentId={documentId}
+        sessionId={chat.sessionId}
+        messageCount={chat.messages.length}
+        disabled={waiting !== undefined}
+        onBusy={setSwitching}
+        onOpen={(opened) => {
+          if (!alive.current) return
+          forget()
+          chosen.set(documentId, opened.sessionId)
+          setChat(opened)
+        }}
+        onRemoved={() => {
+          if (!alive.current) return
+          removed.current.add(chat.sessionId)
+          forget()
+          chosen.delete(documentId)
+          setChat(undefined)
+          setVersion((v) => v + 1)
+        }}
+      />
       <div className="max-h-[55vh] space-y-3 overflow-y-auto">
         {chat.messages.length === 0 && waiting === undefined && (
           <p className="text-slate-500">Hãy đặt câu hỏi về nội dung tài liệu này.</p>
@@ -233,7 +280,12 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
       {failure && (
         <div className="notice-error flex flex-wrap items-center justify-between gap-2">
           <span>{failure.message}</span>
-          <button type="button" className="cursor-pointer font-medium underline" onClick={() => ask(failure.question)}>
+          <button
+            type="button"
+            className="cursor-pointer font-medium underline disabled:opacity-50"
+            disabled={switching}
+            onClick={() => ask(failure.question)}
+          >
             Gửi lại
           </button>
         </div>
