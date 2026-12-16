@@ -3,6 +3,7 @@ package com.minimydocs.ai;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -25,6 +26,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AnswerGenerator {
     private static final int ATTEMPTS = 2;
+    /** Cột chat_messages.content là TEXT (65535 byte); dài hơn mức này coi là trả lời hỏng. */
+    private static final int MAX_ANSWER_BYTES = 60_000;
     private static final Pattern DELIMITER = Pattern.compile("(?i)<(/?)\\s*(ngu_canh|lich_su)");
     private static final Pattern FENCE = Pattern.compile("^```(json)?\\s*|\\s*```$");
     private static final ObjectMapper JSON = new ObjectMapper()
@@ -93,6 +96,9 @@ public class AnswerGenerator {
         try {
             var raw = JSON.readValue(FENCE.matcher(reply.strip()).replaceAll(""), Answer.class);
             if (raw == null || (!raw.notFound() && (raw.answer() == null || raw.answer().isBlank()))) return null;
+            if (raw.answer() != null && raw.answer().getBytes(StandardCharsets.UTF_8).length > MAX_ANSWER_BYTES) {
+                return null;
+            }
             var sources = raw.usedSources() == null ? List.<Integer>of()
                     : raw.usedSources().stream().filter(n -> n != null).toList();
             return new Answer(raw.answer() == null ? "" : raw.answer().strip(), sources, raw.notFound());

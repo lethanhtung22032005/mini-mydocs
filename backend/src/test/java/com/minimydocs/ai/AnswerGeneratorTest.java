@@ -69,6 +69,10 @@ class AnswerGeneratorTest {
         assertThat(generator("k").answer("q", List.of("x"), List.of(), "vi").usedSources()).isEmpty();
         assertThat(prompts).hasSize(2);
 
+        answers("{\"answer\":\"" + "ạ".repeat(30_000) + "\",\"usedSources\":[1],\"notFound\":false}");
+        assertThatThrownBy(() -> generator("k").answer("q", List.of("x"), List.of(), "vi"))
+                .isInstanceOf(AiUnavailableException.class);
+
         answers("{}");
         assertThatThrownBy(() -> generator("k").answer("q", List.of("x"), List.of(), "vi"))
                 .isInstanceOf(AiUnavailableException.class);

@@ -14,6 +14,7 @@ import com.minimydocs.rag.RetrievalService;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,7 +26,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
-    private static final Pattern MARKER = Pattern.compile(" ?\\[(\\d{1,3})]");
+    /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
+    private static final Pattern MARKER = Pattern
+            .compile(" ?\\[\\s*(\\d{1,3}(?:\\s*[,;\\-–]\\s*\\d{1,3})*)\\s*]");
+    private static final Pattern MARKER_PART = Pattern.compile("(\\d+)(?:\\s*[\\-–]\\s*(\\d+))?");
     private final OwnershipService ownership;
     private final UserRepository users;
     private final ChatSessionRepository sessions;
@@ -90,14 +94,26 @@ public class ChatService {
 
     /** Số nguồn mô hình nêu (trong danh sách hoặc trong câu trả lời) và thật sự có trong ngữ cảnh (AIR-04). */
     private static List<Integer> validSources(AnswerGenerator.Answer answer, int contexts) {
-        var inText = MARKER.matcher(answer.answer()).results().map(r -> Integer.parseInt(r.group(1)));
+        var inText = MARKER.matcher(answer.answer()).results().flatMap(r -> numbers(r.group(1)));
         return Stream.concat(answer.usedSources().stream(), inText)
                 .filter(n -> n >= 1 && n <= contexts)
                 .distinct().sorted().toList();
     }
 
     private static String withoutUnknownMarkers(String text, List<Integer> sources) {
-        return MARKER.matcher(text).replaceAll(r -> sources.contains(Integer.parseInt(r.group(1))) ? r.group() : "");
+        return MARKER.matcher(text).replaceAll(r -> {
+            var kept = numbers(r.group(1)).filter(sources::contains).distinct()
+                    .map(n -> "[" + n + "]").collect(Collectors.joining());
+            return kept.isEmpty() || !r.group().startsWith(" ") ? kept : " " + kept;
+        });
+    }
+
+    private static Stream<Integer> numbers(String group) {
+        return MARKER_PART.matcher(group).results().flatMap(r -> {
+            int from = Integer.parseInt(r.group(1));
+            int to = r.group(2) == null ? from : Integer.parseInt(r.group(2));
+            return IntStream.rangeClosed(from, to).boxed();
+        });
     }
 
     private static String notFoundText(String language) {

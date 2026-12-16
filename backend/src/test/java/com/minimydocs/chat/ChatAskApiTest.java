@@ -129,6 +129,19 @@ class ChatAskApiTest extends MySqlTest {
     }
 
     @Test
+    void nguonGhiGopTrongMotNgoacDuocTachVaLoc() throws Exception {
+        geminiTra("Mười hai tháng [1, 2].", false);
+        var grouped = body(ask(a, "Bao lâu?"));
+        assertThat(grouped.path("answer").asText()).isEqualTo("Mười hai tháng [1][2].");
+        assertThat(grouped.path("citations")).hasSize(2);
+
+        geminiTra("Một [1-2] hai [1; 7] ba [7, 9].", false, 1);
+        var mixed = body(ask(a, "Bao lâu?"));
+        assertThat(mixed.path("answer").asText()).isEqualTo("Một [1][2] hai [1] ba.");
+        assertThat(mixed.path("citations")).hasSize(2);
+    }
+
+    @Test
     void khongCoDoanDatNguongThiKhongGoiGemini() throws Exception {
         jdbc.update("update users set ai_language = 'en' where id = ?", a.id());
         when(retrieval.retrieve(anyLong(), anyLong(), any())).thenReturn(List.of());
