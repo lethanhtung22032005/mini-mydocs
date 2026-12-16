@@ -2,7 +2,8 @@
 
 Ứng dụng web quản lý tài liệu PDF cá nhân, có AI tóm tắt và hỏi đáp (RAG) kèm trích dẫn số trang.
 
-> Đang phát triển. Hiện đã có khung backend, database và tài liệu thiết kế.
+> Đang phát triển. Backend đã có: đăng nhập, quản lý tài liệu và danh mục, xử lý PDF, tóm tắt và hỏi đáp kèm số trang.
+> Giao diện web chưa làm.
 
 **Công nghệ:** Java 21, Spring Boot 3, Spring AI + Google Gemini, MySQL 8, React + Vite + Tailwind CSS, Docker.
 
@@ -11,6 +12,7 @@
 - [Cơ sở dữ liệu](docs/02-co-so-du-lieu.md)
 - [API (OpenAPI)](docs/openapi.yaml)
 - [Cấu trúc backend và quy ước](docs/03-kien-truc-backend.md)
+- [Hỏi đáp RAG](docs/04-rag.md)
 
 ## Chạy ở máy (dev)
 
@@ -25,10 +27,38 @@ Cần Java 21, Maven, MySQL 8. Docker dùng để chạy test (Testcontainers) v
 
 Kiểm tra: http://localhost:8080/actuator/health và http://localhost:8080/swagger-ui.html
 
+## Biến môi trường
+
+| Biến | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `DB_NAME`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` | có | Kết nối MySQL (`DB_ROOT_PASSWORD` chỉ cho Docker) |
+| `JWT_SECRET` | có | Ít nhất 32 byte; thiếu thì ứng dụng không khởi động |
+| `GEMINI_API_KEY` | không | Thiếu thì vẫn chạy được, nhưng tài liệu không xử lý xong và không có tóm tắt, hỏi đáp |
+| `GEMINI_CHAT_MODEL` | không | Mặc định `gemini-3.8-flash` |
+| `STORAGE_DIR` | không | Nơi lưu PDF, mặc định `../storage` **tính theo thư mục đang chạy** |
+| `COOKIE_SECURE` | không | `true` khi chạy sau HTTPS |
+
+Lệnh `java -jar` không tự đọc `.env`; nạp biến trước khi chạy. Trên Git Bash, từ `backend/`:
+`set -a && . ../.env && set +a`. Nếu chạy jar từ thư mục gốc dự án, đặt `STORAGE_DIR=./storage`.
+
+Lưu ý: nội dung chữ của tài liệu, câu hỏi và vài tin nhắn gần nhất được gửi tới Google Gemini.
+
+## API chính
+
+| Nhóm | Đường dẫn (tiền tố `/api`) |
+|---|---|
+| Tài khoản | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/profile` |
+| Tài liệu | `/documents`, `/documents/{id}`, `/documents/{id}/file`, `/documents/{id}/reprocess` |
+| Danh mục | `/categories` |
+| AI | `/documents/{id}/summary`, `/documents/{id}/chat`, `/chat/sessions/{sid}/messages` |
+
+Chi tiết xem Swagger UI khi chạy profile `dev`.
+
 ## Thử API bằng Postman
 
 Import `postman/mini-mydocs-auth.postman_collection.json`, chạy các request theo thứ tự (backend phải đang chạy).
-Hoặc: `npx newman run postman/mini-mydocs-auth.postman_collection.json`
+Hoặc, từ thư mục gốc dự án: `npx newman run postman/mini-mydocs-auth.postman_collection.json --working-dir .`
+Đổi cổng: thêm `--env-var "baseUrl=http://localhost:8089/api"`.
 
 ## Chạy test backend
 

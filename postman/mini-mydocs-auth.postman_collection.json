@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Mini MyDocs – Auth, Profile, Upload (T019, T021, T022)",
+    "name": "Mini MyDocs – API backend",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Chạy theo thứ tự. Cần backend ở baseUrl. Cookie refresh_token do Postman tự giữ. Tải ảnh đại diện (POST /profile/avatar, multipart, trường file) thử tay trong Postman: chọn file JPG/PNG ≤ 2 MB. Chạy newman từ thư mục gốc dự án (để tìm postman/mau.pdf): npx newman run postman/mini-mydocs-auth.postman_collection.json --working-dir ."
   },
@@ -1634,6 +1634,261 @@
           }
         }
       ]
+    },
+    {
+      "name": "40. Xem tóm tắt (chưa tạo)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "summary"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404 chưa có tóm tắt\", function () { pm.expect(pm.response.code).to.be.oneOf([404]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "41. Tạo tóm tắt",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "summary"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200, chưa xử lý xong hoặc AI bận\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 409, 503]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "42. Mở phiên hỏi đáp",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/chat",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "chat"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 hoặc 409\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 409]); });",
+              "if (pm.response.code === 200) pm.collectionVariables.set(\"sessionId\", pm.response.json().sessionId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "43. Hỏi tài liệu",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/sessions/{{sessionId}}/messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "sessions",
+            "{{sessionId}}",
+            "messages"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"Tài liệu nói về gì?\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200, 404 (chưa có phiên), 409 hoặc 503\", function () { pm.expect(pm.response.code).to.be.oneOf([200, 404, 409, 503]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "44. Câu hỏi rỗng",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/chat/sessions/1/messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "chat",
+            "sessions",
+            "1",
+            "messages"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", function () { pm.expect(pm.response.code).to.be.oneOf([400]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "45. Xử lý lại tài liệu",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/reprocess",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "reprocess"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"202 hoặc 409 (đang xử lý)\", function () { pm.expect(pm.response.code).to.be.oneOf([202, 409]); });"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -1660,6 +1915,10 @@
     {
       "key": "documentId",
       "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": "0"
     }
   ]
 }
