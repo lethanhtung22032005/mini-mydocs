@@ -98,6 +98,25 @@ describe('phiên đăng nhập', () => {
     expect(calls).toContain('POST /auth/logout')
   })
 
+  it('đăng xuất không thành công thì vẫn ở trong phiên và báo lỗi', async () => {
+    session = true
+    overrides['POST /auth/logout'] = { status: 503 }
+    open('/')
+    await heading('Dashboard')
+    press('Đăng xuất')
+    expect((await screen.findByRole('alert')).textContent).toContain('Chưa đăng xuất được')
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
+  })
+
+  it('người đăng nhập sau khi đăng xuất không bị đưa tới trang của người trước', async () => {
+    session = true
+    open('/documents')
+    await heading('Tài liệu của tôi')
+    press('Đăng xuất')
+    await signIn()
+    await heading('Dashboard')
+  })
+
   it('phiên hết hạn giữa chừng thì về đăng nhập kèm thông báo', async () => {
     session = true
     open('/')

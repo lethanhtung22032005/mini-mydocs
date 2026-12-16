@@ -16,6 +16,14 @@ const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5'
 export function Layout() {
   const { session, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [logoutFailed, setLogoutFailed] = useState(false)
+  const signOut = () => {
+    setLogoutFailed(false)
+    logout().catch(() => {
+      setOpen(false)
+      setLogoutFailed(true)
+    })
+  }
   const name = session.status === 'signedIn' ? session.user.fullName : ''
   return (
     <div className="min-h-screen lg:flex">
@@ -44,7 +52,7 @@ export function Layout() {
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => void logout()} className={`${item} text-slate-600 hover:bg-slate-50`}>
+        <button type="button" onClick={signOut} className={`${item} text-slate-600 hover:bg-slate-50`}>
           <LogOut className="size-5" aria-hidden />
           Đăng xuất
         </button>
@@ -74,6 +82,11 @@ export function Layout() {
           </p>
         </header>
         <main className="p-4 lg:p-8">
+          {logoutFailed && (
+            <p role="alert" className="notice-error">
+              Chưa đăng xuất được, vui lòng kiểm tra kết nối rồi thử lại.
+            </p>
+          )}
           <Outlet />
         </main>
       </div>

@@ -5,7 +5,7 @@ export type User = { id: number; email: string; fullName: string; hasAvatar: boo
 export type Session =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'anonymous'; expired: boolean }
+  | { status: 'anonymous'; reason?: 'expired' | 'signedOut' }
   | { status: 'signedIn'; user: User }
 
 export type Auth = {

@@ -29,7 +29,7 @@ export function LoginPage() {
 
   return (
     <AuthShell title="Đăng nhập" subtitle="Nhập thông tin tài khoản để truy cập kho tài liệu của bạn.">
-      {session.status === 'anonymous' && session.expired && (
+      {session.status === 'anonymous' && session.reason === 'expired' && (
         <p className="notice-warn">Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.</p>
       )}
       {registered && !error && <p className="notice-ok">Đăng ký thành công, mời bạn đăng nhập.</p>}

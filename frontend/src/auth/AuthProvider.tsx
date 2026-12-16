@@ -12,7 +12,7 @@ const restore = () =>
     .then(loadUser)
     .catch((error: unknown): Session =>
       isAxiosError(error) && error.response?.status === 401
-        ? { status: 'anonymous', expired: false }
+        ? { status: 'anonymous' }
         : { status: 'error', message: errorMessage(error) },
     )
 
@@ -20,7 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: 'loading' })
 
   useEffect(() => {
-    onSessionExpired(() => setSession({ status: 'anonymous', expired: true }))
+    onSessionExpired(() => setSession({ status: 'anonymous', reason: 'expired' }))
     void restore().then(setSession)
   }, [])
 
@@ -36,10 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
-    // Lỗi mạng cũng vẫn đăng xuất ở trình duyệt; refresh token còn lại sẽ tự hết hạn
-    await api.post('/auth/logout').catch(() => {})
+    // Chưa thu hồi được refresh token thì không báo đã đăng xuất: tải lại trang sẽ vào lại phiên cũ
+    await api.post('/auth/logout').catch((error: unknown) => {
+      if (!isAxiosError(error) || error.response?.status !== 401) throw error
+    })
     setAccessToken(null)
-    setSession({ status: 'anonymous', expired: false })
+    setSession({ status: 'anonymous', reason: 'signedOut' })
   }, [])
 
   return <AuthContext value={{ session, retry, login, logout }}>{children}</AuthContext>

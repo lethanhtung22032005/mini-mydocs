@@ -14,7 +14,9 @@ function Protected() {
   if (session.status === 'loading') return <Loading />
   if (session.status === 'error') return <ErrorState message={session.message} onRetry={retry} />
   if (session.status === 'anonymous') {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+    // Tự đăng xuất thì không nhớ trang: người đăng nhập kế tiếp có thể là người khác
+    const state = session.reason === 'signedOut' ? null : { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
   }
   return <Outlet />
 }
