@@ -8,6 +8,7 @@ import { Field } from '../components/Field'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { formatSize, STATUS_LABELS, type Category, type Doc, type Status } from '../documents/types'
+import { UploadPanel } from '../documents/UploadPanel'
 import { useCategories, useDocuments } from '../documents/useDocuments'
 
 const PAGE_SIZE = 12
@@ -124,6 +125,8 @@ export function DocumentsPage() {
       <h1 className="text-2xl font-bold">Tài liệu của tôi</h1>
       <p className="mb-4 text-slate-600">Quản lý, phân loại và xử lý tài liệu PDF của bạn.</p>
 
+      <UploadPanel categories={categories} onUploaded={reload} />
+
       <div className="mb-4 flex flex-wrap gap-2">
         <input
           type="search"
@@ -180,7 +183,13 @@ export function DocumentsPage() {
       ) : !data ? (
         <Loading />
       ) : data.totalItems === 0 ? (
-        <Empty title={filtered ? 'Không có tài liệu khớp bộ lọc.' : 'Bạn chưa có tài liệu nào.'} />
+        <Empty title={filtered ? 'Không có tài liệu khớp bộ lọc.' : 'Bạn chưa có tài liệu nào.'}>
+          {filtered && (
+            <button type="button" className="btn-primary" onClick={() => update({ q: '', categoryId: '', status: '' })}>
+              Xóa bộ lọc
+            </button>
+          )}
+        </Empty>
       ) : (
         <div className="rounded-lg border border-slate-200 bg-white">
           {/* Màn hình nhỏ: mỗi dòng thành một thẻ, không cuộn ngang */}
@@ -307,6 +316,7 @@ type DialogProps = {
 function DocumentDialog({ action: { kind, doc }, categories, run, onClose }: DialogProps) {
   const [title, setTitle] = useState(doc.title)
   const [category, setCategory] = useState(String(doc.category?.id ?? ''))
+  const [titleError, setTitleError] = useState('')
   const url = `/documents/${doc.id}`
 
   if (kind === 'delete') {
@@ -329,9 +339,18 @@ function DocumentDialog({ action: { kind, doc }, categories, run, onClose }: Dia
         title="Đổi tên tài liệu"
         confirmLabel="Lưu"
         onClose={onClose}
-        onConfirm={() => run(() => api.patch(url, { title }), 'Đã đổi tên tài liệu.')}
+        onConfirm={async () => {
+          if (!title.trim()) return setTitleError('Tiêu đề không được để trống')
+          await run(() => api.patch(url, { title }), 'Đã đổi tên tài liệu.')
+        }}
       >
-        <Field label="Tiêu đề" value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} />
+        <Field
+          label="Tiêu đề"
+          value={title}
+          maxLength={255}
+          onChange={(e) => setTitle(e.target.value)}
+          error={titleError}
+        />
       </Dialog>
     )
   }
