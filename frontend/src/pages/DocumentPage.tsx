@@ -31,7 +31,7 @@ function Detail({ id }: { id: number }) {
   const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
-  useTitle(doc?.title)
+  useTitle(doc?.title ?? 'Tài liệu') // không để sót tiêu đề của trang trước
   const viewer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

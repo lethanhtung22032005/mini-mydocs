@@ -160,6 +160,7 @@ describe('Chi tiết tài liệu', () => {
     failures['GET /documents/3'] = 404
     open()
     await screen.findByText('Không tìm thấy tài liệu.')
+    await waitFor(() => expect(document.title).toBe('Tài liệu – Mini MyDocs'))
     expect(screen.getByRole('link', { name: 'Về Tài liệu của tôi' })).toBeTruthy()
   })
 
