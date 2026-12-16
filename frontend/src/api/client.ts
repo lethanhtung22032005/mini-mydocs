@@ -17,16 +17,20 @@ export function onSessionExpired(handler: () => void) {
 
 /** Refresh token xoay vòng nên mọi nơi phải dùng chung một lần gọi đang chạy. */
 export function refreshAccessToken(): Promise<string> {
-  refreshing ??= api
-    .post<{ accessToken: string }>('/auth/refresh')
-    .then(({ data }) => {
-      accessToken = data.accessToken
-      return data.accessToken
-    })
-    .finally(() => {
-      refreshing = null
-    })
+  refreshing ??= acrossTabs(async () => {
+    const { data } = await api.post<{ accessToken: string }>('/auth/refresh')
+    accessToken = data.accessToken
+    return data.accessToken
+  }).finally(() => {
+    refreshing = null
+  })
   return refreshing
+}
+
+/** Các tab dùng chung cookie: không khóa thì tab gửi sau mang token vừa bị thu hồi và bị đăng xuất oan. */
+function acrossTabs<T>(run: () => Promise<T>): Promise<T> {
+  // Web Locks chỉ có trên HTTPS hoặc localhost
+  return navigator.locks ? (navigator.locks.request('mini-mydocs-refresh', run) as Promise<T>) : run()
 }
 
 api.interceptors.request.use((config) => {
@@ -45,7 +49,9 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
   if (!config || config.retried || PUBLIC.includes(config.url ?? '')) throw error
   try {
     await refreshAccessToken()
-  } catch {
+  } catch (refreshError) {
+    // Chỉ 401 mới là hết phiên; mất mạng hay máy chủ lỗi thì cookie vẫn có thể còn dùng được
+    if (!isAxiosError(refreshError) || refreshError.response?.status !== 401) throw refreshError
     accessToken = null
     sessionExpired()
     throw error

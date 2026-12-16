@@ -65,4 +65,21 @@ describe('api client', () => {
     await expect(api.post('/auth/login', {})).rejects.toBeTruthy()
     expect(calls).toHaveLength(1)
   })
+
+  it('mất mạng hay lỗi 5xx khi làm mới thì không coi là hết phiên', async () => {
+    const expired = vi.fn()
+    onSessionExpired(expired)
+    server((url) => ({ status: url === '/auth/refresh' ? 503 : 401 }))
+    await expect(api.get('/documents')).rejects.toMatchObject({ config: { url: '/auth/refresh' } })
+    expect(expired).not.toHaveBeenCalled()
+  })
+
+  it('làm mới dưới khóa dùng chung giữa các tab', async () => {
+    const request = vi.fn((_name: string, run: () => Promise<unknown>) => run())
+    vi.stubGlobal('navigator', { locks: { request } })
+    server(expiring)
+    await api.get('/documents')
+    expect(request).toHaveBeenCalledWith('mini-mydocs-refresh', expect.any(Function))
+    vi.unstubAllGlobals()
+  })
 })
