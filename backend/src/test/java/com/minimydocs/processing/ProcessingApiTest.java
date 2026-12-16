@@ -1,7 +1,9 @@
 package com.minimydocs.processing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -254,5 +256,45 @@ class ProcessingApiTest extends MySqlTest {
             }
         }
         assertThat(ids).extracting(id -> row(id).get("status")).containsOnly("READY");
+    }
+
+    /** Tác vụ nền chạy cùng lúc với sửa tên và xóa: không bên nào được deadlock. */
+    @Test
+    void suaVaXoaSongSongVoiXuLyNenKhongDeadlock() throws Exception {
+        var a = account();
+        var bytes = pdf(line(1), line(2), line(3));
+        var seed = upload(a, bytes);
+        awaitStatus(seed, DocumentStatus.READY);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        var random = new java.util.Random(1);
+        var loi = new java.util.ArrayList<String>();
+        try {
+            for (int i = 0; i < 60; i++) {
+                var id = i % 3 == 0 ? upload(a, bytes) : seed;
+                awaitStatus(id, DocumentStatus.READY);
+                boolean moi = i % 2 == 0;
+                jdbc.update("update documents set status = ? where id = ?", moi ? "UPLOADED" : "PROCESSING", id);
+                int delay = random.nextInt(25);
+                var job = pool.submit(() -> {
+                    if (moi) processor.processNew(id);
+                    else processor.processClaimed(id);
+                });
+                boolean xoa = i % 3 == 0;
+                var request = pool.submit(() -> {
+                    Thread.sleep(delay);
+                    var builder = xoa ? delete("/api/documents/" + id)
+                            : patch("/api/documents/" + id).contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"title\":\"t\"}");
+                    return mvc.perform(builder.header("Authorization", a.bearer())).andReturn().getResponse().getStatus();
+                });
+                job.get();
+                int status = request.get();
+                if (status >= 300) loi.add("request " + status);
+                if (!xoa && !"READY".equals(row(id).get("status"))) loi.add("tài liệu " + row(id));
+            }
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(loi).isEmpty();
     }
 }

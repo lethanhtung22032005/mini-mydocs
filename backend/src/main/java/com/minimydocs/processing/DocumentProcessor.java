@@ -1,5 +1,6 @@
 package com.minimydocs.processing;
 
+import com.minimydocs.auth.UserRepository;
 import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentChunkRepository;
 import com.minimydocs.document.DocumentRepository;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +39,7 @@ public class DocumentProcessor {
     private static final long STALE_MINUTES = 15;
 
     private final DocumentRepository documents;
+    private final UserRepository users;
     private final DocumentChunkRepository chunks;
     private final StorageService storage;
     private final PdfTextExtractor extractor;
@@ -48,10 +51,11 @@ public class DocumentProcessor {
     /** Tài liệu đang chờ hoặc đang chạy trong tiến trình này: không coi là kẹt. */
     private final Set<Long> active = ConcurrentHashMap.newKeySet();
 
-    DocumentProcessor(DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
+    DocumentProcessor(UserRepository users, DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
             PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager,
             @Qualifier("processingExecutor") TaskExecutor executor,
             @Value("${app.processing.auto-start:true}") boolean autoStart) {
+        this.users = users;
         this.documents = documents;
         this.chunks = chunks;
         this.storage = storage;
@@ -88,7 +92,24 @@ public class DocumentProcessor {
     }
 
     void processNew(long id) {
-        if (documents.claim(id, Instant.now()) == 1) processClaimed(id);
+        try {
+            var claimed = transaction.execute(status -> {
+                if (!lockOwner(id)) return false;
+                return documents.claim(id, Instant.now()) == 1;
+            });
+            if (Boolean.TRUE.equals(claimed)) processClaimed(id);
+        } catch (DataAccessException e) {
+            // vẫn UPLOADED: được chạy lại ở lần khởi động sau
+            log.error("Không nhận được tài liệu {} để xử lý: {}", id, e.getClass().getName());
+        }
+    }
+
+    /**
+     * Khóa dòng người dùng TRƯỚC dòng tài liệu, cùng thứ tự với sửa/xóa của người dùng. Đổi status làm InnoDB khóa
+     * cả dòng users (khóa ngoại), nên khóa ngược thứ tự là deadlock. Trả false nếu tài liệu đã bị xóa.
+     */
+    private boolean lockOwner(long id) {
+        return documents.findOwnerId(id).flatMap(users::findByIdForUpdate).isPresent();
     }
 
     void processClaimed(long id) {
@@ -138,12 +159,15 @@ public class DocumentProcessor {
 
     /** Khóa dòng tài liệu; chỉ ghi khi nó còn tồn tại và vẫn đang PROCESSING. */
     private void finish(long id, Consumer<Document> change) {
-        transaction.executeWithoutResult(status -> documents.lockById(id)
-                .filter(d -> d.getStatus() == DocumentStatus.PROCESSING)
-                .ifPresent(d -> {
-                    change.accept(d);
-                    d.setProcessedAt(Instant.now());
-                }));
+        transaction.executeWithoutResult(status -> {
+            if (!lockOwner(id)) return;
+            documents.lockById(id)
+                    .filter(d -> d.getStatus() == DocumentStatus.PROCESSING)
+                    .ifPresent(d -> {
+                        change.accept(d);
+                        d.setProcessedAt(Instant.now());
+                    });
+        });
     }
 
     @EventListener(ApplicationReadyEvent.class)

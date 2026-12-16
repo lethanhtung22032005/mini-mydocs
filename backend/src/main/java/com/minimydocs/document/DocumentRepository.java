@@ -30,6 +30,9 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
 
     // Các truy vấn dưới đây cho tác vụ xử lý nền (không gắn với request của người dùng nào)
 
+    @Query("select d.user.id from Document d where d.id = :id")
+    Optional<Long> findOwnerId(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Document d where d.id = :id")
     Optional<Document> lockById(Long id);
