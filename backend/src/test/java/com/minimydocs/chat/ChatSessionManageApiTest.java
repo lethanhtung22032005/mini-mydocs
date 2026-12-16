@@ -176,4 +176,57 @@ class ChatSessionManageApiTest extends MySqlTest {
 
         assertThat(call(post("/api/documents/" + documentId + "/chat/sessions"), a, null).status()).isEqualTo(409);
     }
+
+    @Test
+    void phienDaDoiTenKhongBiDungLaiLamPhienMoi() throws Exception {
+        long first = opened();
+        call(patch("/api/chat/sessions/" + first), a, Map.of("title", "Của tôi"));
+
+        assertThat(create()).isNotEqualTo(first);
+    }
+
+    @Test
+    void doiTenKhongDoiThuTuConDungLaiPhienRongThiDuaLenDau() throws Exception {
+        long first = opened();
+        ask(first, "Một");
+        long empty = create();
+        ask(first, "Hai");
+
+        call(patch("/api/chat/sessions/" + empty), a, Map.of("title", "Tên tạm"));
+        assertThat(list().get(0).path("sessionId").asLong()).isEqualTo(first);
+
+        jdbc.update("update chat_sessions set title = null where id = ?", empty);
+        assertThat(create()).isEqualTo(empty);
+        assertThat(opened()).isEqualTo(empty);
+    }
+
+    @Test
+    void doiTenDemTheoKyTuNhinThayKeCaEmoji() throws Exception {
+        long first = opened();
+
+        assertThat(call(patch("/api/chat/sessions/" + first), a, Map.of("title", "😀".repeat(100))).status())
+                .isEqualTo(200);
+        assertThat(call(patch("/api/chat/sessions/" + first), a, Map.of("title", "😀".repeat(101))).status())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void migrationV3BuTenVaThoiDiemChoPhienCu() throws Exception {
+        long first = opened();
+        ask(first, "Thời hạn\n  bao lâu?");
+        ask(first, "Câu sau");
+        jdbc.update("update chat_sessions set title = null, updated_at = '2000-01-01' where id = ?", first);
+        long empty = create();
+
+        var sql = new org.springframework.core.io.ClassPathResource("db/migration/V3__bu_ten_phien_cu.sql")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.execute(sql);
+
+        assertThat(jdbc.queryForObject("select title from chat_sessions where id = ?", String.class, first))
+                .isEqualTo("Thời hạn bao lâu?");
+        assertThat(jdbc.queryForObject("select count(*) from chat_sessions s where s.id = ? and s.updated_at = "
+                + "(select max(created_at) from chat_messages m where m.session_id = s.id)", Integer.class, first))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select title from chat_sessions where id = ?", String.class, empty)).isNull();
+    }
 }

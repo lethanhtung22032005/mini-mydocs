@@ -33,7 +33,8 @@ public final class ChatDtos {
         }
     }
 
-    public record RenameRequest(@NotBlank @Size(max = 100) String title) {
+    /** Độ dài kiểm ở {@code ChatService.rename}: tính theo code point. */
+    public record RenameRequest(@NotBlank String title) {
         public RenameRequest {
             title = Texts.clean(title);
         }

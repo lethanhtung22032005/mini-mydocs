@@ -14,6 +14,7 @@ import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -65,10 +67,10 @@ public class ChatService {
     public ChatDtos.ChatResponse create(long userId, long documentId) {
         var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var document = requireReady(userId, documentId);
-        var session = sessions.findByDocumentIdAndUserIdOrderByUpdatedAtDescIdDesc(documentId, userId).stream()
-                .filter(s -> ownership.messages(s.getId(), userId).isEmpty())
+        var session = sessions.findUnused(documentId, userId, Limit.of(1)).stream()
                 .findFirst()
                 .orElseGet(() -> newSession(user, document));
+        sessions.touch(session.getId(), Instant.now()); // mở lại tài liệu thì vào đúng phiên này
         return new ChatDtos.ChatResponse(session.getId(), history(session.getId(), userId));
     }
 
@@ -89,9 +91,14 @@ public class ChatService {
     @Transactional
     public ChatDtos.SessionInfo rename(long userId, long sessionId, String title) {
         users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
-        var session = ownership.chatSession(sessionId, userId);
-        session.setTitle(oneLine(title));
-        return ChatDtos.SessionInfo.of(sessions.saveAndFlush(session));
+        ownership.chatSession(sessionId, userId);
+        var line = oneLine(title);
+        // đếm theo ký tự nhìn thấy (một emoji là một), giống tên tự đặt
+        if (title.codePointCount(0, title.length()) > TITLE_CHARS) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("title", "Tối đa 100 ký tự"));
+        }
+        sessions.rename(sessionId, line);
+        return ChatDtos.SessionInfo.of(ownership.chatSession(sessionId, userId));
     }
 
     /** Tin nhắn và nguồn xóa theo khóa ngoại. */
