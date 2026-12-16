@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class ChunkerTest {
 
@@ -104,5 +105,54 @@ class ChunkerTest {
     void taiLieuItTrangKhongBoDongLap() {
         assertThat(noiDung(trang(1, "Tiêu đề\nmột"), trang(2, "Tiêu đề\nhai")))
                 .containsExactly("Tiêu đề\nmột", "Tiêu đề\nhai");
+    }
+
+    @Test
+    void khongXoaSoLieuOCuoiTrang() {
+        assertThat(noiDung(trang(1, "Doanh thu\nNăm nay\nTổng cộng\n1500"),
+                trang(2, "Chi phí\nNăm nay\nTổng cộng\n900"),
+                trang(3, "Lợi nhuận\nNăm nay\nTổng cộng\n600")))
+                .allSatisfy(c -> assertThat(c).containsPattern("\\d{3,4}$"));
+    }
+
+    @Test
+    void boSoTrangTranKhiTangTheoTrang() {
+        var pages = new ArrayList<PageText>();
+        for (int i = 1; i <= 4; i++) pages.add(trang(i, "Nội dung " + "abcd".charAt(i - 1) + "\nthêm\n" + (i + 10)));
+        assertThat(chunker.split(pages)).extracting(TextChunk::content).first().isEqualTo("Nội dung a\nthêm");
+    }
+
+    @Test
+    void khongCheSoTrangNamGiuaCau() {
+        assertThat(noiDung(trang(1, "Mục A\nchi tiết\nXem trang 5"), trang(2, "Mục B\nchi tiết hơn\nXem trang 9"),
+                trang(3, "Mục C\nchi tiết nữa\nXem trang 12")))
+                .allSatisfy(c -> assertThat(c).contains("Xem trang"));
+    }
+
+    @Test
+    void boFooterCoTenVaSoTrang() {
+        var pages = new ArrayList<PageText>();
+        for (int i = 1; i <= 3; i++) pages.add(trang(i, "Ý " + "abc".charAt(i - 1) + "\nthêm\nCSDL - Trang " + i));
+        assertThat(chunker.split(pages)).extracting(TextChunk::content).first().isEqualTo("Ý a\nthêm");
+    }
+
+    @Test
+    void cacTrangNganGiongNhauKhongBienMat() {
+        assertThat(noiDung(trang(1, "Phiếu A\nnội dung"), trang(2, "Phiếu A\nnội dung"), trang(3, "Phiếu A\nnội dung")))
+                .hasSize(3);
+    }
+
+    @Test
+    void khongBoDongChiCoDauNgoac() {
+        var pages = new ArrayList<PageText>();
+        for (int i = 1; i <= 3; i++) pages.add(trang(i, "int f" + "abc".charAt(i - 1) + "() {\nreturn;\n}"));
+        assertThat(chunker.split(pages)).extracting(TextChunk::content).allSatisfy(c -> assertThat(c).endsWith("}"));
+    }
+
+    @Test
+    @Timeout(5)
+    void chuoiDauToHopRatDaiKhongLamTreo() {
+        assertThat(chunker.split(List.of(trang(1, "a" + "\u0301\u0323".repeat(400_000)))))
+                .singleElement().satisfies(c -> assertThat(c.content().length()).isLessThanOrEqualTo(31));
     }
 }
