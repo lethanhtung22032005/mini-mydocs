@@ -16,3 +16,11 @@
 - PDF trả inline chưa có `Content-Security-Policy: sandbox` (ghi từ T026).
 - Mật khẩu MySQL dev trên máy là từ phổ thông; không đẩy lên repo nhưng khi triển khai phải đặt mật khẩu mạnh.
 - Chưa quét lỗ hổng thư viện Java.
+
+## File Word (đổi bằng LibreOffice)
+
+File Word của người dùng là dữ liệu không tin cậy được một chương trình lớn đọc trên máy chủ.
+
+Đã làm: cắt liên kết ngoài và phần chèn dạng khác (`altChunk`) trong `.docx`; chặn file ODF đội lốt, ép đúng bộ đọc Word; mọi truy cập mạng của LibreOffice đi qua proxy không tồn tại; tắt macro; không truyền khóa API, mật khẩu cho tiến trình con; giới hạn thời gian, kích thước phần giải nén và PDF đầu ra. Các đường tấn công này có test trong `OfficeConverterAttackTest`.
+
+Còn lại (chưa làm): LibreOffice chạy cùng container với backend, nên lỗ hổng của chính LibreOffice vẫn chạm được tới file người dùng và biến môi trường của backend; không có giới hạn RAM/CPU riêng; đường dẫn UNC trên Windows chưa được thử. Trước khi mở cho người lạ dùng nên tách việc đổi file sang container riêng không có mạng và không thấy thư mục lưu trữ.

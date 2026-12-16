@@ -5,6 +5,7 @@ export type Category = { id: number; name: string; color: string }
 export type Doc = {
   id: number
   title: string
+  originalName: string
   category: Category | null
   pageCount: number | null
   sizeBytes: number

@@ -13,15 +13,18 @@ import com.minimydocs.processing.DocumentProcessor;
 import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -40,8 +43,9 @@ public class DocumentService {
     static final long MAX_BYTES = 20L * 1024 * 1024;
     private static final int MAX_NAME_LENGTH = 255;
     private static final int MAX_REPROCESS_PER_HOUR = 3;
-    private static final String EXTENSION = ".pdf";
     private static final byte[] PDF_MAGIC = "%PDF".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] ZIP_MAGIC = {'P', 'K', 3, 4};
+    private static final byte[] OLE_MAGIC = HexFormat.of().parseHex("d0cf11e0a1b11ae1");
 
     private final DocumentRepository documents;
     private final UserRepository users;
@@ -88,9 +92,16 @@ public class DocumentService {
 
     /** Thiếu file trên đĩa thì StorageService.load ném NOT_FOUND (không lộ đường dẫn). */
     @Transactional(readOnly = true)
-    public StoredFile file(long userId, long id) {
+    public StoredFile file(long userId, long id, boolean original) {
         var document = ownership.document(id, userId);
-        return new StoredFile(document.getOriginalName(), storage.load(document.getStoragePath()));
+        var path = document.getStoragePath();
+        var kind = FileKind.of(path).orElse(FileKind.PDF);
+        if (original || !kind.isWord()) {
+            return new StoredFile(document.getOriginalName(), kind.contentType(), storage.load(path));
+        }
+        // file Word chưa đổi xong (hoặc đổi lỗi) thì chưa có gì để xem: NOT_FOUND
+        return new StoredFile(document.getTitle() + ".pdf", FileKind.PDF.contentType(),
+                storage.load(FileKind.viewPath(path)));
     }
 
     @Transactional
@@ -121,6 +132,8 @@ public class DocumentService {
         });
         try {
             storage.delete(storedPath);
+            var view = FileKind.viewPath(storedPath);
+            if (!view.equals(storedPath)) storage.delete(view);
         } catch (RuntimeException e) {
             log.warn("Không xóa được file của tài liệu {} sau khi đã xóa bản ghi", id);
         }
@@ -164,15 +177,15 @@ public class DocumentService {
 
     public Document upload(long userId, MultipartFile file, Long categoryId, boolean allowDuplicate) {
         var name = cleanName(file.getOriginalFilename());
-        if (!name.toLowerCase(Locale.ROOT).endsWith(EXTENSION) || !startsWithPdfMagic(file)) {
-            throw new ApiException(ErrorCode.INVALID_FILE_TYPE);
-        }
+        var kind = FileKind.of(name)
+                .filter(k -> contentMatches(file, k))
+                .orElseThrow(() -> new ApiException(ErrorCode.INVALID_FILE_TYPE));
         if (file.getSize() > MAX_BYTES) {
             throw new ApiException(ErrorCode.FILE_TOO_LARGE);
         }
         var category = categoryId == null ? null : ownership.category(categoryId, userId);
         var checksum = sha256(file);
-        var base = Texts.clean(name.substring(0, name.length() - EXTENSION.length()));
+        var base = Texts.clean(name.substring(0, name.length() - kind.extension().length() - 1));
         var storedPath = new AtomicReference<String>();
         Document saved;
         try {
@@ -197,7 +210,7 @@ public class DocumentService {
                 document.setOriginalName(name);
                 document.setSizeBytes(file.getSize());
                 document.setChecksumSha256(checksum);
-                storedPath.set(store(userId, file));
+                storedPath.set(store(userId, file, kind));
                 document.setStoragePath(storedPath.get());
                 return documents.saveAndFlush(document);
             });
@@ -213,17 +226,47 @@ public class DocumentService {
         return saved;
     }
 
-    private String store(long userId, MultipartFile file) {
+    private String store(long userId, MultipartFile file, FileKind kind) {
         try (var in = file.getInputStream()) {
-            return storage.store(userId, in);
+            return kind == FileKind.PDF ? storage.store(userId, in) : storage.store(userId, in, kind.extension());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static boolean startsWithPdfMagic(MultipartFile file) {
+    /** Đuôi file phải khớp nội dung. .docx đặt mật khẩu là file OLE2 như .doc: nhận để báo đúng lỗi khi xử lý. */
+    private static boolean contentMatches(MultipartFile file, FileKind kind) {
+        return switch (kind) {
+            case PDF -> startsWith(file, PDF_MAGIC);
+            case DOC -> startsWith(file, OLE_MAGIC);
+            case DOCX -> startsWith(file, OLE_MAGIC) || startsWith(file, ZIP_MAGIC) && hasWordBody(file);
+        };
+    }
+
+    private static boolean startsWith(MultipartFile file, byte[] magic) {
         try (var in = file.getInputStream()) {
-            return java.util.Arrays.equals(in.readNBytes(PDF_MAGIC.length), PDF_MAGIC);
+            return java.util.Arrays.equals(in.readNBytes(magic.length), magic);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Chỉ đọc mục lục của zip (không giải nén), nên zip bomb không làm tốn CPU của request. */
+    private static boolean hasWordBody(MultipartFile file) {
+        try {
+            var copy = Files.createTempFile("docx-", ".zip");
+            try {
+                try (var in = file.getInputStream()) {
+                    Files.copy(in, copy, StandardCopyOption.REPLACE_EXISTING);
+                }
+                try (var zip = new ZipFile(copy.toFile())) {
+                    return zip.getEntry("word/document.xml") != null && zip.getEntry("mimetype") == null;
+                } catch (ZipException | IllegalArgumentException e) { // zip hỏng hoặc tên mục không đọc được
+                    return false;
+                }
+            } finally {
+                Files.delete(copy);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -257,10 +300,12 @@ public class DocumentService {
         if (name.length() <= MAX_NAME_LENGTH) {
             return name;
         }
-        var end = MAX_NAME_LENGTH - EXTENSION.length();
+        var dot = name.lastIndexOf('.');
+        var extension = dot < 0 || name.length() - dot > 5 ? "" : name.substring(dot);
+        var end = MAX_NAME_LENGTH - extension.length();
         if (Character.isHighSurrogate(name.charAt(end - 1))) {
             end--;
         }
-        return name.substring(0, end) + name.substring(name.length() - EXTENSION.length());
+        return name.substring(0, end) + extension;
     }
 }

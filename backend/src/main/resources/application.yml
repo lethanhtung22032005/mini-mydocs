@@ -35,6 +35,9 @@ server:
     max-swallow-size: 50MB
 
 app:
+  # Đổi Word sang PDF. Bỏ trống thì tìm LibreOffice ở chỗ cài thường gặp rồi tới PATH
+  office:
+    path: ${SOFFICE_PATH:}
   security:
     # Bắt buộc, ít nhất 32 byte
     jwt-secret: ${JWT_SECRET:}

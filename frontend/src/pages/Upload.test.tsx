@@ -68,7 +68,8 @@ const open = async (path = '/documents') => {
 }
 
 const pdf = (name: string, content = '%PDF-1.4 x') => new File([content], name, { type: 'application/pdf' })
-const choose = (...files: File[]) => fireEvent.change(screen.getByLabelText('Chọn file PDF'), { target: { files } })
+const choose = (...files: File[]) =>
+  fireEvent.change(screen.getByLabelText('Chọn file PDF hoặc Word'), { target: { files } })
 const line = async (name: string) => (await screen.findByText(name)).closest('li')!
 
 describe('tải lên', () => {
@@ -97,8 +98,8 @@ describe('tải lên', () => {
     const big = pdf('to.pdf')
     Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 })
     choose(pdf('ghi-chu.txt'), pdf('gia.pdf', 'MZ khong phai pdf'), big)
-    await within(await line('ghi-chu.txt')).findByText('Chỉ hỗ trợ file PDF')
-    await within(await line('gia.pdf')).findByText('Chỉ hỗ trợ file PDF')
+    await within(await line('ghi-chu.txt')).findByText('Chỉ hỗ trợ file PDF hoặc Word')
+    await within(await line('gia.pdf')).findByText('Chỉ hỗ trợ file PDF hoặc Word')
     await within(await line('to.pdf')).findByText('File vượt quá 20 MB.')
     expect(uploads).toEqual([])
   })
@@ -229,5 +230,21 @@ describe('bổ sung theo SRS', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
     await screen.findByText('Tiêu đề không được để trống')
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('nhận file Word đúng nội dung, chặn file đổi đuôi', async () => {
+    open()
+    await screen.findByLabelText('Chọn file PDF hoặc Word')
+    const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+    choose(
+      new File(['PK\u0003\u0004 x'], 'moi.DOCX'),
+      new File([ole], 'cu.doc'),
+      new File([ole], 'khoa.docx'),
+      new File(['%PDF-1.4'], 'gia.docx'),
+    )
+    await within(await line('gia.docx')).findByText('Chỉ hỗ trợ file PDF hoặc Word')
+    for (const name of ['moi.DOCX', 'cu.doc', 'khoa.docx']) {
+      expect(within(await line(name)).queryByText('Chỉ hỗ trợ file PDF hoặc Word')).toBeNull()
+    }
   })
 })

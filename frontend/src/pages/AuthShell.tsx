@@ -4,7 +4,7 @@ import { useTitle } from '../components/useTitle'
 
 const FEATURES = [
   [FileText, 'Tóm tắt có cấu trúc', 'Nắm nhanh nội dung chính của tài liệu dài.'],
-  [Quote, 'Hỏi đáp có nguồn và số trang', 'Câu trả lời đi kèm trích dẫn tới trang PDF.'],
+  [Quote, 'Hỏi đáp có nguồn và số trang', 'Câu trả lời đi kèm trích dẫn tới đúng trang.'],
   [Lock, 'Tài liệu riêng tư', 'Chỉ bạn xem và quản lý được tài liệu của mình.'],
 ] as const
 
@@ -16,7 +16,9 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <p className="flex items-center gap-3 text-2xl font-bold">
           <BookOpen aria-hidden /> Mini MyDocs
         </p>
-        <p className="text-3xl leading-snug font-bold">Tải PDF lên, AI tóm tắt và trả lời kèm trích dẫn trang</p>
+        <p className="text-3xl leading-snug font-bold">
+          Tải PDF hoặc Word lên, AI tóm tắt và trả lời kèm trích dẫn trang
+        </p>
         <ul className="space-y-3">
           {FEATURES.map(([Icon, name, text]) => (
             <li key={name} className="flex gap-4 rounded-lg border border-white/20 bg-white/10 p-4">

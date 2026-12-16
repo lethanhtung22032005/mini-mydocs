@@ -8,9 +8,11 @@ import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentChunkRepository;
 import com.minimydocs.document.DocumentRepository;
 import com.minimydocs.document.DocumentStatus;
+import com.minimydocs.document.FileKind;
 import com.minimydocs.document.StorageService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -47,6 +49,7 @@ public class DocumentProcessor {
     private final DocumentChunkRepository chunks;
     private final StorageService storage;
     private final PdfTextExtractor extractor;
+    private final OfficeConverter converter;
     private final Chunker chunker;
     private final ChunkStore store;
     private final EmbeddingService embeddings;
@@ -59,12 +62,13 @@ public class DocumentProcessor {
     DocumentProcessor(UserRepository users, DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
             PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager, EmbeddingService embeddings,
             @Qualifier("processingExecutor") TaskExecutor executor,
-            @Value("${app.processing.auto-start:true}") boolean autoStart) {
+            @Value("${app.processing.auto-start:true}") boolean autoStart, OfficeConverter converter) {
         this.users = users;
         this.documents = documents;
         this.chunks = chunks;
         this.storage = storage;
         this.extractor = extractor;
+        this.converter = converter;
         this.chunker = chunker;
         this.store = store;
         this.embeddings = embeddings;
@@ -121,9 +125,19 @@ public class DocumentProcessor {
     void processClaimed(long id) {
         var document = documents.findById(id).orElse(null);
         if (document == null || document.getStatus() != DocumentStatus.PROCESSING) return;
+        var path = document.getStoragePath();
+        var kind = FileKind.of(path).orElse(FileKind.PDF);
         try {
-            var pdf = extractor.extract(pathOf(document.getStoragePath()));
-            if (isScan(pdf)) {
+            if (kind.isWord()) {
+                convert(path, kind);
+                if (!documents.existsById(id)) { // bị xóa trong lúc đổi: đừng để lại bản PDF mồ côi
+                    storage.delete(FileKind.viewPath(path));
+                    return;
+                }
+            }
+            var pdf = extractor.extract(pathOf(FileKind.viewPath(path)), kind.isWord());
+            // chữ trong file Word là chữ thật, nên ngắn vẫn nhận; PDF quá ít chữ là bản scan
+            if (!kind.isWord() && isScan(pdf)) {
                 fail(id, ProcessingError.NO_TEXT_LAYER);
                 return;
             }
@@ -142,7 +156,8 @@ public class DocumentProcessor {
             log.warn("Tài liệu {} chưa có embedding: {}", id, e.getMessage());
             fail(id, ProcessingError.AI_UNAVAILABLE);
         } catch (PdfProcessingException e) {
-            fail(id, ProcessingError.of(e.getFailure()));
+            fail(id, kind.isWord() && e.getFailure() == PdfFailure.NO_TEXT_LAYER ? ProcessingError.EMPTY_DOCUMENT
+                    : ProcessingError.of(e.getFailure()));
         } catch (Throwable e) { // kể cả Error: tài liệu không được kẹt ở PROCESSING
             log.error("Xử lý tài liệu {} lỗi: {}", id, e.getClass().getName());
             fail(id, ProcessingError.INTERNAL);
@@ -155,6 +170,20 @@ public class DocumentProcessor {
                 .mapToLong(p -> p.text().codePoints().filter(c -> !Character.isWhitespace(c)).count())
                 .sum();
         return visible < (long) MIN_CHARS_PER_PAGE * pdf.pageCount();
+    }
+
+    /** Đổi file Word sang PDF và cất cạnh file gốc (xử lý lại thì ghi đè). */
+    private void convert(String path, FileKind kind) {
+        var pdf = converter.toPdf(pathOf(path), kind);
+        try {
+            try (var in = Files.newInputStream(pdf)) {
+                storage.write(FileKind.viewPath(path), in);
+            } finally {
+                Files.deleteIfExists(pdf);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private Path pathOf(String storedPath) {
