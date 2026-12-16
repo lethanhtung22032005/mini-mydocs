@@ -1,5 +1,7 @@
 package com.minimydocs.chat;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,4 +25,6 @@ public final class ChatDtos {
     }
 
     public record ChatResponse(long sessionId, List<Message> messages) {}
+
+    public record AskRequest(@NotBlank @Size(max = 1000) String question) {}
 }
