@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
+import { useTitle } from '../components/useTitle'
 import { AiTabs } from '../documents/AiTabs'
 import { PdfViewer } from '../documents/PdfViewer'
 import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
@@ -30,6 +31,7 @@ function Detail({ id }: { id: number }) {
   const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
+  useTitle(doc?.title)
   const viewer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

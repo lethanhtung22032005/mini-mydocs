@@ -79,7 +79,7 @@ export function CategoriesPage() {
       ) : !data ? (
         <Loading />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((category) => (
             <li key={category.id} className="rounded-lg border border-slate-200 bg-white p-4">
               <Link to={`/documents?categoryId=${category.id}`} className="flex items-center gap-3">

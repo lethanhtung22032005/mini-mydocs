@@ -1,8 +1,9 @@
 import { BookOpen, FileText, Folder, LayoutDashboard, LogOut, Menu, MessageSquare, Settings, X } from 'lucide-react'
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
 import { Avatar } from './Avatar'
+import { useTitle } from './useTitle'
 import { UploadProvider } from '../documents/UploadProvider'
 
 export const NAV = [
@@ -26,6 +27,16 @@ export function Layout() {
       setLogoutFailed(true)
     })
   }
+  const { pathname } = useLocation()
+  useTitle(NAV.find((n) => n.to === pathname)?.label)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [open])
+
   const name = session.status === 'signedIn' ? session.user.fullName : ''
   return (
     <UploadProvider>

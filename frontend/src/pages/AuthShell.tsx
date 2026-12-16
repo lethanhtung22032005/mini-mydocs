@@ -1,5 +1,6 @@
 import { BookOpen, FileText, Lock, Quote } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useTitle } from '../components/useTitle'
 
 const FEATURES = [
   [FileText, 'Tóm tắt có cấu trúc', 'Nắm nhanh nội dung chính của tài liệu dài.'],
@@ -8,6 +9,7 @@ const FEATURES = [
 ] as const
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  useTitle(title)
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <aside className="hidden flex-col justify-center gap-8 bg-primary p-12 text-white lg:flex">

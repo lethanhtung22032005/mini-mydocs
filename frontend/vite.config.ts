@@ -11,6 +11,6 @@ export default defineConfig(({ mode }) => {
       // Cùng origin với backend nên cookie refresh_token hoạt động, không cần CORS
       proxy: { '/api': env.API_TARGET || 'http://localhost:8080' },
     },
-    test: { environment: 'jsdom' },
+    test: { environment: 'jsdom', setupFiles: ['src/test-setup.ts'], testTimeout: 15000 },
   }
 })

@@ -88,7 +88,7 @@ describe('tải lên', () => {
 
   it('kéo thả cũng tải lên', async () => {
     await open()
-    fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { files: [pdf('keo.pdf')] } })
+    fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { types: ['Files'], files: [pdf('keo.pdf')] } })
     await within(await line('keo.pdf')).findByText('Đã tải lên')
   })
 

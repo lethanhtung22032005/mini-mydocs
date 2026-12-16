@@ -160,3 +160,25 @@ describe('đăng ký', () => {
     await waitFor(() => expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true'))
   })
 })
+
+describe('hoàn thiện trải nghiệm', () => {
+  it('tiêu đề trình duyệt đổi theo trang', async () => {
+    open('/categories')
+    await heading('Đăng nhập')
+    expect(document.title).toBe('Đăng nhập – Mini MyDocs')
+    await signIn()
+    await heading('Danh mục')
+    expect(document.title).toBe('Danh mục – Mini MyDocs')
+    fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }))
+    await waitFor(() => expect(document.title).toBe('Cài đặt – Mini MyDocs'))
+  })
+
+  it('menu màn hình nhỏ đóng bằng phím Escape', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    press('Mở menu')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Mở menu' }).getAttribute('aria-expanded')).toBe('false')
+  })
+})
