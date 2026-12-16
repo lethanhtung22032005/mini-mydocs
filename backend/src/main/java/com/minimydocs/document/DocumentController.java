@@ -5,7 +5,13 @@ import com.minimydocs.document.DocumentDtos.DocumentPage;
 import com.minimydocs.document.DocumentDtos.DocumentPatch;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import lombok.RequiredArgsConstructor;
+import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -61,5 +67,19 @@ public class DocumentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
         documents.delete(Long.parseLong(jwt.getSubject()), id);
+    }
+
+    /** Trả file PDF gốc; Spring tự xử lý HTTP Range (206/416) cho Resource. `download=true` thì tải xuống. */
+    @GetMapping("/{id}/file")
+    ResponseEntity<Resource> file(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+            @RequestParam(defaultValue = "false") boolean download) {
+        var file = documents.file(Long.parseLong(jwt.getSubject()), id);
+        var disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
+                .filename(file.name(), StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .body(file.resource());
     }
 }

@@ -6,6 +6,7 @@ import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentDtos.DocumentPage;
 import com.minimydocs.document.DocumentDtos.DocumentPatch;
+import com.minimydocs.document.DocumentDtos.StoredFile;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -64,6 +65,13 @@ public class DocumentService {
     @Transactional(readOnly = true)
     public DocumentResponse show(long userId, long id) {
         return DocumentResponse.of(ownership.document(id, userId));
+    }
+
+    /** Thiếu file trên đĩa thì StorageService.load ném NOT_FOUND (không lộ đường dẫn). */
+    @Transactional(readOnly = true)
+    public StoredFile file(long userId, long id) {
+        var document = ownership.document(id, userId);
+        return new StoredFile(document.getOriginalName(), storage.load(document.getStoragePath()));
     }
 
     @Transactional

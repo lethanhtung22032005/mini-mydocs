@@ -69,4 +69,7 @@ public final class DocumentDtos {
             return new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("parameter", field));
         }
     }
+
+    /** File PDF gốc kèm tên để đặt Content-Disposition. */
+    public record StoredFile(String name, org.springframework.core.io.Resource resource) {}
 }
