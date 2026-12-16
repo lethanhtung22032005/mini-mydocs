@@ -5,6 +5,7 @@ import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentDtos.DocumentPage;
+import com.minimydocs.document.DocumentDtos.DocumentPatch;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,6 +16,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Upload PDF (FR-UPL-02..05). Thứ tự kiểm tra: loại file, kích thước, danh mục, rồi (trong một transaction đã khóa
  * dòng người dùng) hạn mức và trùng. File ghi trong transaction; lỗi ở bất kỳ bước nào thì xóa file vừa ghi.
  */
+@Slf4j
 @Service
 public class DocumentService {
 
@@ -56,6 +59,42 @@ public class DocumentService {
         var result = documents.findAll(query.specification(userId), query.pageable());
         return new DocumentPage(result.map(DocumentResponse::of).getContent(), query.page(), query.size(),
                 result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Transactional(readOnly = true)
+    public DocumentResponse show(long userId, long id) {
+        return DocumentResponse.of(ownership.document(id, userId));
+    }
+
+    @Transactional
+    public DocumentResponse update(long userId, long id, DocumentPatch patch) {
+        var document = ownership.document(id, userId);
+        if (patch.categoryPresent()) {
+            document.setCategory(patch.categoryId() == null ? null : ownership.category(patch.categoryId(), userId));
+        }
+        if (patch.title() != null) {
+            document.setTitle(patch.title());
+        }
+        return DocumentResponse.of(documents.saveAndFlush(document));
+    }
+
+    /**
+     * Xóa bản ghi (khóa ngoại CASCADE xóa chunk, tóm tắt, chat, trích dẫn) rồi mới xóa file sau khi commit.
+     * File xóa lỗi chỉ ghi cảnh báo: dữ liệu đã mất và dung lượng tính theo bản ghi.
+     */
+    public void delete(long userId, long id) {
+        var storedPath = transaction.execute(status -> {
+            users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+            var document = ownership.document(id, userId);
+            documents.delete(document);
+            documents.flush();
+            return document.getStoragePath();
+        });
+        try {
+            storage.delete(storedPath);
+        } catch (RuntimeException e) {
+            log.warn("Không xóa được file của tài liệu {} sau khi đã xóa bản ghi", id);
+        }
     }
 
     public Document upload(long userId, MultipartFile file, Long categoryId, boolean allowDuplicate) {

@@ -1,13 +1,19 @@
 package com.minimydocs.document;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.minimydocs.document.DocumentDtos.DocumentPage;
+import com.minimydocs.document.DocumentDtos.DocumentPatch;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,5 +45,21 @@ public class DocumentController {
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
             @RequestParam(required = false) String sort) {
         return documents.list(Long.parseLong(jwt.getSubject()), DocumentQuery.parse(q, categoryId, status, page, size, sort));
+    }
+
+    @GetMapping("/{id}")
+    DocumentResponse show(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        return documents.show(Long.parseLong(jwt.getSubject()), id);
+    }
+
+    @PatchMapping("/{id}")
+    DocumentResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable long id, @RequestBody JsonNode body) {
+        return documents.update(Long.parseLong(jwt.getSubject()), id, DocumentPatch.parse(body));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        documents.delete(Long.parseLong(jwt.getSubject()), id);
     }
 }
