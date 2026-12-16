@@ -1,6 +1,7 @@
 package com.minimydocs.document;
 
 import com.minimydocs.auth.UserRepository;
+import com.minimydocs.common.Texts;
 import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
@@ -165,7 +166,7 @@ public class DocumentService {
         }
         var category = categoryId == null ? null : ownership.category(categoryId, userId);
         var checksum = sha256(file);
-        var base = name.substring(0, name.length() - EXTENSION.length()).strip();
+        var base = Texts.clean(name.substring(0, name.length() - EXTENSION.length()));
         var storedPath = new AtomicReference<String>();
         Document saved;
         try {

@@ -14,6 +14,15 @@ class TextsTest {
     }
 
     @Test
+    void chuoiKhongCoKyTuNaoNhinThayLaRong() {
+        for (var invisible : new String[] {"\u200d \u200d", "\u3164", "\ufe0f", "\u2800 \u2800", "\u115f\u1160\uffa0"}) {
+            assertThat(Texts.clean(invisible)).as(invisible).isEmpty();
+        }
+        assertThat(Texts.clean("❤\ufe0f")).isEqualTo("❤\ufe0f");
+        assertThat(Texts.clean("?")).isEqualTo("?");
+    }
+
+    @Test
     void giuXuongDongVaEmojiGhep() {
         var family = "👨\u200d👩\u200d👧";
         assertThat(Texts.clean("a\n\tb " + family)).isEqualTo("a\n\tb " + family);

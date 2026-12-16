@@ -26,6 +26,15 @@ public final class Texts {
             }
         });
         var result = out.toString().strip();
-        return result.codePoints().allMatch(c -> c == ZERO_WIDTH_JOINER) ? "" : result;
+        return result.codePoints().anyMatch(Texts::visible) ? result : "";
+    }
+
+    /** Ký tự tự hiện được trên màn hình: không tính dấu cách, dấu ghép và các "chữ trống". */
+    private static boolean visible(int c) {
+        if (Character.isWhitespace(c) || c == ZERO_WIDTH_JOINER) return false;
+        if (c == 0x115F || c == 0x1160 || c == 0x3164 || c == 0xFFA0 || c == 0x2800) return false;
+        int type = Character.getType(c);
+        return type != Character.NON_SPACING_MARK && type != Character.ENCLOSING_MARK
+                && type != Character.COMBINING_SPACING_MARK;
     }
 }

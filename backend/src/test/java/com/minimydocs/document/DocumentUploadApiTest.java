@@ -270,6 +270,14 @@ class DocumentUploadApiTest extends MySqlTest {
     }
 
     @Test
+    void tenFileChiGomKyTuTrangThiDungTieuDeMacDinh() throws Exception {
+        var response = upload(account(), "\u00a0\u3000.pdf", pdf(100, "trang"));
+
+        assertThat(response.getStatus()).isEqualTo(201);
+        assertThat(json.readTree(response.getContentAsByteArray()).path("title").asText()).isEqualTo("Tài liệu");
+    }
+
+    @Test
     void thieuFileHoacThamSoSaiTra400() throws Exception {
         var a = account();
 
