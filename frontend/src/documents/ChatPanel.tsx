@@ -1,0 +1,199 @@
+import { SendHorizontal } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import Markdown from 'react-markdown'
+import { Link } from 'react-router'
+import { api } from '../api/client'
+import { errorMessage } from '../api/errors'
+import { ErrorState, Loading } from '../components/states'
+import { inFlight } from './inFlight'
+
+type Citation = { sourceNo: number; documentId: number; documentTitle: string; page: number; excerpt: string }
+type Message = { messageId: number; role: 'USER' | 'ASSISTANT'; answer: string; citations: Citation[] }
+type Chat = { sessionId: number; messages: Message[] }
+
+const MAX = 1000
+const asking = inFlight<Message>()
+const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
+// Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
+const failed = new Map<number, { question: string; message: string }>()
+
+/** Ảnh và liên kết trong câu trả lời có thể do tài liệu cài vào để gửi dữ liệu ra ngoài: không hiển thị. */
+const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
+const bubble = 'ml-8 rounded-lg bg-indigo-600 px-3 py-2 whitespace-pre-wrap text-white'
+
+export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?: (page: number) => void }) {
+  const [chat, setChat] = useState<Chat>()
+  const [loadError, setLoadError] = useState('')
+  const [version, setVersion] = useState(0)
+  const [question, setQuestion] = useState(() => failed.get(documentId)?.question ?? '')
+  const [waiting, setWaiting] = useState(() => (asking.get(documentId) ? questions.get(documentId) : undefined))
+  const [failure, setFailure] = useState(() => failed.get(documentId))
+  const end = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let current = true
+    api.get<Chat>(`/documents/${documentId}/chat`).then(
+      ({ data }) => current && setChat(data),
+      (e: unknown) => current && setLoadError(errorMessage(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [documentId, version])
+
+  // Trả lời xong thì đọc lại lịch sử: cả câu hỏi lẫn câu trả lời đã được máy chủ lưu
+  const follow = useCallback(
+    (request: Promise<Message>, asked: string) => {
+      request.then(
+        (reply) => {
+          setChat((c) => {
+            if (!c || c.messages.some((m) => m.messageId === reply.messageId)) return c
+            const mine: Message = { messageId: -reply.messageId, role: 'USER', answer: asked, citations: [] }
+            return { ...c, messages: [...c.messages, mine, reply] }
+          })
+          setWaiting(undefined)
+        },
+        () => {
+          setFailure(failed.get(documentId))
+          setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
+          setWaiting(undefined)
+        },
+      )
+    },
+    [documentId],
+  )
+
+  useEffect(() => {
+    const running = asking.get(documentId)
+    if (running) follow(running, questions.get(documentId) ?? '')
+  }, [documentId, follow])
+
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [chat?.messages.length, waiting])
+
+  const text = question.trim()
+  const canSend = Boolean(text) && question.length <= MAX && waiting === undefined
+
+  function ask(asked: string) {
+    if (!chat || waiting !== undefined) return
+    failed.delete(documentId)
+    setFailure(undefined)
+    setQuestion((draft) => (draft.trim() === asked ? '' : draft))
+    setWaiting(asked)
+    questions.set(documentId, asked)
+    const url = `/chat/sessions/${chat.sessionId}/messages`
+    const request = asking.start(documentId, () =>
+      api.post<Message>(url, { question: asked }).then(
+        ({ data }) => data,
+        (e: unknown) => {
+          failed.set(documentId, { question: asked, message: errorMessage(e) })
+          throw e
+        },
+      ),
+    )
+    follow(request, asked)
+  }
+
+  function send(event: FormEvent | KeyboardEvent) {
+    event.preventDefault()
+    if (canSend) ask(text)
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    // Đang gõ tiếng Việt bằng bộ gõ thì Enter chỉ là chọn chữ
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) send(event)
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        message={loadError}
+        onRetry={() => {
+          setLoadError('')
+          setVersion((v) => v + 1)
+        }}
+      />
+    )
+  }
+  if (!chat) return <Loading />
+
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="max-h-[55vh] space-y-3 overflow-y-auto">
+        {chat.messages.length === 0 && waiting === undefined && (
+          <p className="text-slate-500">Hãy đặt câu hỏi về nội dung tài liệu này.</p>
+        )}
+        {chat.messages.map((m) =>
+          m.role === 'USER' ? (
+            <p key={m.messageId} className={bubble}>
+              {m.answer}
+            </p>
+          ) : (
+            <div key={m.messageId} className="rounded-lg bg-slate-100 px-3 py-2">
+              <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+                <Markdown {...SAFE}>{m.answer}</Markdown>
+              </div>
+              {m.citations.map((c) => (
+                <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
+              ))}
+            </div>
+          ),
+        )}
+        {waiting !== undefined && (
+          <>
+            <p className={bubble}>{waiting}</p>
+            <Loading label="Đang trả lời…" />
+          </>
+        )}
+        <div ref={end} />
+      </div>
+      {failure && (
+        <div className="notice-error flex flex-wrap items-center justify-between gap-2">
+          <span>{failure.message}</span>
+          <button type="button" className="cursor-pointer font-medium underline" onClick={() => ask(failure.question)}>
+            Gửi lại
+          </button>
+        </div>
+      )}
+      <form onSubmit={send} className="flex items-end gap-2">
+        <textarea
+          aria-label="Câu hỏi"
+          rows={2}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={keyDown}
+          placeholder="Hỏi về tài liệu (Enter để gửi)"
+          className="min-w-0 flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2"
+        />
+        <button type="submit" aria-label="Gửi" disabled={!canSend} className="btn-primary">
+          <SendHorizontal className="size-4" aria-hidden />
+        </button>
+      </form>
+      {question.length > MAX && (
+        <p className="text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
+      )}
+    </div>
+  )
+}
+
+function Source({ citation, onPage }: { citation: Citation; onPage?: (page: number) => void }) {
+  const { sourceNo, documentId, documentTitle, page, excerpt } = citation
+  const label = `[${sourceNo}] ${documentTitle} – trang ${page}`
+  const style = 'cursor-pointer text-left font-medium text-primary hover:underline'
+
+  return (
+    <div className="mt-2 border-l-2 border-indigo-200 pl-2 text-xs" title={excerpt}>
+      {onPage ? (
+        <button type="button" className={style} onClick={() => onPage(page)}>
+          {label}
+        </button>
+      ) : (
+        <Link to={`/documents/${documentId}?page=${page}`} className={style}>
+          {label}
+        </Link>
+      )}
+      <p className="line-clamp-2 text-slate-500">{excerpt}</p>
+    </div>
+  )
+}

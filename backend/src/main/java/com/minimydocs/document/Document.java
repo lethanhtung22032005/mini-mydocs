@@ -2,6 +2,7 @@ package com.minimydocs.document;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -21,6 +22,8 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
+// Chỉ ghi cột đã đổi: sửa tên không được ghi đè trạng thái mà tác vụ nền vừa cập nhật
+@DynamicUpdate
 @Table(name = "documents")
 public class Document extends AuditedEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

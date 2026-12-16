@@ -1,0 +1,75 @@
+package com.minimydocs.processing;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Trích văn bản theo trang bằng PDFBox (FR-PRO-01). Chỉ đọc PDF có lớp chữ: PDF mã hóa, hỏng, quá số trang
+ * hoặc không có chữ nào (PDF scan) bị từ chối bằng {@link PdfProcessingException}.
+ */
+@Component
+public class PdfTextExtractor {
+
+    private final int maxPages;
+    private final long maxChars;
+
+    /**
+     * @param maxChars tổng số ký tự tối đa của cả tài liệu: chặn PDF nén (bomb) nhỏ nhưng bung ra rất lớn
+     */
+    public PdfTextExtractor(@Value("${app.pdf.max-pages:300}") int maxPages,
+            @Value("${app.pdf.max-chars:20000000}") long maxChars) {
+        this.maxPages = maxPages;
+        this.maxChars = maxChars;
+    }
+
+    public ExtractedPdf extract(Path file) {
+        // Luồng nội dung giải nén ghi ra file tạm, không giữ hết trong heap
+        try (PDDocument document = Loader.loadPDF(file.toFile(), "", null, null,
+                IOUtils.createTempFileOnlyStreamCache())) {
+            if (document.isEncrypted()) {
+                throw new PdfProcessingException(PdfFailure.ENCRYPTED);
+            }
+            var pageCount = document.getNumberOfPages();
+            if (pageCount > maxPages) {
+                throw new PdfProcessingException(PdfFailure.TOO_MANY_PAGES);
+            }
+            var stripper = new PDFTextStripper();
+            var pages = new ArrayList<PageText>(pageCount);
+            var hasText = false;
+            long totalChars = 0;
+            for (var page = 1; page <= pageCount; page++) {
+                stripper.setStartPage(page);
+                stripper.setEndPage(page);
+                var text = stripper.getText(document);
+                totalChars += text.length();
+                if (totalChars > maxChars) {
+                    throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
+                }
+                hasText |= !text.isBlank();
+                pages.add(new PageText(page, text));
+            }
+            if (!hasText) {
+                throw new PdfProcessingException(PdfFailure.NO_TEXT_LAYER);
+            }
+            return new ExtractedPdf(pageCount, pages);
+        } catch (PdfProcessingException e) {
+            throw e;
+        } catch (InvalidPasswordException e) {
+            throw new PdfProcessingException(PdfFailure.ENCRYPTED);
+        } catch (OutOfMemoryError | StackOverflowError e) {
+            // PDF dựng để làm cạn bộ nhớ/ngăn xếp: từ chối thay vì để lỗi trôi lên luồng nền
+            throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
+        } catch (IOException | RuntimeException e) {
+            // Không đưa message gốc (có thể chứa đường dẫn) vào lỗi trả ra
+            throw new PdfProcessingException(PdfFailure.CORRUPT);
+        }
+    }
+}

@@ -1,7 +1,13 @@
 # Đè lên cấu hình chính khi chạy test, để test không phụ thuộc .env trên máy
 app:
+  ai:
+    # Test không bao giờ gọi Gemini thật, kể cả khi máy có GEMINI_API_KEY
+    api-key: ""
   security:
     jwt-secret: khoa-chi-dung-cho-test-khong-dung-that-0123456789
   storage:
     # Test không được ghi vào thư mục storage thật của dự án
     dir: ${java.io.tmpdir}/minimydocs-test-storage
+  processing:
+    # Test tự bật khi cần: kẻo tác vụ nền đổi trạng thái giữa chừng các test khác
+    auto-start: false

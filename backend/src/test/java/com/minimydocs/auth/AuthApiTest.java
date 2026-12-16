@@ -167,7 +167,7 @@ class AuthApiTest extends MySqlTest {
         assertThat(send(get("/api/khong-ton-tai").header("Authorization", bearer)).getStatus()).isEqualTo(404);
         assertThat(response.getHeader("Set-Cookie"))
                 .startsWith("refresh_token=")
-                .contains("HttpOnly", "SameSite=Strict", "Path=/api/auth", "Max-Age=604800")
+                .contains("HttpOnly", "SameSite=Strict", "Path=/api;", "Max-Age=604800")
                 .doesNotContain("Secure");
     }
 
@@ -260,7 +260,7 @@ class AuthApiTest extends MySqlTest {
         assertThat(body(response).path("expiresIn").asInt()).isEqualTo(900);
         var next = response.getCookie("refresh_token");
         assertThat(next.getValue()).isNotEqualTo(old.getValue());
-        assertThat(response.getHeader("Set-Cookie")).contains("HttpOnly", "SameSite=Strict", "Path=/api/auth");
+        assertThat(response.getHeader("Set-Cookie")).contains("HttpOnly", "SameSite=Strict", "Path=/api;");
         assertError(refresh(old), 401, "UNAUTHORIZED");
         assertThat(refresh(next).getStatus()).isEqualTo(200);
     }
@@ -291,7 +291,7 @@ class AuthApiTest extends MySqlTest {
         assertThat(response.getStatus()).isEqualTo(204);
         assertThat(response.getHeader("Set-Cookie"))
                 .startsWith("refresh_token=;")
-                .contains("Max-Age=0", "Path=/api/auth");
+                .contains("Max-Age=0", "Path=/api;");
         assertError(refresh(cookie), 401, "UNAUTHORIZED");
     }
 

@@ -1,0 +1,83 @@
+import { lazy, Suspense, type ReactElement } from 'react'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/context'
+import { Layout, NAV } from './components/Layout'
+import { ErrorState, Loading } from './components/states'
+import { ToastProvider } from './components/ToastProvider'
+import { CategoriesPage } from './pages/CategoriesPage'
+import { DocumentsPage } from './pages/DocumentsPage'
+import { LoginPage } from './pages/LoginPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { PlaceholderPage } from './pages/PlaceholderPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { SettingsPage } from './pages/SettingsPage'
+
+// pdf.js nặng nên chỉ tải khi mở một tài liệu
+const DocumentPage = lazy(() => import('./pages/DocumentPage'))
+
+const ChatPage = lazy(() => import('./pages/ChatPage'))
+
+const PAGES: Record<string, ReactElement> = {
+  '/documents': <DocumentsPage />,
+  '/': <DashboardPage />,
+  '/categories': <CategoriesPage />,
+  '/chat': (
+    <Suspense fallback={<Loading />}>
+      <ChatPage />
+    </Suspense>
+  ),
+  '/settings': <SettingsPage />,
+}
+
+/** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */
+function Protected() {
+  const { session, retry } = useAuth()
+  const location = useLocation()
+  if (session.status === 'loading') return <Loading />
+  if (session.status === 'error') return <ErrorState message={session.message} onRetry={retry} />
+  if (session.status === 'anonymous') {
+    // Tự đăng xuất thì không nhớ trang: người đăng nhập kế tiếp có thể là người khác
+    const state = session.reason === 'signedOut' ? null : { from: location.pathname + location.search }
+    return <Navigate to="/login" replace state={state} />
+  }
+  return <Outlet />
+}
+
+/** Chỉ cho khách: đã đăng nhập thì về trang định vào, mặc định Dashboard. */
+function Guest() {
+  const { session } = useAuth()
+  const from = (useLocation().state as { from?: string } | null)?.from
+  return session.status === 'signedIn' ? <Navigate to={from ?? '/'} replace /> : <Outlet />
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <Routes>
+          <Route element={<Guest />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+          <Route element={<Protected />}>
+            <Route element={<Layout />}>
+              <Route
+                path="/documents/:id"
+                element={
+                  <Suspense fallback={<Loading />}>
+                    <DocumentPage />
+                  </Suspense>
+                }
+              />
+              {NAV.map(({ to, label }) => (
+                <Route key={to} path={to} element={PAGES[to] ?? <PlaceholderPage title={label} />} />
+              ))}
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ToastProvider>
+    </AuthProvider>
+  )
+}

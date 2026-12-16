@@ -9,6 +9,21 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  ai:
+    google:
+      genai:
+        chat:
+          options:
+            model: ${GEMINI_CHAT_MODEL:gemini-3.8-flash}
+            temperature: 0.2
+        embedding:
+          text:
+            options:
+              model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+              dimensions: 768
+    retry:
+      # Thư viện Gemini đã tự thử lại 3 lần (AiConfig); không chồng thêm một tầng
+      max-attempts: 1
   servlet:
     multipart:
       max-file-size: 20MB
@@ -32,6 +47,28 @@ app:
     dir: ${STORAGE_DIR:../storage}
     # Hạn mức lưu trữ mỗi người dùng: 500 MB (AS-07)
     quota-bytes: 524288000
+  pdf:
+    # Số trang tối đa mỗi PDF (SRS)
+    max-pages: 300
+    # Tổng ký tự tối đa mỗi PDF, chặn PDF nén bung ra quá lớn
+    max-chars: 20000000
+
+  processing:
+    # Tự xử lý PDF sau khi upload
+    auto-start: true
+    # Số luồng xử lý (FR-PRC-01)
+    threads: 2
+
+  ai:
+    # Chỉ lấy từ biến môi trường; để trống thì chức năng AI báo không khả dụng
+    api-key: ${GEMINI_API_KEY:}
+    # Tổng thời gian cho một lần gọi, gồm cả các lần thử lại
+    timeout: 60s
+
+  rag:
+    # Số đoạn liên quan nhất đưa vào prompt và điểm cosine tối thiểu (SRS; đo lại bằng docs/rag-eval.md)
+    top-k: 5
+    min-score: 0.55
 
 management:
   endpoints:

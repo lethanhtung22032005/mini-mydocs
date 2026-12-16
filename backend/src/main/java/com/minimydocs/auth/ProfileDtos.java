@@ -1,5 +1,6 @@
 package com.minimydocs.auth;
 
+import com.minimydocs.common.Texts;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -18,7 +19,7 @@ public final class ProfileDtos {
             @Pattern(regexp = "vi|en", message = "Chỉ chấp nhận vi hoặc en") String aiLanguage) {
 
         public UpdateProfileRequest {
-            fullName = fullName == null ? null : fullName.strip();
+            fullName = Texts.clean(fullName);
         }
     }
 

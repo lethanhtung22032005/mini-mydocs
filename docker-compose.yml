@@ -1,0 +1,50 @@
+# Chạy toàn bộ ứng dụng: docker compose up -d --build  (cần file .env, xem .env.example)
+name: minimydocs-app
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?thiếu DB_NAME trong .env}
+      MYSQL_USER: ${DB_USER:?thiếu DB_USER trong .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?thiếu DB_PASSWORD trong .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?thiếu DB_ROOT_PASSWORD trong .env}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # qua TCP: trong lúc khởi tạo, MySQL chỉ mở socket nên chưa tính là sẵn sàng
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME}?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?thiếu JWT_SECRET trong .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - pdf-storage:/data/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  pdf-storage:
