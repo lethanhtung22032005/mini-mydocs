@@ -27,6 +27,19 @@ public final class ChatDtos {
 
     public record ChatResponse(long sessionId, List<Message> messages) {}
 
+    public record SessionInfo(long sessionId, long documentId, String title, Instant updatedAt) {
+        static SessionInfo of(ChatSession s) {
+            return new SessionInfo(s.getId(), s.getDocument().getId(), s.getTitle(), s.getUpdatedAt());
+        }
+    }
+
+    /** Độ dài kiểm ở {@code ChatService.rename}: tính theo code point. */
+    public record RenameRequest(@NotBlank String title) {
+        public RenameRequest {
+            title = Texts.clean(title);
+        }
+    }
+
     public record AskRequest(@NotBlank @Size(max = 1000) String question) {
         public AskRequest {
             question = Texts.clean(question);

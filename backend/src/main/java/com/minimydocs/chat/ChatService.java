@@ -3,6 +3,7 @@ package com.minimydocs.chat;
 import com.minimydocs.ai.AiUnavailableException;
 import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.AnswerGenerator;
+import com.minimydocs.auth.User;
 import com.minimydocs.auth.UserRepository;
 import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
@@ -11,7 +12,9 @@ import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentStatus;
 import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -22,6 +25,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
+    private static final int TITLE_CHARS = 100;
     /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
     private static final Pattern MARKER = Pattern
             .compile(" ?\\[\\s*(\\d{1,3}(?:\\s*[,;\\-–]\\s*\\d{1,3})*)\\s*]");
@@ -52,13 +57,62 @@ public class ChatService {
         // khóa người dùng: hai tab mở cùng lúc không tạo hai phiên
         var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var document = requireReady(userId, documentId);
-        var session = sessions.findByDocumentIdAndUserId(documentId, userId).orElseGet(() -> {
-            var created = new ChatSession();
-            created.setUser(user);
-            created.setDocument(document);
-            return sessions.save(created);
-        });
+        var session = sessions.findFirstByDocumentIdAndUserIdOrderByUpdatedAtDescIdDesc(documentId, userId)
+                .orElseGet(() -> newSession(user, document));
         return new ChatDtos.ChatResponse(session.getId(), history(session.getId(), userId));
+    }
+
+    /** Phiên mới (FR-CHAT-10); đang có phiên chưa hỏi gì thì dùng lại, không tạo thêm phiên rỗng. */
+    @Transactional
+    public ChatDtos.ChatResponse create(long userId, long documentId) {
+        var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        var document = requireReady(userId, documentId);
+        var session = sessions.findUnused(documentId, userId, Limit.of(1)).stream()
+                .findFirst()
+                .orElseGet(() -> newSession(user, document));
+        sessions.touch(session.getId(), Instant.now()); // mở lại tài liệu thì vào đúng phiên này
+        return new ChatDtos.ChatResponse(session.getId(), history(session.getId(), userId));
+    }
+
+    /** @param documentId null là mọi phiên của người dùng */
+    @Transactional(readOnly = true)
+    public List<ChatDtos.SessionInfo> list(long userId, Long documentId) {
+        if (documentId != null) ownership.document(documentId, userId);
+        var found = documentId == null ? sessions.findByUserIdOrderByUpdatedAtDescIdDesc(userId)
+                : sessions.findByDocumentIdAndUserIdOrderByUpdatedAtDescIdDesc(documentId, userId);
+        return found.stream().map(ChatDtos.SessionInfo::of).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ChatDtos.ChatResponse get(long userId, long sessionId) {
+        return new ChatDtos.ChatResponse(sessionId, history(sessionId, userId));
+    }
+
+    @Transactional
+    public ChatDtos.SessionInfo rename(long userId, long sessionId, String title) {
+        users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        ownership.chatSession(sessionId, userId);
+        var line = oneLine(title);
+        // đếm theo ký tự nhìn thấy (một emoji là một), giống tên tự đặt
+        if (title.codePointCount(0, title.length()) > TITLE_CHARS) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("title", "Tối đa 100 ký tự"));
+        }
+        sessions.rename(sessionId, line);
+        return ChatDtos.SessionInfo.of(ownership.chatSession(sessionId, userId));
+    }
+
+    /** Tin nhắn và nguồn xóa theo khóa ngoại. */
+    @Transactional
+    public void delete(long userId, long sessionId) {
+        users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        sessions.delete(ownership.chatSession(sessionId, userId));
+    }
+
+    private ChatSession newSession(User user, Document document) {
+        var created = new ChatSession();
+        created.setUser(user);
+        created.setDocument(document);
+        return sessions.save(created);
     }
 
     /**
@@ -154,6 +208,8 @@ public class ChatService {
             List<Match> matches) {
         users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var session = ownership.chatSession(sessionId, userId); // tài liệu có thể đã bị xóa trong lúc chờ Gemini
+        if (session.getTitle() == null) session.setTitle(oneLine(question));
+        sessions.touch(sessionId, Instant.now());
         message(session, MessageRole.USER, question, false);
         var reply = message(session, MessageRole.ASSISTANT, text, sources.isEmpty());
         var saved = sources.stream().map(n -> {
@@ -177,6 +233,13 @@ public class ChatService {
         message.setContent(content);
         message.setNotFound(notFound);
         return messages.save(message);
+    }
+
+    /** Tên phiên: một dòng, tối đa 100 ký tự. */
+    private static String oneLine(String text) {
+        var line = text.replaceAll("\\s+", " ").strip();
+        return line.codePointCount(0, line.length()) <= TITLE_CHARS ? line
+                : line.substring(0, line.offsetByCodePoints(0, TITLE_CHARS));
     }
 
     /** 300 ký tự đầu, không xé cặp surrogate. */
