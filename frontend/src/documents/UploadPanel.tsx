@@ -107,7 +107,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
               )}
               {(item.state === 'duplicate' || item.state === 'failed') && (
                 <button type="button" onClick={() => remove(item.id)} className="cursor-pointer text-slate-500">
-                  Bỏ
+                  {item.state === 'duplicate' ? 'Hủy' : 'Bỏ'}
                 </button>
               )}
             </li>

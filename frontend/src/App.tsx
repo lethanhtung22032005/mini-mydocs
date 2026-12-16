@@ -1,13 +1,20 @@
+import type { ReactElement } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import { Layout, NAV } from './components/Layout'
 import { ErrorState, Loading } from './components/states'
 import { ToastProvider } from './components/ToastProvider'
+import { CategoriesPage } from './pages/CategoriesPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { LoginPage } from './pages/LoginPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
+
+const PAGES: Record<string, ReactElement> = {
+  '/documents': <DocumentsPage />,
+  '/categories': <CategoriesPage />,
+}
 
 /** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */
 function Protected() {
@@ -42,11 +49,7 @@ export default function App() {
           <Route element={<Protected />}>
             <Route element={<Layout />}>
               {NAV.map(({ to, label }) => (
-                <Route
-                  key={to}
-                  path={to}
-                  element={to === '/documents' ? <DocumentsPage /> : <PlaceholderPage title={label} />}
-                />
+                <Route key={to} path={to} element={PAGES[to] ?? <PlaceholderPage title={label} />} />
               ))}
             </Route>
           </Route>

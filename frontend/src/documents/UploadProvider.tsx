@@ -9,7 +9,7 @@ const MAX_BYTES = 20 * 1024 * 1024
 async function problem(file: File) {
   try {
     const pdf = file.name.toLowerCase().endsWith('.pdf') && (await file.slice(0, 4).text()) === '%PDF'
-    if (!pdf) return 'Chỉ nhận file PDF.'
+    if (!pdf) return 'Chỉ hỗ trợ file PDF'
   } catch {
     return 'Không đọc được file.'
   }

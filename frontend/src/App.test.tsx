@@ -68,7 +68,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/categories')
     await heading('Danh mục')
-    expect(calls).toEqual(['POST /auth/refresh', 'GET /auth/me'])
+    expect(calls.slice(0, 2)).toEqual(['POST /auth/refresh', 'GET /auth/me'])
   })
 
   it('không kết nối được máy chủ thì có nút thử lại, không đẩy về đăng nhập', async () => {
