@@ -7,6 +7,7 @@ import { SummaryPanel } from './SummaryPanel'
 type Outcome = { status: number; data: unknown }
 let replies: Record<string, Outcome[]>
 let calls: string[]
+let hold: Promise<void> | undefined
 
 const summary = (overview: string) => ({
   language: 'vi',
@@ -21,6 +22,7 @@ const none = fail(404, 'SUMMARY_NOT_FOUND', 'Tài liệu này chưa có bản t�
 const adapter: AxiosAdapter = async (config) => {
   const key = config.method!.toUpperCase()
   calls.push(`${key} ${config.url}`)
+  if (key === 'POST') await hold
   const queue = replies[key]
   const next = queue.length > 1 ? queue.shift()! : queue[0]
   const response = { ...next, config, headers: {}, statusText: '' } as AxiosResponse
@@ -30,6 +32,7 @@ const adapter: AxiosAdapter = async (config) => {
 
 beforeEach(() => {
   calls = []
+  hold = undefined
   replies = { GET: [none], POST: [{ status: 200, data: summary('Bản mới') }] }
   api.defaults.adapter = adapter
 })
@@ -80,5 +83,20 @@ describe('Tóm tắt AI', () => {
     await screen.findByText('Lỗi máy chủ')
     press('Thử lại')
     await screen.findByText('Bản cũ')
+  })
+
+  it('rời đi rồi quay lại khi đang tóm tắt thì không gọi AI lần nữa', async () => {
+    let release = () => {}
+    hold = new Promise((resolve) => (release = resolve))
+    const first = open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo tóm tắt' }))
+    first.unmount()
+    open()
+    const button = await screen.findByRole('button', { name: 'Tạo tóm tắt' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('status').textContent).toContain('Đang tóm tắt')
+    release()
+    await screen.findByText('Bản mới')
+    expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(1)
   })
 })
