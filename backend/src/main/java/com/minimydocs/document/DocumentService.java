@@ -68,6 +68,12 @@ public class DocumentService {
         this.quotaBytes = quotaBytes;
     }
 
+    /** 5 tài liệu tải lên gần nhất cho trang tổng quan (FR-DSH-03). */
+    @Transactional(readOnly = true)
+    public java.util.List<DocumentResponse> recent(long userId) {
+        return list(userId, DocumentQuery.parse(null, null, null, null, "5", null)).items();
+    }
+
     @Transactional(readOnly = true)
     public DocumentPage list(long userId, DocumentQuery query) {
         var result = documents.findAll(query.specification(userId), query.pageable());

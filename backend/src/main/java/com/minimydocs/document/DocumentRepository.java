@@ -25,6 +25,10 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
 
     long countByUserIdAndCategoryIsNull(Long userId);
 
+    long countByUserId(Long userId);
+
+    long countByUserIdAndStatus(Long userId, DocumentStatus status);
+
     @Query("select coalesce(sum(d.sizeBytes), 0) from Document d where d.user.id = :userId")
     long tongDungLuong(Long userId);
 
