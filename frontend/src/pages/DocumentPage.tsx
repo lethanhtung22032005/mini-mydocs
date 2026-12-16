@@ -1,12 +1,13 @@
 import { isAxiosError } from 'axios'
 import { ArrowLeft, Download } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { PdfViewer } from '../documents/PdfViewer'
+import { SummaryPanel } from '../documents/SummaryPanel'
 import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
 
 const back = (
@@ -29,6 +30,7 @@ function Detail({ id }: { id: number }) {
   const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
+  const viewer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let current = true
@@ -67,6 +69,12 @@ function Detail({ id }: { id: number }) {
     [setParams],
   )
 
+  // Màn hình nhỏ: viewer nằm phía trên nên phải cuộn tới
+  function showPage(next: number) {
+    goTo(next)
+    viewer.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }
+
   async function download() {
     try {
       const { data } = await api.get<Blob>(`/documents/${id}/file`, {
@@ -104,7 +112,9 @@ function Detail({ id }: { id: number }) {
       <h1 className="mt-1 mb-4 text-2xl font-bold break-words">{doc.title}</h1>
       {/* Màn hình nhỏ: viewer và khung bên cạnh xếp dọc (FR-VIEW-01) */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <PdfViewer documentId={id} page={page} onPage={goTo} />
+        <div ref={viewer}>
+          <PdfViewer documentId={id} page={page} onPage={goTo} />
+        </div>
         <aside className="space-y-4">
           <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -128,6 +138,14 @@ function Detail({ id }: { id: number }) {
               <Download className="size-4" aria-hidden />
               Tải về
             </button>
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 className="mb-3 font-bold">Tóm tắt AI</h2>
+            {doc.status === 'READY' ? (
+              <SummaryPanel documentId={id} onPage={showPage} />
+            ) : (
+              <p className="text-sm text-slate-500">Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.</p>
+            )}
           </section>
         </aside>
       </div>

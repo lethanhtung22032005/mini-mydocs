@@ -52,6 +52,14 @@ const adapter: AxiosAdapter = async (config) => {
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   if (key === 'GET /documents/3') return reply(doc)
   if (key === 'GET /documents/3/file') return reply(new Blob(['%PDF']))
+  if (key === 'GET /documents/3/summary') {
+    return reply({
+      overview: 'Tổng quan',
+      keyPoints: [{ point: 'Ý', pages: [4] }],
+      keywords: [],
+      createdAt: doc.createdAt,
+    })
+  }
   return reply({}, 200)
 }
 
@@ -209,5 +217,19 @@ describe('Chi tiết tài liệu', () => {
     press('Vừa chiều rộng')
     press('Thu nhỏ')
     await page(/tỉ lệ 1\.25$/)
+  })
+
+  it('tài liệu sẵn sàng có tóm tắt, bấm số trang thì viewer nhảy tới', async () => {
+    open()
+    await page(/trang 1 /)
+    fireEvent.click(await screen.findByRole('button', { name: 'Trang 4' }))
+    await page(/trang 4 /)
+  })
+
+  it('chưa sẵn sàng thì chưa tải tóm tắt', async () => {
+    doc = { ...doc, status: 'FAILED', errorMessage: 'PDF này là bản scan' }
+    open()
+    await screen.findByText('Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.')
+    expect(calls.map((c) => c.key)).not.toContain('GET /documents/3/summary')
   })
 })
