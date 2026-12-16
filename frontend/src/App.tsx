@@ -8,6 +8,7 @@ import { ToastProvider } from './components/ToastProvider'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { LoginPage } from './pages/LoginPage'
+import { DashboardPage } from './pages/DashboardPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -19,6 +20,7 @@ const ChatPage = lazy(() => import('./pages/ChatPage'))
 
 const PAGES: Record<string, ReactElement> = {
   '/documents': <DocumentsPage />,
+  '/': <DashboardPage />,
   '/categories': <CategoriesPage />,
   '/chat': (
     <Suspense fallback={<Loading />}>
