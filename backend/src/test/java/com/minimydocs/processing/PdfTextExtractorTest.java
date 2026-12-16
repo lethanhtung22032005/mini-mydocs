@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 class PdfTextExtractorTest {
 
     @TempDir Path dir;
-    final PdfTextExtractor extractor = new PdfTextExtractor(300);
+    final PdfTextExtractor extractor = new PdfTextExtractor(300, 1_000_000);
 
     /** PDF mỗi trang một dòng chữ; chuỗi rỗng tạo trang trắng. */
     private Path pdf(String... pagesText) throws IOException {
@@ -116,7 +116,7 @@ class PdfTextExtractorTest {
 
     @Test
     void quaGioiHanTrangBaoTooManyPagesVaKhongTrichXuat() throws Exception {
-        var small = new PdfTextExtractor(2);
+        var small = new PdfTextExtractor(2, 1_000_000);
 
         assertFailure(() -> small.extract(pdf("a", "b", "c")), PdfFailure.TOO_MANY_PAGES);
         assertThat(small.extract(pdf("a", "b")).pageCount()).isEqualTo(2);
@@ -128,5 +128,34 @@ class PdfTextExtractorTest {
 
         assertThatThrownBy(() -> extractor.extract(encrypted("owner", secret)))
                 .satisfies(e -> assertThat(e.toString()).doesNotContain(secret));
+    }
+
+    @Test
+    void tongLuongChuVuotGioiHanBaoTooMuchTextThayVaGiuHetTrongBoNho() throws Exception {
+        var limited = new PdfTextExtractor(300, 100);
+        var longLine = "x".repeat(60);
+
+        assertFailure(() -> limited.extract(pdf(longLine, longLine)), PdfFailure.TOO_MUCH_TEXT);
+        assertThat(limited.extract(pdf(longLine)).pageCount()).isEqualTo(1);
+    }
+
+    @Test
+    void pdfChiCoMatKhauChuSoHuuVanBiTuChoiLaEncrypted() throws Exception {
+        // Quyết định nghiệp vụ: mọi PDF mã hóa đều bị từ chối (T032: "PDF scan, mã hóa hoặc hỏng")
+        var ownerOnly = Files.createTempFile(dir, "o", ".pdf");
+        try (var doc = new PDDocument()) {
+            doc.addPage(new PDPage());
+            var policy = new StandardProtectionPolicy("owner", "", new AccessPermission());
+            policy.setEncryptionKeyLength(128);
+            doc.protect(policy);
+            doc.save(ownerOnly.toFile());
+        }
+
+        assertFailure(() -> extractor.extract(ownerOnly), PdfFailure.ENCRYPTED);
+    }
+
+    @Test
+    void fileKhongTonTaiBaoDungLoaiCorrupt() {
+        assertFailure(() -> extractor.extract(dir.resolve("khong-co.pdf")), PdfFailure.CORRUPT);
     }
 }

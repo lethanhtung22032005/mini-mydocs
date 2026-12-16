@@ -35,6 +35,8 @@ app:
   pdf:
     # Số trang tối đa mỗi PDF (SRS)
     max-pages: 300
+    # Tổng ký tự tối đa mỗi PDF, chặn PDF nén bung ra quá lớn
+    max-chars: 20000000
 
 management:
   endpoints:
