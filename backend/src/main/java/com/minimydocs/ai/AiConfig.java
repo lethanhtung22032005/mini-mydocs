@@ -16,15 +16,16 @@ import org.springframework.util.StringUtils;
 @Configuration
 @EnableConfigurationProperties(AiSettings.class)
 class AiConfig {
-    /** Giá trị giữ chỗ để tạo được client khi chưa có key; AiSettings.available() chặn việc gọi. */
+    /** Giá trị giữ chỗ để tạo được client khi chưa có key; nơi gọi AI phải kiểm tra AiSettings.available() trước. */
     private static final String NO_KEY = "chua-cau-hinh";
+    private static final int MAX_ATTEMPTS = 3;
 
     @Bean
     Client googleGenAiClient(AiSettings settings) {
-        // Thư viện tự thử lại nhiều lần bên dưới Spring AI: tắt, chỉ để một tầng thử lại (spring.ai.retry)
+        // Thử lại ở tầng thư viện Gemini (408/429/5xx): spring.ai.retry không nhận ra ngoại lệ của thư viện này
         var http = HttpOptions.builder()
                 .timeout((int) settings.timeout().toMillis())
-                .retryOptions(HttpRetryOptions.builder().attempts(1).build());
+                .retryOptions(HttpRetryOptions.builder().attempts(MAX_ATTEMPTS).build());
         if (StringUtils.hasText(settings.baseUrl())) {
             http.baseUrl(settings.baseUrl());
         }
