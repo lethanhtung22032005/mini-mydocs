@@ -295,4 +295,47 @@ class DocumentManageApiTest extends MySqlTest {
             pool.shutdownNow();
         }
     }
+
+    /** Chạy hai thao tác cùng lúc, trả về mã trạng thái của từng thao tác. */
+    private int[] together(Callable<Integer> first, Callable<Integer> second) throws Exception {
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> a = () -> { start.await(); return first.call(); };
+            Callable<Integer> b = () -> { start.await(); return second.call(); };
+            var fa = pool.submit(a);
+            var fb = pool.submit(b);
+            start.countDown();
+            return new int[] {fa.get(), fb.get()};
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void suaVaXoaTaiLieuDongThoiKhongBaoLoi500() throws Exception {
+        var a = account();
+        for (var i = 0; i < 25; i++) {
+            var id = upload(a, "Đua " + i);
+            var r = together(() -> change(a, id, "{\"title\":\"Mới\"}").getStatus(), () -> remove(a, id).getStatus());
+            assertThat(r[0]).isIn(200, 404);
+            assertThat(r[1]).isEqualTo(204);
+        }
+    }
+
+    @Test
+    void doiDanhMucVaXoaDanhMucDongThoiKhongBaoLoi500() throws Exception {
+        var a = account();
+        for (var i = 0; i < 25; i++) {
+            var cat = category(a, "Đua " + i);
+            var id = upload(a, "Tài liệu " + i);
+            var r = together(() -> change(a, id, "{\"categoryId\":" + cat + "}").getStatus(),
+                    () -> mvc.perform(delete("/api/categories/" + cat).header("Authorization", a.bearer()))
+                            .andReturn().getResponse().getStatus());
+            assertThat(r[0]).isIn(200, 404);
+            assertThat(r[1]).isEqualTo(204);
+            // Dù thứ tự nào, danh mục đã xóa thì tài liệu không được trỏ tới nó
+            assertThat(body(show(a, id)).path("category").isNull()).isTrue();
+        }
+    }
 }

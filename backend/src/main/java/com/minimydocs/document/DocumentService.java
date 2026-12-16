@@ -68,6 +68,8 @@ public class DocumentService {
 
     @Transactional
     public DocumentResponse update(long userId, long id, DocumentPatch patch) {
+        // Khóa người dùng như xóa tài liệu/danh mục: sửa không đua với xóa (kẻo UPDATE 0 dòng hay vi phạm khóa ngoại)
+        users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var document = ownership.document(id, userId);
         if (patch.categoryPresent()) {
             document.setCategory(patch.categoryId() == null ? null : ownership.category(patch.categoryId(), userId));
