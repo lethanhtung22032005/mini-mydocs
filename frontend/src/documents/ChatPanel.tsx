@@ -13,12 +13,28 @@ type Message = { messageId: number; role: 'USER' | 'ASSISTANT'; answer: string; 
 type Chat = { sessionId: number; messages: Message[] }
 
 const MAX = 1000
+const RECHECK_MS = 2500
 const asking = inFlight<Message>()
 const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
 // Phần trả lời đã nhận, nút dừng và nơi đang nghe: cũng nằm ngoài component
 const partials = new Map<number, string>()
 const stops = new Map<number, AbortController>()
 const listeners = new Map<number, (text: string) => void>()
+// Dừng hoặc đứt dòng: máy chủ có thể đã lưu. Giữ câu hỏi và mã tin nhắn mới nhất lúc gửi để đối chiếu
+const unsure = new Map<number, { question: string; after: number }>()
+
+/** Lịch sử đã có câu hỏi vừa bị dừng hay lỗi (lưu sau lúc gửi) thì không còn gì để gửi lại. */
+function wasSaved(documentId: number, chat: Chat) {
+  const pending = unsure.get(documentId)
+  const found = chat.messages.some(
+    (m) => m.role === 'USER' && m.messageId > (pending?.after ?? Infinity) && m.answer === pending?.question,
+  )
+  if (found) {
+    unsure.delete(documentId)
+    failed.delete(documentId)
+  }
+  return found ? pending!.question : undefined
+}
 // Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
 const failed = new Map<number, { question: string; message: string }>()
 
@@ -35,17 +51,54 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   const [failure, setFailure] = useState(() => failed.get(documentId))
   const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
   const end = useRef<HTMLDivElement>(null)
+  const alive = useRef(true)
+
+  /** Nhận lịch sử mới đọc; câu đang treo đã nằm trong đó thì bỏ báo lỗi và ô nhập. */
+  const adopt = useCallback(
+    (data: Chat) => {
+      // Đã rời trang thì để nguyên cho lần mở sau đối chiếu
+      if (!alive.current) return
+      const saved = wasSaved(documentId, data)
+      if (saved !== undefined) {
+        setFailure(undefined)
+        setQuestion((draft) => (draft.trim() === saved ? '' : draft))
+      }
+      setChat(data)
+    },
+    [documentId],
+  )
 
   useEffect(() => {
     let current = true
     api.get<Chat>(`/documents/${documentId}/chat`).then(
-      ({ data }) => current && setChat(data),
+      ({ data }) => current && adopt(data),
       (e: unknown) => current && setLoadError(errorMessage(e)),
     )
     return () => {
       current = false
     }
-  }, [documentId, version])
+  }, [documentId, version, adopt])
+
+  // Đọc lại ngay và thêm một lần sau đó, phòng máy chủ lưu chậm hơn
+  const timer = useRef<number>(undefined)
+  const recheck = useCallback(() => {
+    if (!alive.current) return
+    const read = () =>
+      api.get<Chat>(`/documents/${documentId}/chat`).then(
+        ({ data }) => adopt(data),
+        () => {}, // không đọc được thì giữ nguyên, người dùng vẫn gửi lại được
+      )
+    void read()
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => unsure.has(documentId) && void read(), RECHECK_MS)
+  }, [documentId, adopt])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      window.clearTimeout(timer.current)
+    }
+  }, [])
 
   // Trả lời xong thì đọc lại lịch sử: cả câu hỏi lẫn câu trả lời đã được máy chủ lưu
   const follow = useCallback(
@@ -63,10 +116,11 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
           setFailure(failed.get(documentId))
           setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
           setWaiting(undefined)
+          recheck()
         },
       )
     },
-    [documentId],
+    [documentId, recheck],
   )
 
   useEffect(() => {
@@ -91,6 +145,8 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
   function ask(asked: string) {
     if (!chat || waiting !== undefined) return
     failed.delete(documentId)
+    unsure.delete(documentId)
+    const after = Math.max(0, ...chat.messages.map((m) => m.messageId))
     setFailure(undefined)
     setQuestion((draft) => (draft.trim() === asked ? '' : draft))
     setWaiting(asked)
@@ -109,6 +165,7 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
         .catch((e: unknown) => {
           // tự bấm Dừng thì không phải lỗi
           if (!stop.signal.aborted) failed.set(documentId, { question: asked, message: errorMessage(e) })
+          unsure.set(documentId, { question: asked, after })
           throw e
         })
         .finally(() => show('')),
@@ -192,7 +249,14 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
           className="min-w-0 flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2"
         />
         {waiting === undefined ? (
-          <button type="submit" aria-label="Gửi" disabled={!canSend} className="btn-primary">
+          <button
+            type="submit"
+            aria-label="Gửi"
+            disabled={!canSend}
+            className="btn-primary"
+            // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
+            onClick={(e) => e.detail > 1 && e.preventDefault()}
+          >
             <SendHorizontal className="size-4" aria-hidden />
           </button>
         ) : (

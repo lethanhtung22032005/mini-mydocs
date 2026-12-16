@@ -238,4 +238,59 @@ describe('Hỏi đáp AI', () => {
     expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Dừng' })).toBeNull()
   })
+
+  it('bấm đúp Dừng không gửi lại câu vừa dừng', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }), { detail: 1 })
+    const again = await screen.findByRole('button', { name: 'Gửi' })
+    fireEvent.click(again, { detail: 2 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(posts).toHaveLength(1)
+  })
+
+  const saved = [message(11, 'USER', 'Thời hạn?'), { ...cited, messageId: 12 }]
+
+  it('lỡ mất done nhưng máy chủ đã lưu thì hiện câu trả lời, không mời gửi lại', async () => {
+    failure = { data: { message: 'đứt' } }
+    open()
+    await ready()
+    type('Thời hạn?')
+    history = saved
+    send()
+    await screen.findByText('12 tháng')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull())
+    expect(box().value).toBe('')
+  })
+
+  it('dừng muộn mà máy chủ vẫn lưu thì đọc lại sau một lúc sẽ thấy', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    history = saved // máy chủ lưu xong sau lần đọc đầu
+    await screen.findByText('12 tháng', undefined, { timeout: 5000 })
+    expect(box().value).toBe('')
+  })
+
+  it('câu giống hệt trong lịch sử cũ không bị coi là đã lưu', async () => {
+    history = saved
+    failure = { data: { message: 'AI đang bận, vui lòng thử lại sau.' } }
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await screen.findByRole('button', { name: 'Gửi lại' })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole('button', { name: 'Gửi lại' })).toBeTruthy()
+    expect(box().value).toBe('Thời hạn?')
+  })
 })
