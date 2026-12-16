@@ -25,6 +25,8 @@ const unsure = new Map<number, { question: string; after: number }>()
 
 /** Phiên đang xem; chưa chọn hoặc phiên đã bị xóa thì lấy phiên dùng gần nhất. */
 async function loadChat(documentId: number): Promise<Chat> {
+  // khóa âm là phiên nhiều tài liệu hoặc danh mục
+  if (documentId < 0) return (await api.get<Chat>(`/chat/sessions/${-documentId}`)).data
   const id = chosen.get(documentId)
   if (id !== undefined) {
     try {
@@ -56,7 +58,15 @@ const failed = new Map<number, { question: string; message: string }>()
 const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
 const bubble = 'ml-8 rounded-lg bg-indigo-600 px-3 py-2 whitespace-pre-wrap text-white'
 
-export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?: (page: number) => void }) {
+type Props = { onPage?: (page: number) => void } & (
+  { documentId: number; sessionId?: never } | { sessionId: number; documentId?: never }
+)
+
+export function ChatPanel(props: Props) {
+  const { onPage } = props
+  const single = props.documentId !== undefined
+  // khóa của mọi trạng thái giữ ngoài component: mã tài liệu, hoặc số âm của mã phiên nhiều tài liệu
+  const documentId = props.documentId ?? -props.sessionId
   const [chat, setChat] = useState<Chat>()
   const [loadError, setLoadError] = useState('')
   const [version, setVersion] = useState(0)
@@ -224,30 +234,34 @@ export function ChatPanel({ documentId, onPage }: { documentId: number; onPage?:
 
   return (
     <div className="space-y-3 text-sm">
-      <SessionBar
-        documentId={documentId}
-        sessionId={chat.sessionId}
-        messageCount={chat.messages.length}
-        disabled={waiting !== undefined}
-        onBusy={setSwitching}
-        onOpen={(opened) => {
-          if (!alive.current) return
-          forget()
-          chosen.set(documentId, opened.sessionId)
-          setChat(opened)
-        }}
-        onRemoved={() => {
-          if (!alive.current) return
-          removed.current.add(chat.sessionId)
-          forget()
-          chosen.delete(documentId)
-          setChat(undefined)
-          setVersion((v) => v + 1)
-        }}
-      />
+      {single && (
+        <SessionBar
+          documentId={documentId}
+          sessionId={chat.sessionId}
+          messageCount={chat.messages.length}
+          disabled={waiting !== undefined}
+          onBusy={setSwitching}
+          onOpen={(opened) => {
+            if (!alive.current) return
+            forget()
+            chosen.set(documentId, opened.sessionId)
+            setChat(opened)
+          }}
+          onRemoved={() => {
+            if (!alive.current) return
+            removed.current.add(chat.sessionId)
+            forget()
+            chosen.delete(documentId)
+            setChat(undefined)
+            setVersion((v) => v + 1)
+          }}
+        />
+      )}
       <div className="max-h-[55vh] space-y-3 overflow-y-auto">
         {chat.messages.length === 0 && waiting === undefined && (
-          <p className="text-slate-500">Hãy đặt câu hỏi về nội dung tài liệu này.</p>
+          <p className="text-slate-500">
+            Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'các tài liệu trong phạm vi'}.
+          </p>
         )}
         {chat.messages.map((m) =>
           m.role === 'USER' ? (

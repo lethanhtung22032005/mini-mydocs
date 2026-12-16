@@ -102,7 +102,9 @@ Index: `(user_id, status, created_at)`, `(user_id, checksum_sha256)`, `(category
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | user_id | BIGINT | FK users, CASCADE |
-| document_id | BIGINT | FK documents, CASCADE; một tài liệu có nhiều phiên |
+| scope | VARCHAR(10) | `DOCUMENT`, `MULTI` (bảng `chat_session_documents`), `CATEGORY` |
+| document_id | BIGINT | FK documents, CASCADE; chỉ có ở `DOCUMENT` |
+| category_id | BIGINT | FK categories, SET NULL; chỉ có ở `CATEGORY` |
 | title | VARCHAR(100) | NULL khi chưa hỏi và chưa đặt tên |
 | created_at, updated_at | DATETIME(6) | |
 

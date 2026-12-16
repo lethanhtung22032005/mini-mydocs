@@ -33,6 +33,7 @@ public enum ErrorCode {
     REPROCESS_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
             "Mỗi tài liệu chỉ xử lý lại được 3 lần trong một giờ. Hãy thử lại sau."),
     SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND, "Tài liệu này chưa có bản tóm tắt."),
+    SCOPE_EMPTY(HttpStatus.CONFLICT, "Phạm vi của phiên này không còn tài liệu nào sẵn sàng."),
     DOCUMENT_NOT_READY(HttpStatus.CONFLICT, "Tài liệu chưa xử lý xong. Hãy đợi đến khi sẵn sàng rồi thử lại."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI đang bận, vui lòng thử lại sau."),
     PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,

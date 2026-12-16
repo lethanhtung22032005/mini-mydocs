@@ -127,4 +127,28 @@ class RetrievalServiceTest extends MySqlTest {
         assertThat(retrieval.retrieve(userId, document.getId(), "hỏi")).isEmpty();
         verify(embeddings, never()).embedQuery(any());
     }
+
+    @Test
+    void nhieuTaiLieuMoiTaiLieuToiDaBaDoan() {
+        chunks("m1", 0.99f, 0.98f, 0.97f, 0.96f, 0.95f);
+        var second = document(userId);
+        store.replace(second, List.of(new TextChunk(9, 0, "đoạn hai", 2), new TextChunk(10, 1, "lạc đề", 2)),
+                List.of(new float[] {0.6f, 0.8f}, new float[] {0, 1}), "m1");
+
+        var matches = retrieval.retrieve(userId, List.of(document.getId(), second.getId()), "hỏi");
+
+        assertThat(matches).extracting(Match::pageNumber).containsExactly(1, 2, 3, 9);
+        assertThat(matches.get(3).documentId()).isEqualTo(second.getId());
+        verify(embeddings, org.mockito.Mockito.times(1)).embedQuery("hỏi");
+    }
+
+    @Test
+    void nhieuTaiLieuCoCaCuaNguoiKhacThiBao404() {
+        chunks("m1", 0.9f);
+        var theirs = document(user().getId());
+
+        assertThatThrownBy(() -> retrieval.retrieve(userId, List.of(document.getId(), theirs.getId()), "hỏi"))
+                .isInstanceOf(ApiException.class);
+        verify(embeddings, never()).embedQuery(any());
+    }
 }

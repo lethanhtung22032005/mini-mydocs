@@ -58,6 +58,13 @@ class ChatController {
         return chat.create(Long.parseLong(jwt.getSubject()), id);
     }
 
+    /** Phiên trên nhiều tài liệu hoặc một danh mục (FR-CHAT-11). */
+    @PostMapping("/chat/sessions")
+    @ResponseStatus(HttpStatus.CREATED)
+    ChatDtos.ChatResponse createScoped(@AuthenticationPrincipal Jwt jwt, @RequestBody ChatDtos.ScopeRequest request) {
+        return chat.createScoped(Long.parseLong(jwt.getSubject()), request);
+    }
+
     @GetMapping("/chat/sessions/{sid}")
     ChatDtos.ChatResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable long sid) {
         return chat.get(Long.parseLong(jwt.getSubject()), sid);

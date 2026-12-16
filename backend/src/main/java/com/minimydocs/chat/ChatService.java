@@ -9,12 +9,14 @@ import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.Document;
+import com.minimydocs.document.DocumentRepository;
 import com.minimydocs.document.DocumentStatus;
 import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -48,8 +50,13 @@ public class ChatService {
     private final RetrievalService retrieval;
     private final AnswerGenerator generator;
     private final TransactionTemplate transaction;
+    private final DocumentRepository documents;
 
-    private record Context(long documentId, String language, List<AnswerGenerator.Turn> history) {}
+    private static final int MAX_DOCUMENTS = 20;
+
+    /** @param documentId tài liệu của phiên một tài liệu, null nếu phiên nhiều tài liệu hoặc danh mục */
+    private record Context(Long documentId, List<Long> documentIds, String language,
+            List<AnswerGenerator.Turn> history) {}
 
     /** Phiên mặc định của tài liệu (tạo nếu chưa có) kèm lịch sử. */
     @Transactional
@@ -72,6 +79,32 @@ public class ChatService {
                 .orElseGet(() -> newSession(user, document));
         sessions.touch(session.getId(), Instant.now()); // mở lại tài liệu thì vào đúng phiên này
         return new ChatDtos.ChatResponse(session.getId(), history(session.getId(), userId));
+    }
+
+    @Transactional
+    public ChatDtos.ChatResponse createScoped(long userId, ChatDtos.ScopeRequest request) {
+        var ids = request.documentIds();
+        if ((ids == null) == (request.categoryId() == null)) {
+            throw invalidScope("Chọn danh sách tài liệu hoặc một danh mục");
+        }
+        if (ids != null && (ids.isEmpty() || ids.size() > MAX_DOCUMENTS || ids.stream().anyMatch(Objects::isNull))) {
+            throw invalidScope("Chọn từ 1 đến " + MAX_DOCUMENTS + " tài liệu");
+        }
+        var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        var session = new ChatSession();
+        session.setUser(user);
+        if (ids != null) {
+            session.setScope(ChatScope.MULTI);
+            ids.stream().distinct().forEach(id -> session.getDocuments().add(requireReady(userId, id)));
+        } else {
+            session.setScope(ChatScope.CATEGORY);
+            session.setCategory(ownership.category(request.categoryId(), userId));
+        }
+        return new ChatDtos.ChatResponse(sessions.save(session).getId(), List.of());
+    }
+
+    private static ApiException invalidScope(String message) {
+        return new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("documentIds", message));
     }
 
     /** @param documentId null là mọi phiên của người dùng */
@@ -144,7 +177,9 @@ public class ChatService {
         List<Match> matches;
         AnswerGenerator.Answer answer = null;
         try {
-            matches = retrieval.retrieve(userId, context.documentId(), question);
+            matches = context.documentId() != null
+                    ? retrieval.retrieve(userId, context.documentId().longValue(), question)
+                    : retrieval.retrieve(userId, context.documentIds(), question);
             if (!matches.isEmpty()) {
                 var texts = matches.stream().map(Match::content).toList();
                 answer = AiUsage.in(userId, context.documentId(), () -> generate.apply(texts));
@@ -164,15 +199,41 @@ public class ChatService {
     }
 
     private Context context(long userId, long sessionId) {
-        long documentId = ownership.chatSession(sessionId, userId).getDocument().getId();
-        requireReady(userId, documentId);
+        var session = ownership.chatSession(sessionId, userId);
+        Long documentId = null;
+        List<Long> documentIds = List.of();
+        if (session.getScope() == ChatScope.DOCUMENT) {
+            documentId = session.getDocument().getId();
+            requireReady(userId, documentId);
+        } else {
+            documentIds = readyInScope(userId, session);
+            if (documentIds.isEmpty()) throw new ApiException(ErrorCode.SCOPE_EMPTY);
+        }
         var language = users.findById(userId)
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED)).getAiLanguage();
         var all = ownership.messages(sessionId, userId);
         var history = all.subList(Math.max(0, all.size() - HISTORY_MESSAGES), all.size()).stream()
                 .map(m -> new AnswerGenerator.Turn(m.getRole() == MessageRole.USER, m.getContent()))
                 .toList();
-        return new Context(documentId, language, history);
+        return new Context(documentId, documentIds, language, history);
+    }
+
+    /** Tài liệu sẵn sàng trong phạm vi tại thời điểm hỏi. */
+    private List<Long> readyInScope(long userId, ChatSession session) {
+        if (session.getScope() == ChatScope.MULTI) {
+            return session.getDocuments().stream()
+                    .filter(d -> d.getStatus() == DocumentStatus.READY)
+                    .map(Document::getId)
+                    .sorted()
+                    .toList();
+        }
+        if (session.getCategory() == null) return List.of();
+        return documents
+                .findByCategoryIdAndUserIdAndStatusOrderById(session.getCategory().getId(), userId,
+                        DocumentStatus.READY)
+                .stream()
+                .map(Document::getId)
+                .toList();
     }
 
     /** Số nguồn mô hình nêu (trong danh sách hoặc trong câu trả lời) và thật sự có trong ngữ cảnh (AIR-04). */
@@ -217,7 +278,8 @@ public class ChatService {
             var citation = new MessageCitation();
             citation.setMessage(reply);
             citation.setSourceNo(n);
-            citation.setDocument(session.getDocument());
+            // tài liệu được trích có thể vừa bị xóa trong lúc chờ Gemini: 404 thay vì lỗi khóa ngoại
+            citation.setDocument(ownership.document(match.documentId(), userId));
             citation.setPageNumber(match.pageNumber());
             citation.setExcerpt(excerpt(match.content()));
             citation.setScore(match.score());

@@ -27,11 +27,23 @@ public final class ChatDtos {
 
     public record ChatResponse(long sessionId, List<Message> messages) {}
 
-    public record SessionInfo(long sessionId, long documentId, String title, Instant updatedAt) {
+    /** @param scopeName mô tả phạm vi nhiều tài liệu hoặc danh mục; null khi là một tài liệu */
+    public record SessionInfo(long sessionId, ChatScope scope, Long documentId, String scopeName, String title,
+            Instant updatedAt) {
         static SessionInfo of(ChatSession s) {
-            return new SessionInfo(s.getId(), s.getDocument().getId(), s.getTitle(), s.getUpdatedAt());
+            var scopeName = switch (s.getScope()) {
+                case DOCUMENT -> null;
+                case MULTI -> s.getDocuments().size() + " tài liệu";
+                case CATEGORY -> s.getCategory() == null ? "Danh mục đã xóa" : "Danh mục: " + s.getCategory().getName();
+            };
+            return new SessionInfo(s.getId(), s.getScope(),
+                    s.getDocument() == null ? null : s.getDocument().getId(), scopeName, s.getTitle(),
+                    s.getUpdatedAt());
         }
     }
+
+    /** Đúng một trong hai: danh sách tài liệu hoặc một danh mục. */
+    public record ScopeRequest(List<Long> documentIds, Long categoryId) {}
 
     /** Độ dài kiểm ở {@code ChatService.rename}: tính theo code point. */
     public record RenameRequest(@NotBlank String title) {
