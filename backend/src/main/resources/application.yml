@@ -32,6 +32,9 @@ app:
     dir: ${STORAGE_DIR:../storage}
     # Hạn mức lưu trữ mỗi người dùng: 500 MB (AS-07)
     quota-bytes: 524288000
+  pdf:
+    # Số trang tối đa mỗi PDF (SRS)
+    max-pages: 300
 
 management:
   endpoints:
