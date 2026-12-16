@@ -385,6 +385,8 @@ class ProcessingApiTest extends MySqlTest {
 
         var rows = jdbc.queryForList(
                 "select embedding, embedding_model from document_chunks where document_id = ?", id);
+        assertThat(jdbc.queryForList("select operation from ai_usage_logs where document_id = ?", String.class, id))
+                .containsExactly("EMBEDDING");
         assertThat(rows).hasSize(2).allSatisfy(r -> {
             assertThat((byte[]) r.get("embedding")).hasSize(8);
             assertThat(r.get("embedding_model")).isEqualTo("gemini-embedding-001");

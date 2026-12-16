@@ -62,7 +62,7 @@ public class SummaryService {
                 .toList();
         SummaryGenerator.SummaryResult result;
         try {
-            result = generator.generate(sections, language);
+            result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language));
         } catch (AiUnavailableException e) {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }

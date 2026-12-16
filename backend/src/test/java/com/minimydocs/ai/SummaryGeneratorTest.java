@@ -29,7 +29,7 @@ class SummaryGeneratorTest {
     final List<String> prompts = new ArrayList<>();
 
     private SummaryGenerator generator(String key) {
-        return new SummaryGenerator(chat, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-x", 30, 15);
+        return new SummaryGenerator(chat, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-x", 30, 15, mock(AiUsageRecorder.class));
     }
 
     private static String json(int... pages) {

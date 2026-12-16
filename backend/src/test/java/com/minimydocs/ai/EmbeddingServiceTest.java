@@ -24,7 +24,7 @@ class EmbeddingServiceTest {
 
     private EmbeddingService service(String key) {
         return new EmbeddingService(model, new AiSettings(key, Duration.ofSeconds(1), null), "gemini-embedding-001",
-                Duration.ofMillis(5));
+                Duration.ofMillis(5), mock(AiUsageRecorder.class));
     }
 
     private void answerWithTextNumber() {
@@ -64,7 +64,7 @@ class EmbeddingServiceTest {
 
         var other = mock(EmbeddingModel.class);
         when(other.embed(anyList())).thenReturn(List.of(new float[] {1}));
-        var broken = new EmbeddingService(other, new AiSettings("k", Duration.ofSeconds(1), null), "m", Duration.ZERO);
+        var broken = new EmbeddingService(other, new AiSettings("k", Duration.ofSeconds(1), null), "m", Duration.ZERO, mock(AiUsageRecorder.class));
         assertThatThrownBy(() -> broken.embed(texts(2), () -> true)).isInstanceOf(AiUnavailableException.class);
     }
 

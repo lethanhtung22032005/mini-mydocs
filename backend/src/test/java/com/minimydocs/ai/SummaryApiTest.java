@@ -105,9 +105,16 @@ class SummaryApiTest extends MySqlTest {
         assertThat(body(missing).path("code").asText()).isEqualTo("SUMMARY_NOT_FOUND");
         jdbc.update("update users set ai_language = 'en' where id = ?", a.id());
 
+        var scope = new AiUsage.Scope[1];
+        when(generator.generate(any(), any())).thenAnswer(call -> {
+            scope[0] = AiUsage.current();
+            return result("Bản 1");
+        });
+
         var created = create(a, id);
 
         assertThat(created.getStatus()).isEqualTo(200);
+        assertThat(scope[0]).isEqualTo(new AiUsage.Scope(a.id(), id));
         var saved = body(read(a, id));
         assertThat(saved.path("overview").asText()).isEqualTo("Bản 1");
         assertThat(saved.path("language").asText()).isEqualTo("en");

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.minimydocs.MySqlTest;
+import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.EmbeddingService;
 import com.minimydocs.auth.User;
 import com.minimydocs.auth.UserRepository;
@@ -80,6 +81,11 @@ class RetrievalServiceTest extends MySqlTest {
     @Test
     void traChunkTheoDiemGiamDanBoDuoiNguong() {
         chunks("m1", 0.6f, 0.9f, 0.5f, 0.7f);
+        var scope = new AiUsage.Scope[1];
+        when(embeddings.embedQuery("hỏi")).thenAnswer(call -> {
+            scope[0] = AiUsage.current();
+            return new float[] {1, 0};
+        });
 
         var matches = retrieval.retrieve(userId, document.getId(), "hỏi");
 
@@ -87,6 +93,7 @@ class RetrievalServiceTest extends MySqlTest {
         assertThat(matches.get(0).score()).isCloseTo(0.9, within(1e-4));
         assertThat(matches.get(0).content()).isEqualTo("đoạn 0.9");
         assertThat(matches.get(0).chunkId()).isNotNull();
+        assertThat(scope[0]).isEqualTo(new AiUsage.Scope(userId, document.getId()));
     }
 
     @Test

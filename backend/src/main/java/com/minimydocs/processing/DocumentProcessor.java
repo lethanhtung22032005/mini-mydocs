@@ -1,6 +1,7 @@
 package com.minimydocs.processing;
 
 import com.minimydocs.ai.AiUnavailableException;
+import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.EmbeddingService;
 import com.minimydocs.auth.UserRepository;
 import com.minimydocs.document.Document;
@@ -128,8 +129,9 @@ public class DocumentProcessor {
             }
             var pieces = chunker.split(pdf.pages());
             // gọi Gemini ngoài giao dịch; tài liệu bị xóa giữa chừng thì dừng
-            var vectors = embeddings.embed(pieces.stream().map(TextChunk::content).toList(),
-                    () -> documents.existsById(id));
+            var texts = pieces.stream().map(TextChunk::content).toList();
+            var vectors = AiUsage.in(document.getUser().getId(), id,
+                    () -> embeddings.embed(texts, () -> documents.existsById(id)));
             if (vectors == null) return;
             finish(id, current -> {
                 store.replace(current, pieces, vectors, embeddings.model());

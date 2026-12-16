@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
@@ -42,6 +43,7 @@ public class SummaryGenerator {
     public record SummaryResult(String overview, List<KeyPoint> keyPoints, List<String> keywords) {}
 
     private final ChatModel chat;
+    private final AiUsageRecorder usage;
     private final AiSettings settings;
     private final String model;
     private final int singleCallPages;
@@ -51,7 +53,8 @@ public class SummaryGenerator {
     public SummaryGenerator(ChatModel chat, AiSettings settings,
             @Value("${spring.ai.google.genai.chat.options.model}") String model,
             @Value("${app.summary.single-call-pages:30}") int singleCallPages,
-            @Value("${app.summary.group-pages:15}") int groupPages) {
+            @Value("${app.summary.group-pages:15}") int groupPages, AiUsageRecorder usage) {
+        this.usage = usage;
         this.chat = chat;
         this.settings = settings;
         this.model = model;
@@ -122,15 +125,23 @@ public class SummaryGenerator {
         var prompt = new Prompt(List.of(new SystemMessage(system(language)), new UserMessage(content)),
                 GoogleGenAiChatOptions.builder().responseMimeType("application/json").build());
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+            var start = System.nanoTime();
+            ChatResponse response;
             String reply;
             try {
-                reply = chat.call(prompt).getResult().getOutput().getText();
+                response = chat.call(prompt);
+                reply = response.getResult().getOutput().getText();
             } catch (RuntimeException e) {
+                usage.record(AiOperation.SUMMARY, model, null, null, start, AiUsageRecorder.errorCode(e));
                 // thư viện Gemini đã tự thử lại; chỉ ghi loại lỗi
                 log.warn("Gọi tóm tắt lỗi: {}", e.getClass().getName());
                 throw new AiUnavailableException("Gọi Gemini lỗi");
             }
             var result = parse(reply, validPages);
+            var tokens = response.getMetadata() == null ? null : response.getMetadata().getUsage();
+            usage.record(AiOperation.SUMMARY, model, tokens == null ? null : tokens.getPromptTokens(),
+                    tokens == null ? null : tokens.getCompletionTokens(), start,
+                    result == null ? "INVALID_OUTPUT" : null);
             if (result != null) return result;
             log.warn("Gemini trả tóm tắt sai cấu trúc (lần {})", attempt);
         }

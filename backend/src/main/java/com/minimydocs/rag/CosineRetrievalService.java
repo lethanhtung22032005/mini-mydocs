@@ -1,5 +1,6 @@
 package com.minimydocs.rag;
 
+import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.EmbeddingService;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentChunk;
@@ -39,7 +40,7 @@ public class CosineRetrievalService implements RetrievalService {
                 .toList();
         if (candidates.isEmpty()) return List.of();
 
-        var query = embeddings.embedQuery(question);
+        var query = AiUsage.in(userId, documentId, () -> embeddings.embedQuery(question));
         return candidates.stream()
                 .map(c -> match(documentId, c, cosine(query, c.getEmbedding())))
                 .filter(m -> m.score() >= minScore)

@@ -19,13 +19,15 @@ public class EmbeddingService {
     private static final int MAX_RATE_LIMIT_WAITS = 5;
 
     private final EmbeddingModel model;
+    private final AiUsageRecorder usage;
     private final AiSettings settings;
     private final String modelName;
     private final Duration rateLimitWait;
 
     public EmbeddingService(EmbeddingModel model, AiSettings settings,
             @Value("${spring.ai.google.genai.embedding.text.options.model}") String modelName,
-            @Value("${app.ai.rate-limit-wait:65s}") Duration rateLimitWait) {
+            @Value("${app.ai.rate-limit-wait:65s}") Duration rateLimitWait, AiUsageRecorder usage) {
+        this.usage = usage;
         this.model = model;
         this.settings = settings;
         this.modelName = modelName;
@@ -75,18 +77,27 @@ public class EmbeddingService {
 
     private List<float[]> call(List<String> batch) {
         List<float[]> result;
+        var start = System.nanoTime();
         try {
             result = model.embed(batch);
         } catch (RuntimeException e) {
+            record(start, AiUsageRecorder.errorCode(e));
             if (isRateLimit(e)) throw new RateLimitedException();
             // chỉ ghi loại lỗi: thông báo của thư viện có thể kèm nội dung gửi đi
             log.warn("Gọi embedding lỗi: {}", e.getClass().getName());
             throw new AiUnavailableException("Gọi embedding lỗi");
         }
         if (result.size() != batch.size() || result.stream().anyMatch(v -> v == null || v.length == 0)) {
+            record(start, "INVALID_OUTPUT");
             throw new AiUnavailableException("Gemini trả thiếu vector");
         }
+        record(start, null);
         return result;
+    }
+
+    /** Spring AI không trả số token cho embedding nên để trống. */
+    private void record(long start, String errorCode) {
+        usage.record(AiOperation.EMBEDDING, modelName, null, null, start, errorCode);
     }
 
     private static boolean isRateLimit(Throwable error) {
