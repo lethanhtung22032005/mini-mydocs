@@ -6,7 +6,9 @@ import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentChunk;
 import com.minimydocs.document.DocumentChunkRepository;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class CosineRetrievalService implements RetrievalService {
+    private static final int PER_DOCUMENT = 3;
+
     private final OwnershipService ownership;
     private final DocumentChunkRepository chunks;
     private final EmbeddingService embeddings;
@@ -33,18 +37,31 @@ public class CosineRetrievalService implements RetrievalService {
 
     @Override
     public List<Match> retrieve(long userId, long documentId, String question) {
-        ownership.document(documentId, userId);
+        return search(userId, List.of(documentId), question, topK, documentId);
+    }
+
+    @Override
+    public List<Match> retrieve(long userId, List<Long> documentIds, String question) {
+        return search(userId, documentIds, question, PER_DOCUMENT, null);
+    }
+
+    private List<Match> search(long userId, List<Long> documentIds, String question, int perDocument, Long usageFor) {
+        documentIds.forEach(id -> ownership.document(id, userId)); // kiểm tra hết trước khi gọi Gemini
         var model = embeddings.model();
-        var candidates = chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(documentId, userId).stream()
-                .filter(c -> c.getEmbedding() != null && model.equals(c.getEmbeddingModel()))
+        var candidates = documentIds.stream()
+                .flatMap(id -> chunks.findByDocumentIdAndDocumentUserIdOrderByChunkIndex(id, userId).stream()
+                        .filter(c -> c.getEmbedding() != null && model.equals(c.getEmbeddingModel()))
+                        .map(c -> Map.entry(id, c)))
                 .toList();
         if (candidates.isEmpty()) return List.of();
 
-        var query = AiUsage.in(userId, documentId, () -> embeddings.embedQuery(question));
+        var query = AiUsage.in(userId, usageFor, () -> embeddings.embedQuery(question));
+        var taken = new HashMap<Long, Integer>();
         return candidates.stream()
-                .map(c -> match(documentId, c, cosine(query, c.getEmbedding())))
+                .map(c -> match(c.getKey(), c.getValue(), cosine(query, c.getValue().getEmbedding())))
                 .filter(m -> m.score() >= minScore)
                 .sorted(Comparator.comparingDouble(Match::score).reversed())
+                .filter(m -> taken.merge(m.documentId(), 1, Integer::sum) <= perDocument)
                 .limit(topK)
                 .toList();
     }
