@@ -70,7 +70,10 @@ class ProcessingApiTest extends MySqlTest {
                     content.beginText();
                     content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 8);
                     content.newLineAtOffset(20, 700);
-                    content.showText(text);
+                    for (var textLine : text.split("\n", -1)) {
+                        content.showText(textLine);
+                        content.newLineAtOffset(0, -12);
+                    }
                     content.endText();
                 }
             }
@@ -339,5 +342,25 @@ class ProcessingApiTest extends MySqlTest {
         var pages = new String[301];
         java.util.Arrays.fill(pages, "");
         thatBai(a, pdf(pages), "TOO_MANY_PAGES", "Tài liệu vượt quá 300 trang");
+    }
+
+    /** US-17.1 và US-17.3: nhiều trang, header lặp bị loại, mỗi chunk chỉ chứa chữ của đúng trang đó. */
+    @Test
+    void muoiTrangCoHeaderLapMoiChunkDungTrang() throws Exception {
+        var pages = java.util.stream.IntStream.rangeClosed(1, 10)
+                .mapToObj(n -> "Dai hoc ABC\nMarker-" + n + "- " + line(n) + "\n" + line(n))
+                .toArray(String[]::new);
+        var id = upload(account(), pdf(pages));
+        awaitStatus(id, DocumentStatus.READY);
+
+        assertThat(row(id)).containsEntry("page_count", 10);
+        var chunks = jdbc.queryForList(
+                "select page_number, content from document_chunks where document_id = ? order by chunk_index", id);
+        assertThat(chunks).hasSize(10).allSatisfy(c -> {
+            var content = (String) c.get("content");
+            assertThat(content).contains("Marker-" + c.get("page_number") + "-").doesNotContain("Dai hoc ABC");
+            assertThat(content.split("Marker-")).hasSize(2);
+        });
+        assertThat(chunks).extracting(c -> c.get("page_number")).containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
     }
 }
