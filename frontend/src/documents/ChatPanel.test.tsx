@@ -104,7 +104,7 @@ afterEach(() => {
 })
 
 const onPage = vi.fn()
-const open = (props: { onPage?: (page: number) => void } = { onPage }) =>
+const open = (props: { onPage?: (page: number, excerpt?: string) => void } = { onPage }) =>
   render(
     <MemoryRouter>
       <ChatPanel documentId={3} {...props} />
@@ -123,7 +123,7 @@ describe('Hỏi đáp AI', () => {
     expect(screen.getByText('12 tháng').tagName).toBe('STRONG')
     expect(screen.getByText('Thời hạn thuê 12 tháng')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '[1] Hợp đồng – trang 2' }))
-    expect(onPage).toHaveBeenCalledWith(2)
+    expect(onPage).toHaveBeenCalledWith(2, 'Thời hạn thuê 12 tháng')
   })
 
   it('ngoài trang tài liệu thì nguồn là liên kết tới đúng trang', async () => {
