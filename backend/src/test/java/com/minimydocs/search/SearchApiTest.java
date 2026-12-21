@@ -217,4 +217,58 @@ class SearchApiTest extends MySqlTest {
         for (int i = 0; i < 40; i++) status(search(" "), a);
         assertThat(status(search("hợp đồng"), a)).isEqualTo(200);
     }
+
+    @Test
+    void haiNguoiCoDoanGiongNhauMoiNguoiChiThayCuaMinhDuDiemCuaNguoiKiaCaoHon() throws Exception {
+        var a = account();
+        var b = account();
+        chunks(document(a, "Của A", DocumentStatus.READY), "a", 0.7f);
+        chunks(document(b, "Của B", DocumentStatus.READY), "b", 0.99f, 0.98f);
+
+        var seenByA = call(search("hợp đồng"), a).path("results");
+        var seenByB = call(search("hợp đồng"), b).path("results");
+
+        assertThat(seenByA).hasSize(1);
+        assertThat(seenByA.get(0).path("title").asText()).isEqualTo("Của A");
+        assertThat(seenByB).hasSize(2);
+        assertThat(seenByB.findValuesAsText("title")).containsOnly("Của B");
+    }
+
+    @Test
+    void vectorCuaModelKhacBiBoVaKhongGoiGemini() throws Exception {
+        var a = account();
+        var d = document(a, "Cũ", DocumentStatus.READY);
+        store.replace(d, List.of(new TextChunk(1, 0, "cũ", 2)), List.of(new float[] {1, 0}), "model-cu");
+
+        assertThat(call(search("hợp đồng"), a).path("results")).isEmpty();
+        verify(embeddings, never()).embedQuery(any());
+    }
+
+    @Test
+    void taiLieuDaXoaKhongConTrongKetQua() throws Exception {
+        var a = account();
+        var keep = document(a, "Giữ", DocumentStatus.READY);
+        var gone = document(a, "Xóa", DocumentStatus.READY);
+        chunks(keep, "k", 0.8f);
+        chunks(gone, "g", 0.9f);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/documents/" + gone.getId())
+                .header("Authorization", a.bearer()));
+
+        var results = call(search("hợp đồng"), a).path("results");
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).path("documentId").asLong()).isEqualTo(keep.getId());
+    }
+
+    @Test
+    void diemBangNhauThiThuTuOnDinh() throws Exception {
+        var a = account();
+        chunks(document(a, "Một", DocumentStatus.READY), "x", 0.8f);
+        chunks(document(a, "Hai", DocumentStatus.READY), "x", 0.8f);
+
+        var first = call(search("hợp đồng"), a).path("results").findValuesAsText("documentId");
+        var second = call(search("hợp đồng"), a).path("results").findValuesAsText("documentId");
+
+        assertThat(first).hasSize(2).isEqualTo(second);
+    }
 }
