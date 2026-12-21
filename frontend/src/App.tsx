@@ -11,6 +11,7 @@ import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 // pdf.js nặng nên chỉ tải khi mở một tài liệu
@@ -70,6 +71,7 @@ export default function App() {
                   </Suspense>
                 }
               />
+              <Route path="/search" element={<SearchPage />} />
               {NAV.map(({ to, label }) => (
                 <Route key={to} path={to} element={PAGES[to] ?? <PlaceholderPage title={label} />} />
               ))}

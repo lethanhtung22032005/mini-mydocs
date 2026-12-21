@@ -8,4 +8,7 @@ public interface RetrievalService {
 
     /** Trên nhiều tài liệu, mỗi tài liệu góp tối đa 3 đoạn để một tài liệu không chiếm hết (FR-RET-06). */
     List<Match> retrieve(long userId, List<Long> documentIds, String question);
+
+    /** Tìm trên mọi tài liệu READY của người dùng (FR-RET-07); mỗi tài liệu tối đa 3 đoạn, tối đa {@code limit} đoạn. */
+    List<Match> searchLibrary(long userId, String query, int limit);
 }
