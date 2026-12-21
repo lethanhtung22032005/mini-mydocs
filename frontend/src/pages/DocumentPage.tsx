@@ -8,7 +8,7 @@ import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { useTitle } from '../components/useTitle'
 import { AiTabs } from '../documents/AiTabs'
-import { PdfViewer } from '../documents/PdfViewer'
+import { PdfViewer, type SourceHighlight } from '../documents/PdfViewer'
 import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
 
 const back = (
@@ -31,6 +31,7 @@ function Detail({ id }: { id: number }) {
   const [doc, setDoc] = useState<Doc>()
   const [error, setError] = useState<{ missing: boolean; message: string }>()
   const [version, setVersion] = useState(0)
+  const [source, setSource] = useState<SourceHighlight>()
   const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
@@ -75,7 +76,8 @@ function Detail({ id }: { id: number }) {
   )
 
   // Màn hình nhỏ: viewer nằm phía trên nên phải cuộn tới
-  function showPage(next: number) {
+  function showPage(next: number, excerpt?: string) {
+    setSource(excerpt ? { page: next, text: excerpt } : undefined)
     goTo(next)
     viewer.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }
@@ -121,7 +123,7 @@ function Detail({ id }: { id: number }) {
           {isWord(doc) && (doc.status === 'UPLOADED' || doc.status === 'PROCESSING') ? (
             <Loading label="Đang chuyển file Word sang PDF để xem…" />
           ) : (
-            <PdfViewer documentId={id} page={page} onPage={goTo} />
+            <PdfViewer documentId={id} page={page} onPage={goTo} highlight={source} />
           )}
         </div>
         <aside className="space-y-4">

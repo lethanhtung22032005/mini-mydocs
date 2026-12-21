@@ -14,7 +14,7 @@ export function AiTabs({
 }: {
   documentId: number
   title: string
-  onPage: (page: number) => void
+  onPage: (page: number, excerpt?: string) => void
 }) {
   const [tab, setTab] = useState<'summary' | 'chat'>('summary')
   // Mở phiên chat khi cần, sau đó giữ lại để không mất câu đang gõ

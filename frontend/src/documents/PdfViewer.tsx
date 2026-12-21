@@ -1,18 +1,22 @@
 import { ChevronLeft, ChevronRight, MoveHorizontal, ZoomIn, ZoomOut } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
 import { Document, Page } from './pdf'
+import { highlightItem, normalize } from './sourceHighlight'
 
 const MIN = 0.5
 const MAX = 2
 const STEP = 0.25
 const button = 'cursor-pointer rounded p-2 hover:bg-slate-100 disabled:cursor-default disabled:opacity-30'
 
-type Props = { documentId: number; page: number; onPage: (page: number) => void }
+/** Đoạn nguồn cần tô sáng, chỉ có hiệu lực ở đúng trang của nó. */
+export type SourceHighlight = { page: number; text: string }
 
-export function PdfViewer({ documentId, page, onPage }: Props) {
+type Props = { documentId: number; page: number; onPage: (page: number) => void; highlight?: SourceHighlight }
+
+export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
   const [file, setFile] = useState<Blob>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -55,6 +59,18 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
 
   // ?page=n ngoài phạm vi thì mở trang 1 (FR-VIEW-03)
   const shown = pages && (page < 1 || page > pages) ? 1 : page
+
+  const excerpt = useMemo(() => (highlight ? normalize(highlight.text) : ''), [highlight])
+  const renderText = useMemo(
+    () =>
+      excerpt && highlight?.page === shown ? ({ str }: { str: string }) => highlightItem(str, excerpt) : undefined,
+    [excerpt, highlight?.page, shown],
+  )
+  // Đưa đoạn được tô vào tầm nhìn khi text layer vẽ xong
+  const textReady = useCallback(
+    () => frame.current?.querySelector('mark')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }),
+    [],
+  )
 
   if (error) {
     return (
@@ -148,6 +164,8 @@ export function PdfViewer({ documentId, page, onPage }: Props) {
               width={zoom === null ? width : undefined}
               scale={zoom ?? 1}
               onLoadSuccess={pageLoaded}
+              customTextRenderer={renderText}
+              onRenderTextLayerSuccess={textReady}
             />
           )}
         </Document>

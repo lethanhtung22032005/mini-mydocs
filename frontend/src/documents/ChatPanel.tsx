@@ -58,7 +58,7 @@ const failed = new Map<number, { question: string; message: string }>()
 const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
 const bubble = 'ml-8 rounded-lg bg-indigo-600 px-3 py-2 whitespace-pre-wrap text-white'
 
-type Props = { onPage?: (page: number) => void } & (
+type Props = { onPage?: (page: number, excerpt?: string) => void } & (
   { documentId: number; sessionId?: never } | { sessionId: number; documentId?: never }
 )
 
@@ -353,7 +353,7 @@ function Answer({ text }: { text: string }) {
   )
 }
 
-function Source({ citation, onPage }: { citation: Citation; onPage?: (page: number) => void }) {
+function Source({ citation, onPage }: { citation: Citation; onPage?: (page: number, excerpt?: string) => void }) {
   const { sourceNo, documentId, documentTitle, page, excerpt } = citation
   const label = `[${sourceNo}] ${documentTitle} – trang ${page}`
   const style = 'cursor-pointer text-left font-medium text-primary hover:underline'
@@ -361,7 +361,7 @@ function Source({ citation, onPage }: { citation: Citation; onPage?: (page: numb
   return (
     <div className="mt-2 border-l-2 border-indigo-200 pl-2 text-xs" title={excerpt}>
       {onPage ? (
-        <button type="button" className={style} onClick={() => onPage(page)}>
+        <button type="button" className={style} onClick={() => onPage(page, excerpt)}>
           {label}
         </button>
       ) : (
