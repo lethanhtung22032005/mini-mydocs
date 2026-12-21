@@ -197,4 +197,24 @@ class SearchApiTest extends MySqlTest {
         assertThat(response.getStatus()).isEqualTo(503);
         assertThat(json.readTree(response.getContentAsByteArray()).path("code").asText()).isEqualTo("AI_UNAVAILABLE");
     }
+
+    @Test
+    void quaBaMuoiLanMotPhutThiTra429() throws Exception {
+        var a = account();
+        for (int i = 0; i < 30; i++) {
+            assertThat(status(search("hợp đồng"), a)).isEqualTo(200);
+        }
+        var response = mvc.perform(search("hợp đồng").header("Authorization", a.bearer())).andReturn().getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(json.readTree(response.getContentAsByteArray()).path("code").asText()).isEqualTo("SEARCH_LIMIT");
+        assertThat(status(search("hợp đồng"), account())).isEqualTo(200); // người khác không bị ảnh hưởng
+    }
+
+    @Test
+    void cauSaiKhongTinhVaoGioiHan() throws Exception {
+        var a = account();
+        for (int i = 0; i < 40; i++) status(search(" "), a);
+        assertThat(status(search("hợp đồng"), a)).isEqualTo(200);
+    }
 }

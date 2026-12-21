@@ -23,6 +23,7 @@ class SearchService {
 
     private final RetrievalService retrieval;
     private final DocumentRepository documents;
+    private final SearchLimiter limiter;
 
     record Hit(long documentId, String title, int pageNumber, String snippet, double score) {}
 
@@ -36,6 +37,7 @@ class SearchService {
         int limit = rawLimit == null ? DEFAULT_LIMIT : rawLimit;
         if (limit < 1 || limit > MAX_LIMIT) throw invalid("limit");
 
+        limiter.acquire(userId);
         List<com.minimydocs.rag.Match> matches;
         try {
             matches = retrieval.searchLibrary(userId, query, limit);

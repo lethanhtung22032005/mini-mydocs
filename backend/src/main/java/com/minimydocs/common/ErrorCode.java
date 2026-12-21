@@ -32,6 +32,7 @@ public enum ErrorCode {
             "Chỉ xử lý lại được tài liệu đã xử lý xong hoặc bị lỗi. Hãy chờ tài liệu xử lý xong."),
     REPROCESS_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
             "Mỗi tài liệu chỉ xử lý lại được 3 lần trong một giờ. Hãy thử lại sau."),
+    SEARCH_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "Bạn tìm kiếm quá nhanh. Hãy đợi một chút rồi thử lại."),
     SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND, "Tài liệu này chưa có bản tóm tắt."),
     SCOPE_EMPTY(HttpStatus.CONFLICT, "Phạm vi của phiên này không còn tài liệu nào sẵn sàng."),
     DOCUMENT_NOT_READY(HttpStatus.CONFLICT, "Tài liệu chưa xử lý xong. Hãy đợi đến khi sẵn sàng rồi thử lại."),

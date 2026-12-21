@@ -25,14 +25,17 @@ public class CosineRetrievalService implements RetrievalService {
     private final EmbeddingService embeddings;
     private final int topK;
     private final double minScore;
+    private final int scanBatch;
 
     CosineRetrievalService(OwnershipService ownership, DocumentChunkRepository chunks, EmbeddingService embeddings,
-            @Value("${app.rag.top-k:5}") int topK, @Value("${app.rag.min-score:0.55}") double minScore) {
+            @Value("${app.rag.top-k:5}") int topK, @Value("${app.rag.min-score:0.55}") double minScore,
+            @Value("${app.rag.scan-batch:1000}") int scanBatch) {
         this.ownership = ownership;
         this.chunks = chunks;
         this.embeddings = embeddings;
         this.topK = topK;
         this.minScore = minScore;
+        this.scanBatch = scanBatch;
     }
 
     @Override
@@ -47,28 +50,39 @@ public class CosineRetrievalService implements RetrievalService {
 
     @Override
     public List<Match> searchLibrary(long userId, String query, int limit) {
-        var vectors = chunks.findVectors(userId, embeddings.model());
-        if (vectors.isEmpty()) return List.of();
+        var model = embeddings.model();
+        var page = org.springframework.data.domain.PageRequest.ofSize(scanBatch);
+        var batch = chunks.findVectorsAfter(userId, model, 0L, page);
+        if (batch.isEmpty()) return List.of();
 
         var vector = AiUsage.in(userId, null, () -> embeddings.embedQuery(query));
+        // Đọc theo lô và chỉ giữ (id, điểm) của đoạn đạt ngưỡng: bộ nhớ không phụ thuộc số chunk của người dùng
+        var scored = new java.util.ArrayList<Scored>();
+        while (!batch.isEmpty()) {
+            for (var v : batch) {
+                double score = cosine(vector, v.embedding());
+                if (score >= minScore) scored.add(new Scored(v.chunkId(), v.documentId(), score));
+            }
+            if (batch.size() < scanBatch) break;
+            batch = chunks.findVectorsAfter(userId, model, batch.getLast().chunkId(), page);
+        }
         var taken = new HashMap<Long, Integer>();
-        var best = vectors.stream()
-                .map(v -> Map.entry(v, cosine(vector, v.embedding())))
-                .filter(e -> e.getValue() >= minScore)
-                .sorted(Map.Entry.<com.minimydocs.document.ChunkVector, Double>comparingByValue().reversed())
-                .filter(e -> taken.merge(e.getKey().documentId(), 1, Integer::sum) <= PER_DOCUMENT)
+        var best = scored.stream()
+                .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparingLong(Scored::chunkId))
+                .filter(e -> taken.merge(e.documentId(), 1, Integer::sum) <= PER_DOCUMENT)
                 .limit(limit)
                 .toList();
         if (best.isEmpty()) return List.of();
 
         var contents = new HashMap<Long, DocumentChunk>();
-        chunks.findOwned(best.stream().map(e -> e.getKey().chunkId()).toList(), userId)
-                .forEach(c -> contents.put(c.getId(), c));
+        chunks.findOwned(best.stream().map(Scored::chunkId).toList(), userId).forEach(c -> contents.put(c.getId(), c));
         return best.stream()
-                .filter(e -> contents.containsKey(e.getKey().chunkId()))
-                .map(e -> match(e.getKey().documentId(), contents.get(e.getKey().chunkId()), e.getValue()))
+                .filter(e -> contents.containsKey(e.chunkId()))
+                .map(e -> match(e.documentId(), contents.get(e.chunkId()), e.score()))
                 .toList();
     }
+
+    private record Scored(long chunkId, long documentId, double score) {}
 
     private List<Match> search(long userId, List<Long> documentIds, String question, int perDocument, Long usageFor) {
         documentIds.forEach(id -> ownership.document(id, userId)); // kiểm tra hết trước khi gọi Gemini

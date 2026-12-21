@@ -434,6 +434,7 @@ paths:
                         score: { type: number }
         "400": { description: VALIDATION_ERROR }
         "401": { description: UNAUTHORIZED }
+        "429": { description: "SEARCH_LIMIT: tối đa 30 lần mỗi phút" }
         "503": { description: AI_UNAVAILABLE }
 
   /dashboard:

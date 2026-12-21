@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
 import { Avatar } from './Avatar'
 import { useTitle } from './useTitle'
+import { HeaderSearch } from '../search/HeaderSearch'
 import { UploadProvider } from '../documents/UploadProvider'
 
 export const NAV = [
@@ -85,7 +86,8 @@ export function Layout() {
             >
               {open ? <X /> : <Menu />}
             </button>
-            <p className="flex min-w-0 items-center gap-3 font-medium">
+            <HeaderSearch />
+            <p className="flex min-w-0 shrink-0 items-center gap-3 font-medium">
               <span className="truncate">{name}</span>
               {session.status === 'signedIn' && <Avatar user={session.user} />}
             </p>
