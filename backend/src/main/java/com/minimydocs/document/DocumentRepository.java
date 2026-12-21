@@ -57,4 +57,8 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
             + "d.processingStartedAt = :now, d.updatedAt = :now "
             + "where d.id = :id and d.status = com.minimydocs.document.DocumentStatus.UPLOADED")
     int claim(Long id, Instant now);
+
+    /** Tiêu đề các tài liệu của người dùng, theo id. */
+    @Query("select d.id, d.title from Document d where d.user.id = :userId and d.id in :ids")
+    List<Object[]> findTitles(Long userId, java.util.Collection<Long> ids);
 }

@@ -405,6 +405,37 @@ paths:
         "404": { description: NOT_FOUND }
         "409": { description: DOCUMENT_NOT_READY }
 
+  /search:
+    get:
+      tags: [Search]
+      summary: Tìm kiếm ngữ nghĩa trên toàn thư viện (FR-RET-07)
+      description: Chỉ tìm trong tài liệu READY của người dùng; mỗi tài liệu tối đa 3 đoạn, đoạn dưới ngưỡng liên quan bị bỏ.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 500 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 10 } }
+      responses:
+        "200":
+          description: Các đoạn liên quan, điểm giảm dần
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  query: { type: string }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        documentId: { type: integer }
+                        title: { type: string }
+                        pageNumber: { type: integer }
+                        snippet: { type: string, description: "Tối đa 300 ký tự" }
+                        score: { type: number }
+        "400": { description: VALIDATION_ERROR }
+        "401": { description: UNAUTHORIZED }
+        "503": { description: AI_UNAVAILABLE }
+
   /dashboard:
     get:
       tags: [Dashboard]

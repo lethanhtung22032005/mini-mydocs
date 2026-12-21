@@ -45,6 +45,31 @@ public class CosineRetrievalService implements RetrievalService {
         return search(userId, documentIds, question, PER_DOCUMENT, null);
     }
 
+    @Override
+    public List<Match> searchLibrary(long userId, String query, int limit) {
+        var vectors = chunks.findVectors(userId, embeddings.model());
+        if (vectors.isEmpty()) return List.of();
+
+        var vector = AiUsage.in(userId, null, () -> embeddings.embedQuery(query));
+        var taken = new HashMap<Long, Integer>();
+        var best = vectors.stream()
+                .map(v -> Map.entry(v, cosine(vector, v.embedding())))
+                .filter(e -> e.getValue() >= minScore)
+                .sorted(Map.Entry.<com.minimydocs.document.ChunkVector, Double>comparingByValue().reversed())
+                .filter(e -> taken.merge(e.getKey().documentId(), 1, Integer::sum) <= PER_DOCUMENT)
+                .limit(limit)
+                .toList();
+        if (best.isEmpty()) return List.of();
+
+        var contents = new HashMap<Long, DocumentChunk>();
+        chunks.findOwned(best.stream().map(e -> e.getKey().chunkId()).toList(), userId)
+                .forEach(c -> contents.put(c.getId(), c));
+        return best.stream()
+                .filter(e -> contents.containsKey(e.getKey().chunkId()))
+                .map(e -> match(e.getKey().documentId(), contents.get(e.getKey().chunkId()), e.getValue()))
+                .toList();
+    }
+
     private List<Match> search(long userId, List<Long> documentIds, String question, int perDocument, Long usageFor) {
         documentIds.forEach(id -> ownership.document(id, userId)); // kiểm tra hết trước khi gọi Gemini
         var model = embeddings.model();
