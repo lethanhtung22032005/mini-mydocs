@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { AxiosAdapter, AxiosResponse } from 'axios'
+import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { api } from '../api/client'
@@ -18,6 +18,7 @@ let calls: { key: string; params?: unknown }[]
 let ready: { id: number; title: string }[]
 let sessions: Session[]
 let posted: unknown[]
+let failures: Record<string, number>
 
 const now = new Date().toISOString()
 const old = '2026-01-05T08:00:00Z'
@@ -26,6 +27,16 @@ const adapter: AxiosAdapter = async (config) => {
   const key = `${config.method!.toUpperCase()} ${config.url}`
   calls.push({ key, params: config.params })
   const reply = (data: unknown) => ({ status: 200, data, config, headers: {}, statusText: '' }) as AxiosResponse
+  if (failures[key]) {
+    const status = failures[key]
+    throw new AxiosError('lỗi', undefined, config, null, {
+      status,
+      data: { message: `Lỗi ${status}` },
+      config,
+      headers: {},
+      statusText: '',
+    } as AxiosResponse)
+  }
   if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   if (key === 'GET /documents') return reply({ items: ready, totalItems: ready.length, totalPages: 1 })
@@ -61,6 +72,7 @@ const adapter: AxiosAdapter = async (config) => {
 beforeEach(() => {
   calls = []
   posted = []
+  failures = {}
   sessions = [
     { sessionId: 31, scope: 'DOCUMENT', documentId: 3, scopeName: null, title: 'Thời hạn?', updatedAt: now },
     {
@@ -123,6 +135,35 @@ describe('Trang AI Chat', () => {
     await screen.findByLabelText('Câu hỏi')
     expect(calls.map((c) => c.key)).toContain('GET /documents/3/chat')
     await screen.findByRole('heading', { name: 'Thời hạn?' })
+  })
+
+  it('đường dẫn cũ tới tài liệu không mở được thì báo lỗi và vẫn dùng được trang', async () => {
+    failures['GET /documents/9/chat'] = 404
+    open('/chat?document=9')
+    await screen.findByText('Lỗi 404')
+    await screen.findByRole('button', { name: 'Bắt đầu hỏi' })
+    await within(await list()).findByText('Thời hạn?')
+  })
+
+  it('đọc lại danh sách phiên lỗi thì giữ nguyên khung chat', async () => {
+    open('/chat?session=30')
+    await screen.findByLabelText('Câu hỏi')
+    failures['GET /chat/sessions'] = 500
+    press('Đổi tên phiên')
+    fireEvent.change(screen.getByLabelText('Tên phiên'), { target: { value: 'Tiền cọc' } })
+    press('Lưu')
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /chat/sessions').length).toBeGreaterThan(1))
+    expect(screen.getByLabelText('Câu hỏi')).toBeTruthy()
+  })
+
+  it('xóa phiên đã bị xóa ở nơi khác thì coi như đã xóa', async () => {
+    open('/chat?session=30')
+    await screen.findByLabelText('Câu hỏi')
+    failures['DELETE /chat/sessions/30'] = 404
+    press('Xóa phiên')
+    press('Xóa')
+    await screen.findByRole('button', { name: 'Bắt đầu hỏi' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('phiên mới trên một tài liệu', async () => {

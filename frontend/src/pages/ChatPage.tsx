@@ -1,5 +1,6 @@
 import { ArrowLeft, FileText, Library, Pencil, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isAxiosError } from 'axios'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
@@ -25,6 +26,7 @@ export default function ChatPage() {
   const [action, setAction] = useState<'rename' | 'delete'>()
   const [title, setTitle] = useState('')
   const [actionError, setActionError] = useState('')
+  const [notice, setNotice] = useState('')
   const [params, setParams] = useSearchParams()
 
   useEffect(() => {
@@ -38,11 +40,17 @@ export default function ChatPage() {
     }
   }, [version])
 
+  const loaded = useRef(false)
   useEffect(() => {
     let current = true
     api.get<SessionInfo[]>('/chat/sessions').then(
-      ({ data }) => current && setSessions(data),
-      (e: unknown) => current && setError(errorMessage(e)),
+      ({ data }) => {
+        if (!current) return
+        loaded.current = true
+        setSessions(data)
+      },
+      // Đọc lại (sau mỗi câu trả lời) lỗi thì giữ danh sách cũ, không thay cả trang đang chat
+      (e: unknown) => current && !loaded.current && setError(errorMessage(e)),
     )
     return () => {
       current = false
@@ -66,7 +74,12 @@ export default function ChatPage() {
         choose(data.sessionId)
         refresh()
       },
-      (e: unknown) => current && setError(errorMessage(e)),
+      (e: unknown) => {
+        if (!current) return
+        // Bỏ tham số khỏi URL để trang dùng tiếp được; báo lỗi phía trên
+        setNotice(errorMessage(e))
+        choose()
+      },
     )
     return () => {
       current = false
@@ -90,13 +103,17 @@ export default function ChatPage() {
   async function remove() {
     try {
       await api.delete(`/chat/sessions/${id}`)
-      setAction(undefined)
-      setSessions((list) => list?.filter((s) => s.sessionId !== id))
-      choose()
-      refresh()
     } catch (e) {
-      setActionError(errorMessage(e))
+      // đã bị xóa ở tab khác thì kết quả vẫn là không còn phiên này
+      if (!isAxiosError(e) || e.response?.status !== 404) {
+        setActionError(errorMessage(e))
+        return
+      }
     }
+    setAction(undefined)
+    setSessions((list) => list?.filter((s) => s.sessionId !== id))
+    choose()
+    refresh()
   }
 
   const page = (() => {
@@ -213,6 +230,14 @@ export default function ChatPage() {
   return (
     <>
       <h1 className="sr-only">AI Chat</h1>
+      {notice && (
+        <p role="alert" className="notice-error flex items-start justify-between gap-3">
+          <span>{notice}</span>
+          <button type="button" className="cursor-pointer font-medium underline" onClick={() => setNotice('')}>
+            Đóng
+          </button>
+        </p>
+      )}
       {page}
       {action === 'rename' && (
         <Dialog title="Đổi tên phiên" confirmLabel="Lưu" onClose={() => setAction(undefined)} onConfirm={rename}>

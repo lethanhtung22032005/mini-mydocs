@@ -281,15 +281,7 @@ export function ChatPanel(props: Props) {
           ) : (
             <Reply
               key={m.messageId}
-              sources={
-                m.citations.length > 0 && (
-                  <ul aria-label="Nguồn" className="mt-2 flex flex-wrap gap-1.5">
-                    {m.citations.map((c) => (
-                      <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
-                    ))}
-                  </ul>
-                )
-              }
+              sources={m.citations.length > 0 && <Sources citations={m.citations} documentId={documentId} onPage={onPage} />}
             >
               <Answer text={m.answer} />
             </Reply>
@@ -407,6 +399,46 @@ function Answer({ text }: { text: string }) {
   return (
     <div className="space-y-2 break-words [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
       <Markdown {...SAFE}>{text}</Markdown>
+    </div>
+  )
+}
+
+/** Nguồn dạng chip; đoạn trích hiện khi rê chuột, hoặc mở bằng nút (chạm, bàn phím, trình đọc màn hình). */
+function Sources({
+  citations,
+  documentId,
+  onPage,
+}: {
+  citations: Citation[]
+  documentId: number
+  onPage?: (page: number, excerpt?: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2">
+      <ul aria-label="Nguồn" className="flex flex-wrap gap-1.5">
+        {citations.map((c) => (
+          <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
+        ))}
+      </ul>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-primary"
+      >
+        {open ? 'Ẩn đoạn trích' : 'Xem đoạn trích'}
+      </button>
+      {open && (
+        <ol className="mt-1 space-y-1.5 text-xs text-slate-600">
+          {citations.map((c) => (
+            <li key={c.sourceNo} className="border-l-2 border-indigo-200 pl-2">
+              <span className="font-medium text-primary">{`[${c.sourceNo}] ${c.documentTitle} – trang ${c.page}`}</span>
+              <p className="line-clamp-3">{c.excerpt}</p>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   )
 }

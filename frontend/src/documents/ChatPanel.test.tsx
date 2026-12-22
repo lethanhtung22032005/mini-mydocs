@@ -127,6 +127,16 @@ describe('Hỏi đáp AI', () => {
     expect(onPage).toHaveBeenCalledWith(2, 'Thời hạn thuê 12 tháng')
   })
 
+  it('xem được đoạn trích bằng bàn phím hoặc chạm, không cần rê chuột', async () => {
+    history = [cited]
+    open({})
+    const toggle = await screen.findByRole('button', { name: 'Xem đoạn trích' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Ẩn đoạn trích' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Thời hạn thuê 12 tháng', { selector: 'p' })).toBeTruthy()
+  })
+
   it('ngoài trang tài liệu thì nguồn là liên kết tới đúng trang', async () => {
     history = [cited]
     open({})
