@@ -11,4 +11,7 @@ public interface RetrievalService {
 
     /** Tìm trên mọi tài liệu READY của người dùng (FR-RET-07); mỗi tài liệu tối đa 3 đoạn, tối đa {@code limit} đoạn. */
     List<Match> searchLibrary(long userId, String query, int limit);
+
+    /** Ngữ cảnh cho phiên "Toàn bộ thư viện" (FR-CHAT-14): như {@link #searchLibrary}, lấy top-k đoạn. */
+    List<Match> retrieveLibrary(long userId, String question);
 }

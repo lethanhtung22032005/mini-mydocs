@@ -49,6 +49,11 @@ public class CosineRetrievalService implements RetrievalService {
     }
 
     @Override
+    public List<Match> retrieveLibrary(long userId, String question) {
+        return searchLibrary(userId, question, topK);
+    }
+
+    @Override
     public List<Match> searchLibrary(long userId, String query, int limit) {
         var model = embeddings.model();
         var page = org.springframework.data.domain.PageRequest.ofSize(scanBatch);

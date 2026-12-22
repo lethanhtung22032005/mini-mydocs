@@ -313,7 +313,9 @@ paths:
         "404": { description: NOT_FOUND }
     post:
       tags: [Chat]
-      description: Phiên trên nhiều tài liệu (1–20) hoặc một danh mục; chỉ gửi một trong hai.
+      description: >-
+        Phiên trên nhiều tài liệu (1–20, scope MULTI), một danh mục (CATEGORY) hoặc toàn bộ thư viện
+        (`library: true`, scope LIBRARY: mọi tài liệu READY tại thời điểm hỏi, FR-CHAT-14); chỉ gửi một trong ba.
       requestBody:
         content:
           application/json:
@@ -322,11 +324,12 @@ paths:
               properties:
                 documentIds: { type: array, items: { type: integer } }
                 categoryId: { type: integer }
+                library: { type: boolean, enum: [true] }
       responses:
         "201": { description: "{sessionId, messages}" }
         "400": { description: VALIDATION_ERROR }
         "404": { description: NOT_FOUND }
-        "409": { description: DOCUMENT_NOT_READY }
+        "409": { description: "DOCUMENT_NOT_READY; SCOPE_EMPTY khi thư viện chưa có tài liệu sẵn sàng" }
 
   /documents/{id}/chat/sessions:
     parameters:

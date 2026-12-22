@@ -190,6 +190,16 @@ describe('Trang AI Chat', () => {
     expect(calls.map((c) => c.key)).toContain('GET /chat/sessions/40')
   })
 
+  it('phiên mới trên toàn bộ thư viện', async () => {
+    open()
+    await list()
+    press('Toàn bộ thư viện')
+    expect(screen.getByText(/mọi tài liệu sẵn sàng/)).toBeTruthy()
+    press('Bắt đầu hỏi')
+    await screen.findByLabelText('Câu hỏi')
+    expect(posted).toEqual([{ library: true }])
+  })
+
   it('phiên mới theo danh mục', async () => {
     open()
     await list()
