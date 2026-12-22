@@ -121,9 +121,20 @@ describe('Hỏi đáp AI', () => {
     open()
     await screen.findByText('Thời hạn bao lâu?')
     expect(screen.getByText('12 tháng').tagName).toBe('STRONG')
-    expect(screen.getByText('Thời hạn thuê 12 tháng')).toBeTruthy()
+    // nguồn là chip gọn; đoạn trích hiện khi rê chuột (FR-CHAT-08)
+    expect(screen.getByTitle('Thời hạn thuê 12 tháng').textContent).toContain('Hợp đồng · tr. 2')
     fireEvent.click(screen.getByRole('button', { name: '[1] Hợp đồng – trang 2' }))
     expect(onPage).toHaveBeenCalledWith(2, 'Thời hạn thuê 12 tháng')
+  })
+
+  it('xem được đoạn trích bằng bàn phím hoặc chạm, không cần rê chuột', async () => {
+    history = [cited]
+    open({})
+    const toggle = await screen.findByRole('button', { name: 'Xem đoạn trích' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Ẩn đoạn trích' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Thời hạn thuê 12 tháng', { selector: 'p' })).toBeTruthy()
   })
 
   it('ngoài trang tài liệu thì nguồn là liên kết tới đúng trang', async () => {

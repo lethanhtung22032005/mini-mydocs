@@ -1,5 +1,5 @@
-import { SendHorizontal, Square } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Bot, FileText, SendHorizontal, Square } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
 import { isAxiosError } from 'axios'
@@ -56,14 +56,19 @@ const failed = new Map<number, { question: string; message: string }>()
 
 /** Ảnh và liên kết trong câu trả lời có thể do tài liệu cài vào để gửi dữ liệu ra ngoài: không hiển thị. */
 const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
-const bubble = 'ml-8 rounded-lg bg-indigo-600 px-3 py-2 whitespace-pre-wrap text-white'
 
-type Props = { onPage?: (page: number, excerpt?: string) => void } & (
+type Props = {
+  onPage?: (page: number, excerpt?: string) => void
+  /** Chiếm hết chiều cao khung chứa: tin nhắn cuộn bên trong, ô nhập nằm ở đáy (trang AI Chat). */
+  fill?: boolean
+  /** Số tin nhắn đổi (vừa hỏi xong): nơi gọi đọc lại tên phiên. */
+  onMessages?: (count: number) => void
+} & (
   { documentId: number; sessionId?: never } | { sessionId: number; documentId?: never }
 )
 
 export function ChatPanel(props: Props) {
-  const { onPage } = props
+  const { onPage, fill = false, onMessages } = props
   const single = props.documentId !== undefined
   // khóa của mọi trạng thái giữ ngoài component: mã tài liệu, hoặc số âm của mã phiên nhiều tài liệu
   const documentId = props.documentId ?? -props.sessionId
@@ -168,6 +173,11 @@ export function ChatPanel(props: Props) {
     end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [chat?.messages.length, waiting, partial])
 
+  const count = chat?.messages.length
+  useEffect(() => {
+    if (count !== undefined) onMessages?.(count)
+  }, [count, onMessages])
+
   const text = question.trim()
   const canSend = Boolean(text) && question.length <= MAX && waiting === undefined && !switching
 
@@ -233,7 +243,7 @@ export function ChatPanel(props: Props) {
   if (!chat) return <Loading />
 
   return (
-    <div className="space-y-3 text-sm">
+    <div className={`text-sm ${fill ? 'flex h-full min-h-0 flex-col' : 'space-y-3'}`}>
       {single && (
         <SessionBar
           documentId={documentId}
@@ -257,33 +267,33 @@ export function ChatPanel(props: Props) {
           }}
         />
       )}
-      <div className="max-h-[55vh] space-y-3 overflow-y-auto">
+      <div
+        className={`space-y-4 overflow-y-auto ${fill ? 'min-h-0 flex-1 px-4 py-5 lg:px-6' : 'max-h-[55vh] py-1'}`}
+      >
         {chat.messages.length === 0 && waiting === undefined && (
-          <p className="text-slate-500">
-            Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'các tài liệu trong phạm vi'}.
+          <p className={`text-slate-500 ${fill ? 'py-16 text-center' : ''}`}>
+            Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'tài liệu trong phạm vi của phiên'}.
           </p>
         )}
         {chat.messages.map((m) =>
           m.role === 'USER' ? (
-            <p key={m.messageId} className={bubble}>
-              {m.answer}
-            </p>
+            <Question key={m.messageId} text={m.answer} />
           ) : (
-            <div key={m.messageId} className="rounded-lg bg-slate-100 px-3 py-2">
+            <Reply
+              key={m.messageId}
+              sources={m.citations.length > 0 && <Sources citations={m.citations} documentId={documentId} onPage={onPage} />}
+            >
               <Answer text={m.answer} />
-              {m.citations.map((c) => (
-                <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
-              ))}
-            </div>
+            </Reply>
           ),
         )}
         {waiting !== undefined && (
           <>
-            <p className={bubble}>{waiting}</p>
+            <Question text={waiting} />
             {partial ? (
-              <div className="rounded-lg bg-slate-100 px-3 py-2">
+              <Reply>
                 <Answer text={partial} />
-              </div>
+              </Reply>
             ) : (
               <Loading label="Đang trả lời…" />
             )}
@@ -292,7 +302,7 @@ export function ChatPanel(props: Props) {
         <div ref={end} />
       </div>
       {failure && (
-        <div className="notice-error flex flex-wrap items-center justify-between gap-2">
+        <div className={`notice-error flex flex-wrap items-center justify-between gap-2 ${fill ? 'mx-4 mb-0' : ''}`}>
           <span>{failure.message}</span>
           <button
             type="button"
@@ -304,43 +314,83 @@ export function ChatPanel(props: Props) {
           </button>
         </div>
       )}
-      <form onSubmit={send} className="flex items-end gap-2">
-        <textarea
-          aria-label="Câu hỏi"
-          rows={2}
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={keyDown}
-          placeholder="Hỏi về tài liệu (Enter để gửi)"
-          className="min-w-0 flex-1 resize-y rounded-lg border border-slate-300 px-3 py-2"
-        />
-        {waiting === undefined ? (
-          <button
-            type="submit"
-            aria-label="Gửi"
-            disabled={!canSend}
-            className="btn-primary"
-            // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
-            onClick={(e) => e.detail > 1 && e.preventDefault()}
-          >
-            <SendHorizontal className="size-4" aria-hidden />
-          </button>
-        ) : (
-          // key khác để bấm đúp vào Gửi không trúng ngay nút Dừng
-          <button
-            key="stop"
-            type="button"
-            aria-label="Dừng"
-            className="btn-primary"
-            onClick={(e) => e.detail < 2 && stops.get(documentId)?.abort()}
-          >
-            <Square className="size-4" aria-hidden />
-          </button>
+      <form onSubmit={send} className={fill ? 'border-t border-slate-200 p-3 lg:p-4' : ''}>
+        <div className="rounded-xl border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
+          <textarea
+            aria-label="Câu hỏi"
+            rows={2}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={keyDown}
+            placeholder="Đặt câu hỏi về tài liệu… (Enter để gửi, Shift+Enter xuống dòng)"
+            className="block max-h-48 w-full resize-none rounded-xl px-3 pt-2.5 focus:outline-none"
+          />
+          <div className="flex items-center gap-3 px-3 pb-2">
+            <span className={`text-xs tabular-nums ${question.length > MAX ? 'text-red-700' : 'text-slate-400'}`}>
+              {question.length}/{MAX}
+            </span>
+            <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-400 sm:block">
+              AI có thể sai, hãy kiểm tra nguồn.
+            </span>
+            <span className="ml-auto">
+              {waiting === undefined ? (
+                <button
+                  type="submit"
+                  aria-label="Gửi"
+                  disabled={!canSend}
+                  className="btn-primary gap-1.5 px-3 py-1.5 text-sm disabled:cursor-not-allowed"
+                  // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
+                  onClick={(e) => e.detail > 1 && e.preventDefault()}
+                >
+                  Gửi
+                  <SendHorizontal className="size-4" aria-hidden />
+                </button>
+              ) : (
+                // key khác để bấm đúp vào Gửi không trúng ngay nút Dừng
+                <button
+                  key="stop"
+                  type="button"
+                  aria-label="Dừng"
+                  className="btn-secondary gap-1.5 px-3 py-1.5 text-sm"
+                  onClick={(e) => e.detail < 2 && stops.get(documentId)?.abort()}
+                >
+                  <Square className="size-3.5" aria-hidden />
+                  Dừng
+                </button>
+              )}
+            </span>
+          </div>
+        </div>
+        {question.length > MAX && (
+          <p className="mt-1 text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
         )}
       </form>
-      {question.length > MAX && (
-        <p className="text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
-      )}
+    </div>
+  )
+}
+
+function Question({ text }: { text: string }) {
+  return (
+    <div className="flex justify-end">
+      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 break-words whitespace-pre-wrap text-white">
+        {text}
+      </p>
+    </div>
+  )
+}
+
+function Reply({ children, sources }: { children: ReactNode; sources?: ReactNode }) {
+  return (
+    <div className="flex gap-2.5">
+      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-indigo-50 text-primary">
+        <Bot className="size-4" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="w-fit max-w-full rounded-2xl rounded-tl-md border border-slate-200 bg-slate-50 px-4 py-3 leading-relaxed">
+          {children}
+        </div>
+        {sources}
+      </div>
     </div>
   )
 }
@@ -353,23 +403,71 @@ function Answer({ text }: { text: string }) {
   )
 }
 
+/** Nguồn dạng chip; đoạn trích hiện khi rê chuột, hoặc mở bằng nút (chạm, bàn phím, trình đọc màn hình). */
+function Sources({
+  citations,
+  documentId,
+  onPage,
+}: {
+  citations: Citation[]
+  documentId: number
+  onPage?: (page: number, excerpt?: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-2">
+      <ul aria-label="Nguồn" className="flex flex-wrap gap-1.5">
+        {citations.map((c) => (
+          <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
+        ))}
+      </ul>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-primary"
+      >
+        {open ? 'Ẩn đoạn trích' : 'Xem đoạn trích'}
+      </button>
+      {open && (
+        <ol className="mt-1 space-y-1.5 text-xs text-slate-600">
+          {citations.map((c) => (
+            <li key={c.sourceNo} className="border-l-2 border-indigo-200 pl-2">
+              <span className="font-medium text-primary">{`[${c.sourceNo}] ${c.documentTitle} – trang ${c.page}`}</span>
+              <p className="line-clamp-3">{c.excerpt}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
 function Source({ citation, onPage }: { citation: Citation; onPage?: (page: number, excerpt?: string) => void }) {
   const { sourceNo, documentId, documentTitle, page, excerpt } = citation
   const label = `[${sourceNo}] ${documentTitle} – trang ${page}`
-  const style = 'cursor-pointer text-left font-medium text-primary hover:underline'
+  const style =
+    'inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-primary'
+  const content = (
+    <>
+      <span className="text-primary">[{sourceNo}]</span>
+      <FileText className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+      <span className="truncate">{`${documentTitle} · tr. ${page}`}</span>
+    </>
+  )
 
+  // Đoạn trích hiện khi rê chuột (FR-CHAT-08); bấm thì mở đúng trang
   return (
-    <div className="mt-2 border-l-2 border-indigo-200 pl-2 text-xs" title={excerpt}>
+    <li className="max-w-full" title={excerpt}>
       {onPage ? (
-        <button type="button" className={style} onClick={() => onPage(page, excerpt)}>
-          {label}
+        <button type="button" aria-label={label} className={style} onClick={() => onPage(page, excerpt)}>
+          {content}
         </button>
       ) : (
-        <Link to={`/documents/${documentId}?page=${page}`} className={style}>
-          {label}
+        <Link to={`/documents/${documentId}?page=${page}`} aria-label={label} className={style}>
+          {content}
         </Link>
       )}
-      <p className="line-clamp-2 text-slate-500">{excerpt}</p>
-    </div>
+    </li>
   )
 }

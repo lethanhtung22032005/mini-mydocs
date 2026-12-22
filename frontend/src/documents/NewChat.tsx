@@ -1,0 +1,158 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { api } from '../api/client'
+import { apiError, errorMessage } from '../api/errors'
+import type { Chat } from './chatTypes'
+import type { Doc } from './types'
+
+type Category = { id: number; name: string }
+type Mode = 'one' | 'many'
+
+const MAX_DOCUMENTS = 20
+const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5'
+
+/** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu hoặc một danh mục (FR-CHAT-10, FR-CHAT-11). */
+export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated: (sessionId: number) => void }) {
+  const [mode, setMode] = useState<Mode>('one')
+  const [documentId, setDocumentId] = useState('')
+  const [byCategory, setByCategory] = useState(false)
+  const [picked, setPicked] = useState<number[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [category, setCategory] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (mode !== 'many') return
+    let current = true
+    api.get<{ items: Category[] }>('/categories').then(
+      ({ data }) => current && setCategories(data.items),
+      (e: unknown) => current && setError(errorMessage(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [mode])
+
+  const ready =
+    mode === 'one'
+      ? Boolean(documentId)
+      : byCategory
+        ? Boolean(category)
+        : picked.length > 0 && picked.length <= MAX_DOCUMENTS
+
+  async function start(event: FormEvent) {
+    event.preventDefault()
+    if (!ready || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data } =
+        mode === 'one'
+          ? await api.post<Chat>(`/documents/${documentId}/chat/sessions`)
+          : await api.post<Chat>('/chat/sessions', byCategory ? { categoryId: Number(category) } : { documentIds: picked })
+      onCreated(data.sessionId)
+    } catch (e) {
+      setError(apiError(e).details?.documentIds ?? errorMessage(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={start} className="mx-auto w-full max-w-xl space-y-5 p-4 text-sm lg:p-8">
+      <div>
+        <h2 className="text-lg font-semibold">Cuộc trò chuyện mới</h2>
+        <p className="mt-1 text-slate-500">Chọn phạm vi tài liệu mà AI được dùng để trả lời.</p>
+      </div>
+      <div role="group" aria-label="Phạm vi hỏi" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+        {(
+          [
+            ['one', 'Một tài liệu'],
+            ['many', 'Nhiều tài liệu'],
+          ] as const
+        ).map(([value, name]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={mode === value}
+            onClick={() => {
+              setMode(value)
+              setError('')
+            }}
+            className={`cursor-pointer rounded-md px-3 py-2 font-medium ${
+              mode === value ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {mode === 'one' ? (
+        <label className="block font-medium">
+          Tài liệu
+          <select value={documentId} onChange={(e) => setDocumentId(e.target.value)} className={field}>
+            <option value="" disabled>
+              Chọn tài liệu để hỏi
+            </option>
+            {documents.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <>
+          <div className="flex gap-4">
+            {[
+              ['Chọn tài liệu', false],
+              ['Theo danh mục', true],
+            ].map(([name, value]) => (
+              <label key={String(name)} className="flex items-center gap-1.5">
+                <input type="radio" checked={byCategory === value} onChange={() => setByCategory(Boolean(value))} />
+                {name}
+              </label>
+            ))}
+          </div>
+          {byCategory ? (
+            <label className="block font-medium">
+              Danh mục
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
+                <option value="">Chọn danh mục</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <fieldset>
+              <legend className="font-medium">
+                Tài liệu ({picked.length}/{MAX_DOCUMENTS})
+              </legend>
+              <div className="mt-1 max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+                {documents.map((d) => (
+                  <label key={d.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(d.id)}
+                      disabled={picked.length >= MAX_DOCUMENTS && !picked.includes(d.id)}
+                      onChange={(e) =>
+                        setPicked((list) => (e.target.checked ? [...list, d.id] : list.filter((x) => x !== d.id)))
+                      }
+                    />
+                    <span className="min-w-0 break-words">{d.title}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </>
+      )}
+      {error && <p className="notice-error">{error}</p>}
+      <button type="submit" className="btn-primary w-full" disabled={!ready || busy}>
+        Bắt đầu hỏi
+      </button>
+    </form>
+  )
+}
