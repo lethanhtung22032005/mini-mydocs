@@ -1,22 +1,36 @@
-import { useEffect, useState } from 'react'
+import { ArrowLeft, FileText, Library, Pencil, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { Dialog } from '../components/Dialog'
+import { Field } from '../components/Field'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { ChatPanel } from '../documents/ChatPanel'
-import { ScopedChat } from '../documents/ScopedChat'
-import type { DocPage } from '../documents/types'
+import { scopeLabel, type SessionInfo } from '../documents/chatSessions'
+import type { Chat } from '../documents/chatTypes'
+import { NewChat } from '../documents/NewChat'
+import { SessionList } from '../documents/SessionList'
+import type { Doc, DocPage } from '../documents/types'
+
+const icon =
+  'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900'
 
 export default function ChatPage() {
-  const [result, setResult] = useState<DocPage>()
+  const [docs, setDocs] = useState<Doc[]>()
+  const [sessions, setSessions] = useState<SessionInfo[]>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [listVersion, setListVersion] = useState(0)
+  const [action, setAction] = useState<'rename' | 'delete'>()
+  const [title, setTitle] = useState('')
+  const [actionError, setActionError] = useState('')
   const [params, setParams] = useSearchParams()
 
   useEffect(() => {
     let current = true
     api.get<DocPage>('/documents', { params: { status: 'READY', size: 100 } }).then(
-      ({ data }) => current && setResult(data),
+      ({ data }) => current && setDocs(data.items),
       (e: unknown) => current && setError(errorMessage(e)),
     )
     return () => {
@@ -24,13 +38,70 @@ export default function ChatPage() {
     }
   }, [version])
 
-  const many = params.get('mode') === 'many'
-  const selected = result?.items.find((d) => d.id === Number(params.get('document')))
+  useEffect(() => {
+    let current = true
+    api.get<SessionInfo[]>('/chat/sessions').then(
+      ({ data }) => current && setSessions(data),
+      (e: unknown) => current && setError(errorMessage(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [version, listVersion])
 
-  return (
-    <>
-      <h1 className="mb-4 text-2xl font-bold">AI Chat</h1>
-      {error ? (
+  const refresh = useCallback(() => setListVersion((v) => v + 1), [])
+  const choose = useCallback(
+    (session?: number) => setParams(session ? { session: String(session) } : {}, { replace: true }),
+    [setParams],
+  )
+
+  // Liên kết cũ /chat?document=n: mở phiên dùng gần nhất của tài liệu đó
+  const legacy = params.get('document')
+  useEffect(() => {
+    if (!legacy) return
+    let current = true
+    api.get<Chat>(`/documents/${Number(legacy)}/chat`).then(
+      ({ data }) => {
+        if (!current) return
+        choose(data.sessionId)
+        refresh()
+      },
+      (e: unknown) => current && setError(errorMessage(e)),
+    )
+    return () => {
+      current = false
+    }
+  }, [legacy, choose, refresh])
+
+  const titles = useMemo(() => new Map((docs ?? []).map((d) => [d.id, d.title])), [docs])
+  const id = Number(params.get('session')) || undefined
+  const selected = sessions?.find((s) => s.sessionId === id)
+
+  async function rename() {
+    try {
+      await api.patch(`/chat/sessions/${id}`, { title })
+      setAction(undefined)
+      refresh()
+    } catch (e) {
+      setActionError(errorMessage(e))
+    }
+  }
+
+  async function remove() {
+    try {
+      await api.delete(`/chat/sessions/${id}`)
+      setAction(undefined)
+      setSessions((list) => list?.filter((s) => s.sessionId !== id))
+      choose()
+      refresh()
+    } catch (e) {
+      setActionError(errorMessage(e))
+    }
+  }
+
+  const page = (() => {
+    if (error) {
+      return (
         <ErrorState
           message={error}
           onRetry={() => {
@@ -38,63 +109,122 @@ export default function ChatPage() {
             setVersion((v) => v + 1)
           }}
         />
-      ) : !result ? (
-        <Loading />
-      ) : result.items.length === 0 ? (
+      )
+    }
+    if (!docs || !sessions || legacy) return <Loading />
+    if (docs.length === 0 && sessions.length === 0) {
+      return (
         <Empty title="Chưa có tài liệu nào sẵn sàng để hỏi đáp.">
           <Link to="/documents" className="font-medium text-primary">
             Về Tài liệu của tôi
           </Link>
         </Empty>
-      ) : (
-        <div className="max-w-3xl space-y-4">
-          <div className="flex gap-1 border-b border-slate-200" role="group" aria-label="Phạm vi hỏi">
-            {[
-              ['Một tài liệu', false],
-              ['Nhiều tài liệu hoặc danh mục', true],
-            ].map(([name, value]) => (
-              <button
-                key={String(name)}
-                type="button"
-                aria-pressed={many === value}
-                onClick={() => setParams(value ? { mode: 'many' } : {}, { replace: true })}
-                className={`-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${
-                  many === value ? 'border-primary text-primary' : 'border-transparent text-slate-500'
-                }`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-          {many ? (
-            <ScopedChat documents={result.items} />
-          ) : (
+      )
+    }
+    const ScopeIcon = selected?.scope === 'DOCUMENT' ? FileText : Library
+    return (
+      <div className="grid gap-4 lg:h-[calc(100dvh-8.25rem)] lg:grid-cols-[300px_minmax(0,1fr)]">
+        {/* Màn hình nhỏ: đang mở phiên thì chỉ hiện khung chat, có nút quay lại danh sách */}
+        <aside
+          className={`${selected ? 'hidden lg:block' : ''} min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white max-lg:max-h-[50vh]`}
+        >
+          <SessionList
+            sessions={sessions}
+            titles={titles}
+            selected={selected?.sessionId}
+            onSelect={choose}
+            onNew={() => choose()}
+          />
+        </aside>
+        <section
+          className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white ${
+            selected ? 'h-[calc(100dvh-6.25rem)] lg:h-auto' : ''
+          }`}
+        >
+          {selected ? (
             <>
-              <label className="block text-sm font-medium">
-                Tài liệu
-                <select
-                  value={selected?.id ?? ''}
-                  onChange={(e) => setParams({ document: e.target.value }, { replace: true })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+              <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-3 lg:px-5">
+                <button type="button" aria-label="Danh sách phiên" className={`${icon} lg:hidden`} onClick={() => choose()}>
+                  <ArrowLeft className="size-4" aria-hidden />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-semibold">{selected.title ?? 'Phiên mới'}</h2>
+                  {selected.scope === 'DOCUMENT' && selected.documentId !== null ? (
+                    <Link
+                      to={`/documents/${selected.documentId}`}
+                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      <ScopeIcon className="size-3 shrink-0" aria-hidden />
+                      <span className="truncate">{scopeLabel(selected, titles)}</span>
+                    </Link>
+                  ) : (
+                    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary">
+                      <ScopeIcon className="size-3 shrink-0" aria-hidden />
+                      <span className="truncate">{scopeLabel(selected, titles)}</span>
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Đổi tên phiên"
+                  title="Đổi tên phiên"
+                  className={icon}
+                  onClick={() => {
+                    setTitle(selected.title ?? '')
+                    setActionError('')
+                    setAction('rename')
+                  }}
                 >
-                  <option value="" disabled>
-                    Chọn tài liệu để hỏi
-                  </option>
-                  {result.items.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selected && (
-                <section className="rounded-lg border border-slate-200 bg-white p-4">
-                  <ChatPanel key={selected.id} documentId={selected.id} />
-                </section>
-              )}
+                  <Pencil className="size-4" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Xóa phiên"
+                  title="Xóa phiên"
+                  className={icon}
+                  onClick={() => {
+                    setActionError('')
+                    setAction('delete')
+                  }}
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              </header>
+              <div className="min-h-0 flex-1">
+                <ChatPanel key={selected.sessionId} sessionId={selected.sessionId} fill onMessages={refresh} />
+              </div>
             </>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <NewChat
+                documents={docs}
+                onCreated={(session) => {
+                  choose(session)
+                  refresh()
+                }}
+              />
+            </div>
           )}
-        </div>
+        </section>
+      </div>
+    )
+  })()
+
+  return (
+    <>
+      <h1 className="sr-only">AI Chat</h1>
+      {page}
+      {action === 'rename' && (
+        <Dialog title="Đổi tên phiên" confirmLabel="Lưu" onClose={() => setAction(undefined)} onConfirm={rename}>
+          <Field label="Tên phiên" value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
+          {actionError && <p className="notice-error">{actionError}</p>}
+        </Dialog>
+      )}
+      {action === 'delete' && (
+        <Dialog title="Xóa phiên chat?" confirmLabel="Xóa" onClose={() => setAction(undefined)} onConfirm={remove}>
+          <p>Câu hỏi, câu trả lời và nguồn của phiên này sẽ bị xóa, không khôi phục được.</p>
+          {actionError && <p className="notice-error">{actionError}</p>}
+        </Dialog>
       )}
     </>
   )
