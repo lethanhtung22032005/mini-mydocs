@@ -20,6 +20,7 @@ const back = (
 
 /** Máy chủ đổi file Word sang PDF khi xử lý; trình xem và trích dẫn dùng bản PDF đó. */
 const isWord = (doc: Doc) => /\.docx?$/i.test(doc.originalName)
+const extension = (doc: Doc) => doc.originalName.split('.').pop()!.toLowerCase()
 
 export default function DocumentPage() {
   const id = Number(useParams().id)
@@ -82,15 +83,16 @@ function Detail({ id }: { id: number }) {
     viewer.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }
 
-  async function download() {
+  /** `original`: file gốc (PDF hoặc Word); không thì bản PDF máy chủ đã đổi từ Word. */
+  async function download(original: boolean) {
     try {
       const { data } = await api.get<Blob>(`/documents/${id}/file`, {
-        params: { download: true },
+        params: original ? { download: true } : undefined,
         responseType: 'blob',
       })
       const link = document.createElement('a')
       link.href = URL.createObjectURL(data)
-      link.download = isWord(doc!) ? doc!.originalName : `${doc!.title}.pdf`
+      link.download = original && isWord(doc!) ? doc!.originalName : `${doc!.title}.pdf`
       link.click()
       URL.revokeObjectURL(link.href)
     } catch (e) {
@@ -131,6 +133,7 @@ function Detail({ id }: { id: number }) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
               {[
                 ['Danh mục', doc.category?.name ?? 'Chưa phân loại'],
+                ['Định dạng', isWord(doc) ? `Word (.${extension(doc)})` : 'PDF'],
                 ['Số trang', doc.pageCount === null ? '—' : `${doc.pageCount} trang`],
                 ['Dung lượng', formatSize(doc.sizeBytes)],
                 ['Ngày tải', new Date(doc.createdAt).toLocaleDateString('vi-VN')],
@@ -145,10 +148,18 @@ function Detail({ id }: { id: number }) {
             {doc.status === 'FAILED' && doc.errorMessage && (
               <p className="notice-error mt-3 mb-0">{doc.errorMessage}</p>
             )}
-            <button type="button" className="btn-primary mt-3 gap-2" onClick={() => void download()}>
-              <Download className="size-4" aria-hidden />
-              Tải về
-            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn-primary gap-2" onClick={() => void download(true)}>
+                <Download className="size-4" aria-hidden />
+                {isWord(doc) ? `Tải về (.${extension(doc)})` : 'Tải về (PDF)'}
+              </button>
+              {isWord(doc) && doc.status === 'READY' && (
+                <button type="button" className="btn-secondary gap-2" onClick={() => void download(false)}>
+                  <Download className="size-4" aria-hidden />
+                  Tải bản PDF
+                </button>
+              )}
+            </div>
           </section>
           <section className="rounded-lg border border-slate-200 bg-white p-4">
             {doc.status === 'READY' ? (

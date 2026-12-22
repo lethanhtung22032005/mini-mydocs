@@ -151,7 +151,7 @@ describe('Chi tiết tài liệu', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     open()
     await page(/trang 1 /)
-    press('Tải về')
+    press('Tải về (PDF)')
     await waitFor(() => expect(click).toHaveBeenCalled())
     expect(calls.at(-1)).toEqual({ key: 'GET /documents/3/file', params: { download: true } })
     click.mockRestore()
@@ -263,8 +263,30 @@ describe('Chi tiết tài liệu', () => {
       names.push(this.download)
     })
     open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Tải về' }))
+    expect(await screen.findByText('Word (.docx)')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải về (.docx)' }))
     await waitFor(() => expect(names).toEqual(['Hợp đồng.docx']))
+    expect(calls.at(-1)).toEqual({ key: 'GET /documents/3/file', params: { download: true } })
     click.mockRestore()
+  })
+
+  it('file Word sẵn sàng thì tải được cả bản PDF đã chuyển đổi', async () => {
+    doc = { ...doc, originalName: 'Hợp đồng.doc' }
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải bản PDF' }))
+    await waitFor(() => expect(names).toEqual(['Hợp đồng.pdf']))
+    expect(calls.at(-1)).toEqual({ key: 'GET /documents/3/file', params: undefined })
+    click.mockRestore()
+  })
+
+  it('file Word chưa chuyển đổi xong thì chưa có nút tải bản PDF', async () => {
+    doc = { ...doc, originalName: 'Hợp đồng.docx', status: 'FAILED', errorMessage: 'Không đổi được' }
+    open()
+    await screen.findByRole('button', { name: 'Tải về (.docx)' })
+    expect(screen.queryByRole('button', { name: 'Tải bản PDF' })).toBeNull()
   })
 })
