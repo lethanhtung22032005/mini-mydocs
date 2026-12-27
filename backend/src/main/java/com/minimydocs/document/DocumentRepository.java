@@ -23,6 +23,8 @@ public interface DocumentRepository extends JpaRepository<Document, Long>, JpaSp
             + "where d.user.id = :userId and d.category is not null group by d.category.id")
     List<Object[]> countByCategory(Long userId);
 
+    List<Document> findByUserIdAndStatusOrderById(Long userId, DocumentStatus status);
+
     List<Document> findByCategoryIdAndUserIdAndStatusOrderById(Long categoryId, Long userId, DocumentStatus status);
 
     long countByUserIdAndCategoryIsNull(Long userId);

@@ -1,5 +1,5 @@
 package com.minimydocs.ai;
 
 public enum AiOperation {
-    SUMMARY, CHAT, EMBEDDING
+    SUMMARY, CHAT, EMBEDDING, WIKI
 }

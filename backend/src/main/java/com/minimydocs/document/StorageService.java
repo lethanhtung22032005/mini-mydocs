@@ -19,6 +19,9 @@ public interface StorageService {
 
     Resource load(String path);
 
+    /** Tên các file (không gồm thư mục con) trong một thư mục; thư mục chưa có thì rỗng. */
+    java.util.List<String> list(String directory);
+
     /** Xóa file; file không còn thì bỏ qua. */
     void delete(String path);
 }

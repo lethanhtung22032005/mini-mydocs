@@ -46,10 +46,10 @@ export function NewChat({
     mode === 'library'
       ? true
       : mode === 'one'
-      ? Boolean(documentId)
-      : byCategory
-        ? Boolean(category)
-        : picked.length > 0 && picked.length <= MAX_DOCUMENTS
+        ? Boolean(documentId)
+        : byCategory
+          ? Boolean(category)
+          : picked.length > 0 && picked.length <= MAX_DOCUMENTS
 
   async function start(event: FormEvent) {
     event.preventDefault()
@@ -102,8 +102,8 @@ export function NewChat({
       </div>
       {mode === 'library' ? (
         <p className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-slate-700">
-          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({readyTotal} tài liệu), kể cả tài liệu tải lên
-          sau khi tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.
+          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({readyTotal} tài liệu), kể cả tài liệu tải lên sau khi
+          tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.
         </p>
       ) : mode === 'one' ? (
         <label className="block font-medium">

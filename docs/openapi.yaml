@@ -440,6 +440,55 @@ paths:
         "429": { description: "SEARCH_LIMIT: tối đa 30 lần mỗi phút" }
         "503": { description: AI_UNAVAILABLE }
 
+  /wiki/build:
+    post:
+      tags: [Wiki]
+      summary: Cập nhật wiki chạy nền (FR-WIKI-01, 02)
+      description: Chỉ sinh lại trang của tài liệu mới, trang lỗi hoặc tài liệu đã xử lý lại; mỗi người dùng một lần cùng lúc. Hai lỗi AI liên tiếp thì dừng sớm (stopped).
+      responses:
+        "202": { description: Đã bắt đầu, content: { application/json: { schema: { $ref: "#/components/schemas/WikiStatus" } } } }
+        "401": { description: UNAUTHORIZED }
+        "409": { description: "WIKI_BUILD_RUNNING hoặc WIKI_NO_DOCUMENTS" }
+        "503": { description: AI_UNAVAILABLE }
+  /wiki:
+    get:
+      tags: [Wiki]
+      summary: Trạng thái, tiến độ và danh sách trang (mục lục đứng đầu)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WikiStatus" } } } }
+        "401": { description: UNAUTHORIZED }
+  /wiki/pages/{slug}:
+    get:
+      tags: [Wiki]
+      summary: Một trang wiki dạng Markdown (slug "muc-luc" là mục lục)
+      description: Liên kết trong nội dung chỉ trỏ tới /wiki/{slug} và /documents/{id}?page=n.
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,100}$" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: { type: string }
+                  title: { type: string }
+                  documentId: { type: integer, nullable: true }
+                  status: { type: string, enum: [READY, FAILED] }
+                  generatedAt: { type: string, format: date-time, nullable: true }
+                  content: { type: string }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả trang của người khác)" }
+  /wiki/export:
+    get:
+      tags: [Wiki]
+      summary: Tải toàn bộ wiki dạng .zip (FR-WIKI-03)
+      responses:
+        "200": { description: "wiki.zip: muc-luc.md và mỗi tài liệu một file .md", content: { application/zip: {} } }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: Chưa có trang nào }
+
   /dashboard:
     get:
       tags: [Dashboard]
@@ -492,6 +541,29 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    WikiStatus:
+      type: object
+      properties:
+        running: { type: boolean }
+        total: { type: integer }
+        done: { type: integer }
+        failed: { type: integer }
+        stopped: { type: boolean, description: "Dừng sớm vì lỗi AI liên tiếp" }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true, description: Lúc mục lục được dựng lần cuối }
+        pendingDocuments: { type: integer }
+        pages:
+          type: array
+          items:
+            type: object
+            properties:
+              slug: { type: string }
+              title: { type: string }
+              documentId: { type: integer, nullable: true }
+              status: { type: string, enum: [READY, FAILED] }
+              generatedAt: { type: string, format: date-time, nullable: true }
+              hasContent: { type: boolean }
     Error:
       type: object
       properties:

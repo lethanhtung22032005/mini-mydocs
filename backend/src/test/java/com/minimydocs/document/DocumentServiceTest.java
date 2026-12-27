@@ -54,7 +54,7 @@ class DocumentServiceTest {
             return i.getArgument(0);
         });
         service = new DocumentService(documents, users, ownership, storage, transaction, QUOTA,
-                mock(DocumentChunkRepository.class), mock(DocumentProcessor.class), mock(EntityManager.class));
+                mock(DocumentChunkRepository.class), mock(DocumentProcessor.class), mock(EntityManager.class), org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
     private static MockMultipartFile pdf(String name, int size) {

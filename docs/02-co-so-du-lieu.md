@@ -141,5 +141,21 @@ Không trỏ tới `document_chunks`, vì xử lý lại sẽ xóa chunk mà tr�
 | error_code | VARCHAR(40) | NULL |
 | created_at | DATETIME(6) | index (user_id, created_at) |
 
+## wiki_pages (V6, FR-WIKI-01..03)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | FK users, CASCADE |
+| document_id | BIGINT NULL | FK documents, CASCADE, UNIQUE; NULL là trang mục lục |
+| slug | VARCHAR(100) | UNIQUE (user_id, slug); trang tài liệu kết thúc bằng `-{documentId}`, mục lục là `muc-luc` |
+| title | VARCHAR(255) | tên tài liệu lúc sinh (khi đọc lấy tên hiện tại) |
+| body | MEDIUMTEXT NULL | chỉ phần thân Gemini viết; tiêu đề, liên kết ghép khi đọc/xuất |
+| status | VARCHAR(10) | READY, FAILED (lỗi lần gần nhất, body cũ vẫn giữ) |
+| error_code | VARCHAR(40) NULL | AI_UNAVAILABLE, NO_TEXT, INTERNAL |
+| language, model, prompt_version | | đổi ngôn ngữ hoặc prompt thì sinh lại |
+| source_processed_at | DATETIME(6) | `documents.processed_at` lúc sinh; khác là tài liệu đã xử lý lại |
+| generated_at | DATETIME(6) NULL | |
+
+File: `storage/{userId}/wiki/{slug}.md`, ghi lại sau mỗi lần cập nhật (file của trang đã xóa bị dọn ở lần cập nhật sau).
+
 ## Giai đoạn Advanced (migration sau, không nằm trong V1)
 `tags`, `document_tags`, cột yêu thích, `chat_session_documents`, phạm vi phiên chat nhiều tài liệu, nhiều kiểu tóm tắt.

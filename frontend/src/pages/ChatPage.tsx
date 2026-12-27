@@ -166,7 +166,12 @@ export default function ChatPage() {
           {selected ? (
             <>
               <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-3 lg:px-5">
-                <button type="button" aria-label="Danh sách phiên" className={`${icon} lg:hidden`} onClick={() => choose()}>
+                <button
+                  type="button"
+                  aria-label="Danh sách phiên"
+                  className={`${icon} lg:hidden`}
+                  onClick={() => choose()}
+                >
                   <ArrowLeft className="size-4" aria-hidden />
                 </button>
                 <div className="min-w-0 flex-1">
