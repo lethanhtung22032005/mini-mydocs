@@ -375,4 +375,29 @@ class WikiApiTest extends MySqlTest {
 
         assertThat(buildAndWait(a).path("stopped").asBoolean()).isFalse();
     }
+
+    @Test
+    void dangChayMaHetLuotThiVanBaoDangChay() throws Exception {
+        document(a, "Một.pdf");
+        datDaDung("WIKI", 19);
+        var release = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(call -> {
+            entered.countDown();
+            release.await(10, TimeUnit.SECONDS);
+            return "## Tổng quan";
+        }).when(generator).write(anyList(), anyString());
+        try {
+            assertThat(call(post("/api/wiki/build"), a).status()).isEqualTo(202);
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+
+            var again = call(post("/api/wiki/build"), a);
+
+            assertThat(again.status()).isEqualTo(409);
+            assertThat(again.body().path("code").asText()).isEqualTo("WIKI_BUILD_RUNNING");
+        } finally {
+            release.countDown();
+        }
+        waitIdle(a);
+    }
 }

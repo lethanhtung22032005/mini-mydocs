@@ -108,7 +108,7 @@ public class WikiService {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         // không còn gì để sinh thì không tốn lượt nào, vẫn cho cập nhật mục lục
-        if (!pending(userId, pages.findByUserIdOrderById(userId)).isEmpty()) {
+        if (!running.containsKey(userId) && !pending(userId, pages.findByUserIdOrderById(userId)).isEmpty()) {
             quota.requireAvailable(userId, AiOperation.WIKI);
         }
         var progress = new Progress();
@@ -226,6 +226,7 @@ public class WikiService {
         try {
             ticket = quota.reserve(userId, AiOperation.WIKI);
         } catch (ApiException e) {
+            if (e.getCode() != ErrorCode.AI_QUOTA_EXCEEDED) throw e;
             return QUOTA;
         }
         String body;

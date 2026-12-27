@@ -55,6 +55,8 @@ Mỗi người dùng mỗi ngày (reset 00:00 giờ Việt Nam): 50 câu hỏi, 
 
 - Trừ lượt trước khi gọi Gemini, sau khi đã kiểm tra quyền và dữ liệu. Gemini lỗi thì hoàn lại; người dùng tự dừng
   hoặc câu "không tìm thấy" vẫn tính một lượt.
+- Hoàn cả khi Gemini đã chạy nhưng kết quả không dùng được (JSON sai, câu trả lời bị cắt). Vì vậy đây là hạn mức theo
+  lượt thành công, không phải trần tuyệt đối số lần gọi Gemini.
 - Hết lượt: 429 `AI_QUOTA_EXCEEDED`, `details` có `limit` và `resetAt` (trả JSON cả với đường dẫn `/stream`).
 - Wiki hết lượt giữa chừng thì dừng (`stopped`), tài liệu còn lại chờ lần cập nhật sau.
 

@@ -132,4 +132,18 @@ class AiQuotaTest extends MySqlTest {
         }
         assertThat(quota.remaining(userId, AiOperation.CHAT)).isEqualTo(42);
     }
+
+    @Test
+    void hoanLuotCuaHomQuaKhongCongVaoHomNay() {
+        var yesterday = AiQuota.today(Instant.now()).minusDays(1);
+        jdbc.update("insert into ai_daily_usage (user_id, usage_date, operation, used) values (?, ?, 'CHAT', 3)",
+                userId, yesterday);
+        daDung(AiOperation.CHAT, 5);
+
+        quota.refund(new AiQuota.Ticket(userId, AiOperation.CHAT, yesterday));
+
+        assertThat(quota.remaining(userId, AiOperation.CHAT)).isEqualTo(45);
+        assertThat(jdbc.queryForObject("select used from ai_daily_usage where user_id = ? and usage_date = ?",
+                Integer.class, userId, yesterday)).isEqualTo(2);
+    }
 }

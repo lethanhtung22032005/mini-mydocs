@@ -197,6 +197,11 @@ public class ChatService {
                     ? retrieval.retrieve(userId, context.documentId().longValue(), question)
                     : context.library() ? retrieval.retrieveLibrary(userId, question)
                     : retrieval.retrieve(userId, context.documentIds(), question);
+        } catch (RuntimeException e) { // chưa hỏi Gemini: tài liệu vừa bị xóa, lỗi CSDL hay AI bận đều không mất lượt
+            quota.refund(ticket);
+            throw e instanceof AiUnavailableException ? new ApiException(ErrorCode.AI_UNAVAILABLE) : e;
+        }
+        try {
             if (!matches.isEmpty()) {
                 var texts = matches.stream().map(Match::content).toList();
                 answer = AiUsage.in(userId, context.documentId(), () -> generate.apply(texts));

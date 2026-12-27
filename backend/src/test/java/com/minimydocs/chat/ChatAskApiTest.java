@@ -384,4 +384,35 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(jdbc.queryForObject("select count(*) from ai_daily_usage where user_id in (?, ?)", Integer.class,
                 a.id(), b.id())).isZero();
     }
+
+    @Test
+    void loiTruocKhiGoiGeminiThiHoanLuot() throws Exception {
+        org.mockito.Mockito.doThrow(new com.minimydocs.common.ApiException(com.minimydocs.common.ErrorCode.NOT_FOUND))
+                .when(retrieval).retrieve(anyLong(), anyLong(), any());
+
+        assertThat(ask(a, "Bao lâu?").getStatus()).isEqualTo(404);
+
+        assertThat(daDung("CHAT")).isZero();
+    }
+
+    @Test
+    void traLoiDangDongGeminiLoiThiHoanLuotConNguoiDungDungThiKhong() {
+        when(generator.stream(any(), any(), any(), any(), any())).thenThrow(new AiUnavailableException("503"));
+        var failing = chat.askStream(a.id(), sessionId, "Bao lâu?", text -> {}, () -> false);
+        assertThatThrownBy(failing::get).isInstanceOf(com.minimydocs.common.ApiException.class);
+        assertThat(daDung("CHAT")).isZero();
+
+        var stopped = chat.askStream(a.id(), sessionId, "Bao lâu?", text -> {}, () -> true);
+        assertThatThrownBy(stopped::get).isInstanceOf(java.util.concurrent.CancellationException.class);
+        assertThat(daDung("CHAT")).isEqualTo(1);
+    }
+
+    @Test
+    void cauKhongTimThayVanTinhMotLuot() throws Exception {
+        when(retrieval.retrieve(anyLong(), anyLong(), any())).thenReturn(List.of());
+
+        assertThat(body(ask(a, "Bao lâu?")).path("notFound").asBoolean()).isTrue();
+
+        assertThat(daDung("CHAT")).isEqualTo(1);
+    }
 }
