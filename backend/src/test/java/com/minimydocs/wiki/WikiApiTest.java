@@ -189,6 +189,21 @@ class WikiApiTest extends MySqlTest {
     }
 
     @Test
+    void xoaTaiLieuXoaNgayFileWikiCuaNoVaCapNhatMucLuc() throws Exception {
+        document(a, "Một.pdf");
+        long two = document(a, "Hai.pdf");
+        buildAndWait(a);
+        var file = wikiDir(userA).resolve("hai-" + two + ".md");
+        assertThat(Files.exists(file)).isTrue();
+
+        assertThat(call(delete("/api/documents/" + two), a).status()).isEqualTo(204);
+
+        assertThat(Files.exists(file)).isFalse();
+        assertThat(Files.readString(wikiDir(userA).resolve("muc-luc.md"))).doesNotContain("hai-" + two);
+        verify(generator, times(2)).write(anyList(), anyString());
+    }
+
+    @Test
     void loiAiGiuTrangCuDanhDauLoiVaLanSauSinhTiep() throws Exception {
         long one = document(a, "Một.pdf");
         buildAndWait(a);

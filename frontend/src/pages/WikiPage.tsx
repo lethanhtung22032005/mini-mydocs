@@ -206,7 +206,12 @@ export function WikiPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-primary" disabled={running || starting} onClick={() => void build()}>
+          <button
+            type="button"
+            className="btn-primary gap-2"
+            disabled={running || starting}
+            onClick={() => void build()}
+          >
             {running || starting ? (
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
             ) : (
@@ -215,7 +220,7 @@ export function WikiPage() {
             Cập nhật wiki
           </button>
           {hasPages && (
-            <button type="button" className="btn-secondary" onClick={() => void exportZip()}>
+            <button type="button" className="btn-secondary gap-2" onClick={() => void exportZip()}>
               <Download className="size-4" aria-hidden />
               Tải .zip
             </button>

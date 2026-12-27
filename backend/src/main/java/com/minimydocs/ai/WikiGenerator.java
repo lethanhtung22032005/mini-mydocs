@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class WikiGenerator {
     /** Đổi nội dung prompt thì tăng phiên bản (lưu cùng trang). */
-    public static final String PROMPT_VERSION = "wiki-v1";
+    public static final String PROMPT_VERSION = "wiki-v2";
 
     private static final int ATTEMPTS = 2;
     /** Cột wiki_pages.body là MEDIUMTEXT; dài hơn mức này coi là câu trả lời hỏng. */
@@ -68,13 +68,13 @@ public class WikiGenerator {
         }
         var groups = groups(sections);
         if (groups.size() == 1) {
-            return call(pageSystem(language), documentPrompt(groups.getFirst()), true);
+            return normalizeHeadings(call(pageSystem(language), documentPrompt(groups.getFirst()), true), language);
         }
         var notes = new ArrayList<String>();
         for (var group : groups) {
             notes.add(call(notesSystem(language), documentPrompt(group), false));
         }
-        return call(pageSystem(language), notesPrompt(notes), true);
+        return normalizeHeadings(call(pageSystem(language), notesPrompt(notes), true), language);
     }
 
     /** Chia theo trang, mỗi nhóm tối đa {@code maxChars} ký tự (một trang dài hơn thì đứng riêng). */
@@ -124,14 +124,35 @@ public class WikiGenerator {
                 """.formatted("en".equals(language) ? "tiếng Anh" : "tiếng Việt");
     }
 
+    /** Tên ba mục theo ngôn ngữ: tổng quan, khái niệm chính, chi tiết đáng nhớ. */
+    private static List<String> headings(String language) {
+        return "en".equals(language) ? List.of("Overview", "Key concepts", "Notable details")
+                : List.of("Tổng quan", "Khái niệm chính", "Chi tiết đáng nhớ");
+    }
+
     private static String pageSystem(String language) {
+        var h = headings(language);
         return "Bạn viết một trang wiki cá nhân bằng Markdown tổng hợp một tài liệu.\n" + common(language) + """
-                Không viết tiêu đề cấp 1 (ứng dụng tự thêm tên tài liệu). Dùng đúng ba mục cấp 2 theo thứ tự:
-                ## Tổng quan — một đoạn văn 3–5 câu.
-                ## Khái niệm chính — danh sách, mỗi dòng **thuật ngữ**: giải thích ngắn.
-                ## Chi tiết đáng nhớ — danh sách số liệu, mốc thời gian, điều khoản, kết luận quan trọng.
+                Không viết tiêu đề cấp 1 (ứng dụng tự thêm tên tài liệu). Dùng đúng ba tiêu đề cấp 2 sau, theo thứ tự, \
+                chép nguyên văn, không thêm chữ nào vào dòng tiêu đề:
+                ## %1$s
+                ## %2$s
+                ## %3$s
+                Mục "%1$s": một đoạn văn 3–5 câu.
+                Mục "%2$s": danh sách, mỗi dòng **thuật ngữ**: giải thích ngắn.
+                Mục "%3$s": danh sách số liệu, mốc thời gian, điều khoản, kết luận quan trọng.
                 Tài liệu ngắn thì viết ít hơn. Chỉ trả về Markdown, không bọc trong ```.
-                """;
+                """.formatted(h.get(0), h.get(1), h.get(2));
+    }
+
+    /** Mô hình đôi khi chép cả phần mô tả vào dòng tiêu đề ("## Tổng quan — một đoạn văn"): cắt về đúng tên mục. */
+    private static String normalizeHeadings(String body, String language) {
+        var result = body;
+        for (var heading : headings(language)) {
+            result = Pattern.compile("(?m)^##\\s+" + Pattern.quote(heading) + "(?![\\p{L}\\p{N}])[^\\n]*$")
+                    .matcher(result).replaceAll(java.util.regex.Matcher.quoteReplacement("## " + heading));
+        }
+        return result;
     }
 
     private static String notesSystem(String language) {

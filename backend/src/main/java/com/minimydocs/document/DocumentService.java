@@ -27,6 +27,7 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,6 +40,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 @Service
 public class DocumentService {
+    private final ApplicationEventPublisher events;
 
     static final long MAX_BYTES = 20L * 1024 * 1024;
     private static final int MAX_NAME_LENGTH = 255;
@@ -60,7 +62,8 @@ public class DocumentService {
     DocumentService(DocumentRepository documents, UserRepository users, OwnershipService ownership,
             StorageService storage, TransactionTemplate transaction,
             @Value("${app.storage.quota-bytes}") long quotaBytes, DocumentChunkRepository chunks,
-            DocumentProcessor processor, EntityManager entityManager) {
+            DocumentProcessor processor, EntityManager entityManager, ApplicationEventPublisher events) {
+        this.events = events;
         this.chunks = chunks;
         this.processor = processor;
         this.entityManager = entityManager;
@@ -137,6 +140,7 @@ public class DocumentService {
         } catch (RuntimeException e) {
             log.warn("Không xóa được file của tài liệu {} sau khi đã xóa bản ghi", id);
         }
+        events.publishEvent(new DocumentDeletedEvent(userId, id));
     }
 
     /**

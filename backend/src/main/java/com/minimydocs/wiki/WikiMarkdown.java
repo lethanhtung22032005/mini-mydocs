@@ -36,13 +36,18 @@ public final class WikiMarkdown {
     private static final Pattern REFERENCE_LINK = Pattern.compile("(?m)^\\s*\\[[^\\]]+\\]:\\s*\\S+.*$");
     private static final Pattern AUTOLINK = Pattern.compile("<((?:https?|ftp|mailto|file):[^>\\s]*)>",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern URL = Pattern.compile("(?i)\\b(?:https?|ftp|file)://\\S+");
+    private static final Pattern URL = Pattern.compile("(?i)(?:\\b(?:https?|ftp|file):|\\bwww\\.|(?<![\\w/])//)\\S+");
+    /** Còn sót "](" (ngoặc lồng, entity trong đích) thì tách ra để không còn là cú pháp liên kết/ảnh. */
+    private static final Pattern LINK_OPEN = Pattern.compile("\\]\\s*\\(");
+    private static final Pattern REFERENCE = Pattern.compile("\\]\\s*:");
+    private static final Pattern REFERENCE_USE = Pattern.compile("\\]\\s*\\[");
     private static final Pattern SCRIPT = Pattern.compile("(?is)<(script|style)\\b.*?</\\1\\s*>");
     private static final Pattern TAG = Pattern.compile("</?[a-zA-Z][^<>]*>");
     private static final Pattern H1 = Pattern.compile("(?m)^#[ \\t]+");
     private static final Pattern PAGE_REF = Pattern.compile(
-            "\\((?i:trang|tr\\.|pages?|p\\.)\\s*(\\d+(?:\\s*[–-]\\s*\\d+)?(?:\\s*,\\s*\\d+(?:\\s*[–-]\\s*\\d+)?)*)\\)");
-    private static final Pattern RANGE = Pattern.compile("(\\d+)(?:\\s*[–-]\\s*(\\d+))?");
+            "\\((?i:trang|tr\\.|pages?|p\\.)\\s*(\\d{1,6}(?:\\s*[–-]\\s*\\d{1,6})?(?:\\s*,\\s*\\d{1,6}(?:\\s*[–-]\\s*\\d{1,6})?)*)\\)");
+    /** Số trang tối đa 300 (SRS), giới hạn chữ số để không tràn int. */
+    private static final Pattern RANGE = Pattern.compile("(\\d{1,6})(?:\\s*[–-]\\s*(\\d{1,6}))?");
     private static final Pattern MARKDOWN_SPECIAL = Pattern.compile("([\\\\`*_\\[\\]<>#|~])");
 
     private WikiMarkdown() {}
@@ -70,6 +75,11 @@ public final class WikiMarkdown {
         text = AUTOLINK.matcher(text).replaceAll("");
         text = URL.matcher(text).replaceAll("");
         text = TAG.matcher(text).replaceAll("");
+        // các mẫu trên không bắt được mọi biến thể (ngoặc lồng, \\], &#58;): phá hẳn cú pháp còn sót
+        text = text.replace("![", "[");
+        text = LINK_OPEN.matcher(text).replaceAll("] (");
+        text = REFERENCE.matcher(text).replaceAll("] -");
+        text = REFERENCE_USE.matcher(text).replaceAll("] [");
         text = H1.matcher(text).replaceAll("## ");
         return text.replaceAll("[ \\t]+(?=[.,;:!?])", "").replaceAll("[ \\t]{2,}", " ").strip();
     }

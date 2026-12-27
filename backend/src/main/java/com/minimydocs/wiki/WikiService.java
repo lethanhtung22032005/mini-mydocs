@@ -9,6 +9,7 @@ import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentChunkRepository;
+import com.minimydocs.document.DocumentDeletedEvent;
 import com.minimydocs.document.DocumentRepository;
 import com.minimydocs.document.DocumentStatus;
 import com.minimydocs.document.StorageService;
@@ -37,6 +38,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -287,18 +289,35 @@ public class WikiService {
         });
     }
 
-    /** Ghi thư mục storage/{userId}/wiki và xóa file của trang không còn (FR-WIKI-02, 03). */
+    /** Tài liệu bị xóa: xóa ngay file .md của nó và ghi lại mục lục (FR-WIKI-02). */
+    @EventListener
+    void onDocumentDeleted(DocumentDeletedEvent event) {
+        try {
+            if (!storage.list(event.userId() + "/wiki").isEmpty()) writeFiles(event.userId());
+        } catch (RuntimeException e) {
+            log.warn("Không dọn được thư mục wiki sau khi xóa tài liệu {}: {}", event.documentId(),
+                    e.getClass().getName());
+        }
+    }
+
+    /**
+     * Ghi thư mục storage/{userId}/wiki và xóa file của trang không còn (FR-WIKI-02, 03). Chạy dưới khóa dòng người
+     * dùng như thao tác xóa tài liệu, nên không ghi lại file của tài liệu vừa bị xóa.
+     */
     private void writeFiles(long userId) {
-        var dir = userId + "/wiki";
-        var files = files(userId);
-        for (var file : files.entrySet()) {
-            storage.write(dir + "/" + file.getKey(),
-                    new ByteArrayInputStream(file.getValue().getBytes(StandardCharsets.UTF_8)));
-        }
-        var keep = new HashSet<>(files.keySet());
-        for (var name : storage.list(dir)) {
-            if (name.endsWith(".md") && !keep.contains(name)) storage.delete(dir + "/" + name);
-        }
+        transaction.executeWithoutResult(status -> {
+            if (users.findByIdForUpdate(userId).isEmpty()) return;
+            var dir = userId + "/wiki";
+            var files = files(userId);
+            for (var file : files.entrySet()) {
+                storage.write(dir + "/" + file.getKey(),
+                        new ByteArrayInputStream(file.getValue().getBytes(StandardCharsets.UTF_8)));
+            }
+            var keep = new HashSet<>(files.keySet());
+            for (var name : storage.list(dir)) {
+                if (name.endsWith(".md") && !keep.contains(name)) storage.delete(dir + "/" + name);
+            }
+        });
     }
 
     /** Tên file → nội dung; rỗng nếu chưa có trang nào. */

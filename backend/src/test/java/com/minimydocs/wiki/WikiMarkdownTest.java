@@ -54,6 +54,29 @@ class WikiMarkdownTest {
     }
 
     @Test
+    void soTrangQuaDaiKhongLamHongTrang() {
+        var app = WikiMarkdown.page("A", 1L, 5, "## X\nMã (trang 99999999999) và (trang 2–99999999999).", Links.APP);
+        assertThat(app).contains("## X").doesNotContain("/documents/1?page=9");
+    }
+
+    @Test
+    void anhVaLienKetNguyHiemKhongLotQuaKhiLamSach() {
+        var attacks = java.util.List.of(
+                "![x\\]](https&#58;//evil.com/p.png?d=SECRET)",
+                "![a [b] c](//evil.com/x.png)",
+                "[bấm [đây]](HTTPS&#x3a;//evil.com/?q=1)",
+                "Xem www.evil.com/?d=secret nhé",
+                "[a]: //evil.com/x\n[a [b]]: https&#58;//evil.com\n![ảnh][a]",
+                "<img src=x onerror=alert(1)> &lt;b&gt;");
+        for (var attack : attacks) {
+            var clean = WikiMarkdown.clean("## A\n" + attack);
+            assertThat(clean).as(attack).doesNotContainPattern("\\]\\(").doesNotContainPattern("(?m)\\]:")
+                    .doesNotContainPattern("!\\[").doesNotContainIgnoringCase("www.evil").doesNotContain("<img");
+        }
+        assertThat(WikiMarkdown.clean("## A\nGiá [trang 3] là 5 (trang 3).")).contains("[trang 3]", "(trang 3)");
+    }
+
+    @Test
     void tieuDeCoKyTuMarkdownDuocThoat() {
         var app = WikiMarkdown.page("[a](http://x) *b*", 1L, 1, "## X\ny", Links.APP);
         assertThat(app).doesNotContainPattern("(?<!\\\\)\\]\\(http").contains("\\[a\\]");

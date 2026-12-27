@@ -60,6 +60,24 @@ class WikiGeneratorTest {
     }
 
     @Test
+    void tieuDeMucBiChepKemHuongDanThiCatVeDungTen() {
+        answers("## Tổng quan — một đoạn văn 3–5 câu.\nA.\n## Khái niệm chính: danh sách\n* x\n## Chi tiết đáng nhớ (danh sách)\n1. y\n## Tổng quanh không phải mục");
+
+        var body = generator("k", 100_000).write(pages(1), "vi");
+
+        assertThat(body).isEqualTo("## Tổng quan\nA.\n## Khái niệm chính\n* x\n## Chi tiết đáng nhớ\n1. y\n## Tổng quanh không phải mục");
+        assertThat(prompts.getFirst()).contains("## Tổng quan\n## Khái niệm chính\n## Chi tiết đáng nhớ");
+    }
+
+    @Test
+    void tieuDeMucTheoNgonNgu() {
+        answers("## Overview — one paragraph\nA.");
+        var body = generator("k", 100_000).write(pages(1), "en");
+        assertThat(body).isEqualTo("## Overview\nA.");
+        assertThat(prompts.getFirst()).contains("## Overview\n## Key concepts\n## Notable details");
+    }
+
+    @Test
     void ngonNguTheoCaiDat() {
         answers("## Overview\nText.");
         generator("k", 100_000).write(pages(1), "en");
