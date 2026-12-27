@@ -68,6 +68,12 @@ app:
     # Tổng thời gian cho một lần gọi, gồm cả các lần thử lại
     timeout: 60s
 
+  wiki:
+    # Số luồng cập nhật wiki (FR-WIKI-01); người dùng khác xếp hàng
+    threads: 1
+    # Tài liệu dài hơn mức này (ký tự) thì ghi chú từng nhóm trang trước rồi mới viết trang
+    max-chars: 150000
+
   rag:
     # Số đoạn liên quan nhất đưa vào prompt và điểm cosine tối thiểu (SRS; đo lại bằng docs/rag-eval.md)
     top-k: 5

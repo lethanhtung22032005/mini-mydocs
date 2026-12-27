@@ -35,6 +35,8 @@ public enum ErrorCode {
     SEARCH_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "Bạn tìm kiếm quá nhanh. Hãy đợi một chút rồi thử lại."),
     SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND, "Tài liệu này chưa có bản tóm tắt."),
     SCOPE_EMPTY(HttpStatus.CONFLICT, "Phạm vi của phiên này không còn tài liệu nào sẵn sàng."),
+    WIKI_BUILD_RUNNING(HttpStatus.CONFLICT, "Wiki đang được cập nhật. Hãy đợi lần này xong rồi thử lại."),
+    WIKI_NO_DOCUMENTS(HttpStatus.CONFLICT, "Chưa có tài liệu nào sẵn sàng để tạo wiki."),
     DOCUMENT_NOT_READY(HttpStatus.CONFLICT, "Tài liệu chưa xử lý xong. Hãy đợi đến khi sẵn sàng rồi thử lại."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AI đang bận, vui lòng thử lại sau."),
     PASSWORD_ATTEMPTS_LOCKED(HttpStatus.LOCKED,

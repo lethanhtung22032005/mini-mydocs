@@ -7,7 +7,8 @@ import org.testcontainers.containers.MySQLContainer;
 public abstract class MySqlTest {
 
     @ServiceConnection
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0");
+    // Mỗi context test được cache giữ một pool Hikari riêng; mặc định 151 kết nối không đủ cho mọi context
+    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0").withCommand("--max-connections=500");
 
     static {
         MYSQL.start();

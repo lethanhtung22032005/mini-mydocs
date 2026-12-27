@@ -1,4 +1,15 @@
-import { BookOpen, FileText, Folder, LayoutDashboard, LogOut, Menu, MessageSquare, Settings, X } from 'lucide-react'
+import {
+  BookOpen,
+  BookOpenText,
+  FileText,
+  Folder,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Settings,
+  X,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
@@ -11,6 +22,7 @@ export const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/documents', label: 'Tài liệu của tôi', icon: FileText },
   { to: '/chat', label: 'AI Chat', icon: MessageSquare },
+  { to: '/wiki', label: 'Wiki', icon: BookOpenText },
   { to: '/categories', label: 'Danh mục', icon: Folder },
   { to: '/settings', label: 'Cài đặt', icon: Settings },
 ]

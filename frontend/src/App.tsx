@@ -13,6 +13,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { WikiPage } from './pages/WikiPage'
 
 // pdf.js nặng nên chỉ tải khi mở một tài liệu
 const DocumentPage = lazy(() => import('./pages/DocumentPage'))
@@ -29,6 +30,7 @@ const PAGES: Record<string, ReactElement> = {
     </Suspense>
   ),
   '/settings': <SettingsPage />,
+  '/wiki': <WikiPage />,
 }
 
 /** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */
@@ -72,6 +74,7 @@ export default function App() {
                 }
               />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="/wiki/:slug" element={<WikiPage />} />
               {NAV.map(({ to, label }) => (
                 <Route key={to} path={to} element={PAGES[to] ?? <PlaceholderPage title={label} />} />
               ))}

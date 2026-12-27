@@ -1,0 +1,77 @@
+package com.minimydocs.wiki;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.minimydocs.wiki.WikiMarkdown.Entry;
+import com.minimydocs.wiki.WikiMarkdown.Links;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class WikiMarkdownTest {
+
+    @Test
+    void slugBoDauVaKetThucBangIdTaiLieu() {
+        assertThat(WikiMarkdown.slug("Hợp đồng thuê nhà – Đà Nẵng!", 12)).isEqualTo("hop-dong-thue-nha-da-nang-12");
+        assertThat(WikiMarkdown.slug("😀 ***", 7)).isEqualTo("tai-lieu-7");
+        assertThat(WikiMarkdown.slug("a".repeat(200), 3)).hasSizeLessThanOrEqualTo(80).endsWith("-3");
+        assertThat(WikiMarkdown.slug("x", 5)).isNotEqualTo(WikiMarkdown.INDEX_SLUG);
+    }
+
+    @Test
+    void lamSachBoAnhLienKetHtmlVaTieuDeCap1() {
+        var raw = """
+                ```markdown
+                # Tiêu đề tự đặt
+                ## Tổng quan
+                Xem ![ảnh](http://x/y.png) và [trang web](https://evil.example) <script>alert(1)</script> <https://a.b>.
+                Biểu thức a < b vẫn giữ.
+                ```""";
+
+        var clean = WikiMarkdown.clean(raw);
+
+        assertThat(clean).doesNotContain("```", "http", "<script>", "](").contains("Xem ảnh và trang web");
+        assertThat(clean).contains("## Tiêu đề tự đặt").doesNotContainPattern("(?m)^# ");
+        assertThat(clean).contains("a < b");
+    }
+
+    @Test
+    void soTrangThanhLienKetTrongAppVaBoSoTrangKhongTonTai() {
+        var body = "## Tổng quan\nGiá thuê 5 triệu (trang 3). Đặt cọc (trang 2, 99). Phụ lục (Trang 4–5). Sai (trang 0).";
+
+        var app = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.APP);
+
+        assertThat(app).startsWith("# Hợp đồng\n");
+        assertThat(app).contains("[Hợp đồng](/documents/12)");
+        assertThat(app).contains("(trang [3](/documents/12?page=3))");
+        assertThat(app).contains("(trang [2](/documents/12?page=2))");
+        assertThat(app).contains("(trang [4–5](/documents/12?page=4))");
+        assertThat(app).doesNotContain("99", "(trang 0)");
+        assertThat(app).contains("](/wiki/" + WikiMarkdown.INDEX_SLUG + ")");
+
+        var file = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.FILE);
+        assertThat(file).contains("(trang 3)").contains("(trang 2)").doesNotContain("/documents/", "99");
+        assertThat(file).contains("](" + WikiMarkdown.INDEX_SLUG + ".md)");
+    }
+
+    @Test
+    void tieuDeCoKyTuMarkdownDuocThoat() {
+        var app = WikiMarkdown.page("[a](http://x) *b*", 1L, 1, "## X\ny", Links.APP);
+        assertThat(app).doesNotContainPattern("(?<!\\\\)\\]\\(http").contains("\\[a\\]");
+    }
+
+    @Test
+    void mucLucLienKetMoiTrangVaGhiTrangChuaSinhDuoc() {
+        var entries = List.of(
+                new Entry("Bảng giá", "bang-gia-2", "## Tổng quan\nBảng giá dịch vụ năm 2026 (trang 1).\n## Khác\nz"),
+                new Entry("Ảnh hợp đồng", "anh-hop-dong-3", null));
+
+        var app = WikiMarkdown.index(entries, Links.APP);
+        var file = WikiMarkdown.index(entries, Links.FILE);
+
+        assertThat(app).startsWith("# ").contains("[Bảng giá](/wiki/bang-gia-2)")
+                .contains("Bảng giá dịch vụ năm 2026").doesNotContain("(trang 1)");
+        assertThat(app).contains("[Ảnh hợp đồng](/wiki/anh-hop-dong-3)").contains("chưa tạo được");
+        assertThat(app.indexOf("Ảnh hợp đồng")).isLessThan(app.indexOf("Bảng giá"));
+        assertThat(file).contains("[Bảng giá](bang-gia-2.md)");
+    }
+}
