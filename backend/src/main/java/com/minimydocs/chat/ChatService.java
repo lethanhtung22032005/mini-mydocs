@@ -200,7 +200,7 @@ public class ChatService {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         var sources = answer == null || answer.notFound() ? List.<Integer>of() : validSources(answer, matches.size());
-        var text = sources.isEmpty() ? notFoundText(context.language()) : withoutUnknownMarkers(answer.answer(), sources);
+        var text = sources.isEmpty() ? notFoundText(context.language(), context.library()) : withoutUnknownMarkers(answer.answer(), sources);
         var found = matches;
         stopIfCancelled(cancelled);
         return transaction.execute(status -> save(userId, sessionId, question, text, sources, found));
@@ -277,9 +277,12 @@ public class ChatService {
         });
     }
 
-    private static String notFoundText(String language) {
-        return "en".equals(language) ? "This information was not found in the document."
-                : "Không tìm thấy thông tin này trong tài liệu.";
+    private static String notFoundText(String language, boolean library) {
+        if ("en".equals(language)) {
+            return library ? "This information was not found in your library."
+                    : "This information was not found in the document.";
+        }
+        return library ? "Không tìm thấy thông tin này trong thư viện." : "Không tìm thấy thông tin này trong tài liệu.";
     }
 
     private ChatDtos.Message save(long userId, long sessionId, String question, String text, List<Integer> sources,

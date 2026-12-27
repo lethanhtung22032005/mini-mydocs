@@ -19,6 +19,7 @@ const icon =
 
 export default function ChatPage() {
   const [docs, setDocs] = useState<Doc[]>()
+  const [readyTotal, setReadyTotal] = useState(0)
   const [sessions, setSessions] = useState<SessionInfo[]>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -32,7 +33,11 @@ export default function ChatPage() {
   useEffect(() => {
     let current = true
     api.get<DocPage>('/documents', { params: { status: 'READY', size: 100 } }).then(
-      ({ data }) => current && setDocs(data.items),
+      ({ data }) => {
+        if (!current) return
+        setDocs(data.items)
+        setReadyTotal(data.totalItems)
+      },
       (e: unknown) => current && setError(errorMessage(e)),
     )
     return () => {
@@ -215,6 +220,7 @@ export default function ChatPage() {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <NewChat
                 documents={docs}
+                readyTotal={readyTotal}
                 onCreated={(session) => {
                   choose(session)
                   refresh()

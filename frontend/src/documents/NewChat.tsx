@@ -10,8 +10,17 @@ type Mode = 'one' | 'many' | 'library'
 const MAX_DOCUMENTS = 20
 const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5'
 
-/** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu hoặc một danh mục (FR-CHAT-10, FR-CHAT-11). */
-export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated: (sessionId: number) => void }) {
+/** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu, một danh mục hoặc toàn bộ thư viện (FR-CHAT-10, FR-CHAT-11, FR-CHAT-14). */
+export function NewChat({
+  documents,
+  readyTotal = documents.length,
+  onCreated,
+}: {
+  documents: Doc[]
+  /** Tổng số tài liệu sẵn sàng; `documents` chỉ là trang đầu (tối đa 100). */
+  readyTotal?: number
+  onCreated: (sessionId: number) => void
+}) {
   const [mode, setMode] = useState<Mode>('one')
   const [documentId, setDocumentId] = useState('')
   const [byCategory, setByCategory] = useState(false)
@@ -93,7 +102,7 @@ export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated:
       </div>
       {mode === 'library' ? (
         <p className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-slate-700">
-          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({documents.length} tài liệu), kể cả tài liệu tải lên
+          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({readyTotal} tài liệu), kể cả tài liệu tải lên
           sau khi tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.
         </p>
       ) : mode === 'one' ? (

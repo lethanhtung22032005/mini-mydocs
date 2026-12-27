@@ -203,6 +203,32 @@ class ChatScopeApiTest extends MySqlTest {
     }
 
     @Test
+    void thuVienKhongCoDoanNaoDatNguongThiKhongGoiAiVaBaoKhongCoTrongThuVien() throws Exception {
+        document(a, "Một.pdf");
+        long session = start(Map.of("library", true)).body().path("sessionId").asLong();
+        when(retrieval.retrieveLibrary(any(Long.class), anyString())).thenReturn(List.of());
+
+        var reply = ask(session);
+
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(reply.body().path("answer").asText()).isEqualTo("Không tìm thấy thông tin này trong thư viện.");
+        org.mockito.Mockito.verifyNoInteractions(generator);
+    }
+
+    @Test
+    void nguoiKhacKhongHoiDuocVaoPhienThuVien() throws Exception {
+        document(a, "Một.pdf");
+        long session = start(Map.of("library", true)).body().path("sessionId").asLong();
+        var b = account();
+        document(b, "b.pdf");
+
+        var reply = call(post("/api/chat/sessions/" + session + "/messages"), b, Map.of("question", "Giá thuê?"));
+
+        assertThat(reply.status()).isEqualTo(404);
+        org.mockito.Mockito.verifyNoInteractions(retrieval);
+    }
+
+    @Test
     void phamViThuVienKhongGhepVoiPhamViKhac() throws Exception {
         long mine = document(a, "a.pdf");
         assertThat(start(Map.of("library", true, "documentIds", List.of(mine))).status()).isEqualTo(400);
