@@ -54,8 +54,11 @@ public class ChatService {
 
     private static final int MAX_DOCUMENTS = 20;
 
-    /** @param documentId tài liệu của phiên một tài liệu, null nếu phiên nhiều tài liệu hoặc danh mục */
-    private record Context(Long documentId, List<Long> documentIds, String language,
+    /**
+     * @param documentId tài liệu của phiên một tài liệu, null nếu phiên nhiều tài liệu, danh mục hoặc thư viện
+     * @param library phiên "Toàn bộ thư viện": truy xuất trên mọi tài liệu READY, bỏ qua {@code documentIds}
+     */
+    private record Context(Long documentId, List<Long> documentIds, boolean library, String language,
             List<AnswerGenerator.Turn> history) {}
 
     /** Phiên mặc định của tài liệu (tạo nếu chưa có) kèm lịch sử. */
@@ -84,8 +87,11 @@ public class ChatService {
     @Transactional
     public ChatDtos.ChatResponse createScoped(long userId, ChatDtos.ScopeRequest request) {
         var ids = request.documentIds();
-        if ((ids == null) == (request.categoryId() == null)) {
-            throw invalidScope("Chọn danh sách tài liệu hoặc một danh mục");
+        boolean library = Boolean.TRUE.equals(request.library());
+        long chosen = Stream.of(ids != null, request.categoryId() != null, request.library() != null)
+                .filter(b -> b).count();
+        if (chosen != 1 || request.library() != null && !library) {
+            throw invalidScope("Chọn danh sách tài liệu, một danh mục hoặc toàn bộ thư viện");
         }
         if (ids != null && (ids.isEmpty() || ids.size() > MAX_DOCUMENTS || ids.stream().anyMatch(Objects::isNull))) {
             throw invalidScope("Chọn từ 1 đến " + MAX_DOCUMENTS + " tài liệu");
@@ -93,7 +99,12 @@ public class ChatService {
         var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var session = new ChatSession();
         session.setUser(user);
-        if (ids != null) {
+        if (library) {
+            if (documents.countByUserIdAndStatus(userId, DocumentStatus.READY) == 0) {
+                throw new ApiException(ErrorCode.SCOPE_EMPTY);
+            }
+            session.setScope(ChatScope.LIBRARY);
+        } else if (ids != null) {
             session.setScope(ChatScope.MULTI);
             ids.stream().distinct().forEach(id -> session.getDocuments().add(requireReady(userId, id)));
         } else {
@@ -179,6 +190,7 @@ public class ChatService {
         try {
             matches = context.documentId() != null
                     ? retrieval.retrieve(userId, context.documentId().longValue(), question)
+                    : context.library() ? retrieval.retrieveLibrary(userId, question)
                     : retrieval.retrieve(userId, context.documentIds(), question);
             if (!matches.isEmpty()) {
                 var texts = matches.stream().map(Match::content).toList();
@@ -188,7 +200,7 @@ public class ChatService {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         var sources = answer == null || answer.notFound() ? List.<Integer>of() : validSources(answer, matches.size());
-        var text = sources.isEmpty() ? notFoundText(context.language()) : withoutUnknownMarkers(answer.answer(), sources);
+        var text = sources.isEmpty() ? notFoundText(context.language(), context.library()) : withoutUnknownMarkers(answer.answer(), sources);
         var found = matches;
         stopIfCancelled(cancelled);
         return transaction.execute(status -> save(userId, sessionId, question, text, sources, found));
@@ -202,9 +214,14 @@ public class ChatService {
         var session = ownership.chatSession(sessionId, userId);
         Long documentId = null;
         List<Long> documentIds = List.of();
+        boolean library = session.getScope() == ChatScope.LIBRARY;
         if (session.getScope() == ChatScope.DOCUMENT) {
             documentId = session.getDocument().getId();
             requireReady(userId, documentId);
+        } else if (library) {
+            if (documents.countByUserIdAndStatus(userId, DocumentStatus.READY) == 0) {
+                throw new ApiException(ErrorCode.SCOPE_EMPTY);
+            }
         } else {
             documentIds = readyInScope(userId, session);
             if (documentIds.isEmpty()) throw new ApiException(ErrorCode.SCOPE_EMPTY);
@@ -215,7 +232,7 @@ public class ChatService {
         var history = all.subList(Math.max(0, all.size() - HISTORY_MESSAGES), all.size()).stream()
                 .map(m -> new AnswerGenerator.Turn(m.getRole() == MessageRole.USER, m.getContent()))
                 .toList();
-        return new Context(documentId, documentIds, language, history);
+        return new Context(documentId, documentIds, library, language, history);
     }
 
     /** Tài liệu sẵn sàng trong phạm vi tại thời điểm hỏi. */
@@ -260,9 +277,12 @@ public class ChatService {
         });
     }
 
-    private static String notFoundText(String language) {
-        return "en".equals(language) ? "This information was not found in the document."
-                : "Không tìm thấy thông tin này trong tài liệu.";
+    private static String notFoundText(String language, boolean library) {
+        if ("en".equals(language)) {
+            return library ? "This information was not found in your library."
+                    : "This information was not found in the document.";
+        }
+        return library ? "Không tìm thấy thông tin này trong thư viện." : "Không tìm thấy thông tin này trong tài liệu.";
     }
 
     private ChatDtos.Message save(long userId, long sessionId, String question, String text, List<Integer> sources,

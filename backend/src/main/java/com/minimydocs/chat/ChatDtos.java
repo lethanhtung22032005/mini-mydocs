@@ -35,6 +35,7 @@ public final class ChatDtos {
                 case DOCUMENT -> null;
                 case MULTI -> s.getDocuments().size() + " tài liệu";
                 case CATEGORY -> s.getCategory() == null ? "Danh mục đã xóa" : "Danh mục: " + s.getCategory().getName();
+                case LIBRARY -> "Toàn bộ thư viện";
             };
             return new SessionInfo(s.getId(), s.getScope(),
                     s.getDocument() == null ? null : s.getDocument().getId(), scopeName, s.getTitle(),
@@ -42,8 +43,8 @@ public final class ChatDtos {
         }
     }
 
-    /** Đúng một trong hai: danh sách tài liệu hoặc một danh mục. */
-    public record ScopeRequest(List<Long> documentIds, Long categoryId) {}
+    /** Đúng một trong ba: danh sách tài liệu, một danh mục, hoặc {@code library: true} (toàn bộ thư viện). */
+    public record ScopeRequest(List<Long> documentIds, Long categoryId, Boolean library) {}
 
     /** Độ dài kiểm ở {@code ChatService.rename}: tính theo code point. */
     public record RenameRequest(@NotBlank String title) {

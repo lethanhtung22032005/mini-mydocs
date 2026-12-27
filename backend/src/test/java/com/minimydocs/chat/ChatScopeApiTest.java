@@ -164,6 +164,79 @@ class ChatScopeApiTest extends MySqlTest {
     }
 
     @Test
+    void toanBoThuVienHoiTrenMoiTaiLieuSanSangKeCaTaiLieuTaiSau() throws Exception {
+        long one = document(a, "Một.pdf");
+        var created = start(Map.of("library", true));
+        assertThat(created.status()).isEqualTo(201);
+        long session = created.body().path("sessionId").asLong();
+        long later = document(a, "Thêm sau.pdf");
+        when(retrieval.retrieveLibrary(any(Long.class), anyString())).thenReturn(List.of(
+                new Match(1L, later, 3, "đoạn sau", 0.9), new Match(2L, one, 1, "đoạn đầu", 0.8)));
+        when(generator.answer(anyString(), anyList(), anyList(), anyString()))
+                .thenReturn(new AnswerGenerator.Answer("Theo [1] và [2].", List.of(1, 2), false));
+
+        var reply = ask(session);
+
+        assertThat(reply.status()).isEqualTo(200);
+        var sources = reply.body().path("citations");
+        assertThat(sources.get(0).path("documentTitle").asText()).isEqualTo("Thêm sau");
+        assertThat(sources.get(1).path("documentId").asLong()).isEqualTo(one);
+        verify(retrieval).retrieveLibrary(any(Long.class), org.mockito.ArgumentMatchers.eq("Giá thuê?"));
+        var info = call(get("/api/chat/sessions"), a, null).body().get(0);
+        assertThat(info.path("scope").asText()).isEqualTo("LIBRARY");
+        assertThat(info.path("scopeName").asText()).isEqualTo("Toàn bộ thư viện");
+    }
+
+    @Test
+    void thuVienChuaCoTaiLieuSanSangThiKhongTaoVaKhongHoiDuoc() throws Exception {
+        long processing = document(a, "p.pdf");
+        jdbc.update("update documents set status = 'PROCESSING' where id = ?", processing);
+
+        var refused = start(Map.of("library", true));
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body().path("code").asText()).isEqualTo("SCOPE_EMPTY");
+
+        jdbc.update("update documents set status = 'READY' where id = ?", processing);
+        long session = start(Map.of("library", true)).body().path("sessionId").asLong();
+        call(delete("/api/documents/" + processing), a, null);
+        assertThat(ask(session).body().path("code").asText()).isEqualTo("SCOPE_EMPTY");
+    }
+
+    @Test
+    void thuVienKhongCoDoanNaoDatNguongThiKhongGoiAiVaBaoKhongCoTrongThuVien() throws Exception {
+        document(a, "Một.pdf");
+        long session = start(Map.of("library", true)).body().path("sessionId").asLong();
+        when(retrieval.retrieveLibrary(any(Long.class), anyString())).thenReturn(List.of());
+
+        var reply = ask(session);
+
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(reply.body().path("answer").asText()).isEqualTo("Không tìm thấy thông tin này trong thư viện.");
+        org.mockito.Mockito.verifyNoInteractions(generator);
+    }
+
+    @Test
+    void nguoiKhacKhongHoiDuocVaoPhienThuVien() throws Exception {
+        document(a, "Một.pdf");
+        long session = start(Map.of("library", true)).body().path("sessionId").asLong();
+        var b = account();
+        document(b, "b.pdf");
+
+        var reply = call(post("/api/chat/sessions/" + session + "/messages"), b, Map.of("question", "Giá thuê?"));
+
+        assertThat(reply.status()).isEqualTo(404);
+        org.mockito.Mockito.verifyNoInteractions(retrieval);
+    }
+
+    @Test
+    void phamViThuVienKhongGhepVoiPhamViKhac() throws Exception {
+        long mine = document(a, "a.pdf");
+        assertThat(start(Map.of("library", true, "documentIds", List.of(mine))).status()).isEqualTo(400);
+        assertThat(start(Map.of("library", true, "categoryId", 1)).status()).isEqualTo(400);
+        assertThat(start(Map.of("library", false)).status()).isEqualTo(400);
+    }
+
+    @Test
     void phamViSaiHoacCuaNguoiKhacBiTuChoi() throws Exception {
         long mine = document(a, "a.pdf");
         var b = account();

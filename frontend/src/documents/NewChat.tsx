@@ -5,13 +5,22 @@ import type { Chat } from './chatTypes'
 import type { Doc } from './types'
 
 type Category = { id: number; name: string }
-type Mode = 'one' | 'many'
+type Mode = 'one' | 'many' | 'library'
 
 const MAX_DOCUMENTS = 20
 const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5'
 
-/** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu hoặc một danh mục (FR-CHAT-10, FR-CHAT-11). */
-export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated: (sessionId: number) => void }) {
+/** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu, một danh mục hoặc toàn bộ thư viện (FR-CHAT-10, FR-CHAT-11, FR-CHAT-14). */
+export function NewChat({
+  documents,
+  readyTotal = documents.length,
+  onCreated,
+}: {
+  documents: Doc[]
+  /** Tổng số tài liệu sẵn sàng; `documents` chỉ là trang đầu (tối đa 100). */
+  readyTotal?: number
+  onCreated: (sessionId: number) => void
+}) {
   const [mode, setMode] = useState<Mode>('one')
   const [documentId, setDocumentId] = useState('')
   const [byCategory, setByCategory] = useState(false)
@@ -34,7 +43,9 @@ export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated:
   }, [mode])
 
   const ready =
-    mode === 'one'
+    mode === 'library'
+      ? true
+      : mode === 'one'
       ? Boolean(documentId)
       : byCategory
         ? Boolean(category)
@@ -46,10 +57,12 @@ export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated:
     setBusy(true)
     setError('')
     try {
+      const body =
+        mode === 'library' ? { library: true } : byCategory ? { categoryId: Number(category) } : { documentIds: picked }
       const { data } =
         mode === 'one'
           ? await api.post<Chat>(`/documents/${documentId}/chat/sessions`)
-          : await api.post<Chat>('/chat/sessions', byCategory ? { categoryId: Number(category) } : { documentIds: picked })
+          : await api.post<Chat>('/chat/sessions', body)
       onCreated(data.sessionId)
     } catch (e) {
       setError(apiError(e).details?.documentIds ?? errorMessage(e))
@@ -63,11 +76,12 @@ export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated:
         <h2 className="text-lg font-semibold">Cuộc trò chuyện mới</h2>
         <p className="mt-1 text-slate-500">Chọn phạm vi tài liệu mà AI được dùng để trả lời.</p>
       </div>
-      <div role="group" aria-label="Phạm vi hỏi" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+      <div role="group" aria-label="Phạm vi hỏi" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
         {(
           [
             ['one', 'Một tài liệu'],
             ['many', 'Nhiều tài liệu'],
+            ['library', 'Toàn bộ thư viện'],
           ] as const
         ).map(([value, name]) => (
           <button
@@ -86,7 +100,12 @@ export function NewChat({ documents, onCreated }: { documents: Doc[]; onCreated:
           </button>
         ))}
       </div>
-      {mode === 'one' ? (
+      {mode === 'library' ? (
+        <p className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-slate-700">
+          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({readyTotal} tài liệu), kể cả tài liệu tải lên
+          sau khi tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.
+        </p>
+      ) : mode === 'one' ? (
         <label className="block font-medium">
           Tài liệu
           <select value={documentId} onChange={(e) => setDocumentId(e.target.value)} className={field}>
