@@ -33,6 +33,8 @@ public enum ErrorCode {
     REPROCESS_LIMIT(HttpStatus.TOO_MANY_REQUESTS,
             "Mỗi tài liệu chỉ xử lý lại được 3 lần trong một giờ. Hãy thử lại sau."),
     SEARCH_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "Bạn tìm kiếm quá nhanh. Hãy đợi một chút rồi thử lại."),
+    AI_QUOTA_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS,
+            "Bạn đã dùng hết lượt AI hôm nay cho chức năng này. Lượt mới có từ 00:00 (giờ Việt Nam)."),
     SUMMARY_NOT_FOUND(HttpStatus.NOT_FOUND, "Tài liệu này chưa có bản tóm tắt."),
     SCOPE_EMPTY(HttpStatus.CONFLICT, "Phạm vi của phiên này không còn tài liệu nào sẵn sàng."),
     WIKI_BUILD_RUNNING(HttpStatus.CONFLICT, "Wiki đang được cập nhật. Hãy đợi lần này xong rồi thử lại."),

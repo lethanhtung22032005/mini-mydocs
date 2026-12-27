@@ -52,15 +52,18 @@ public class SummaryService {
     private final DocumentChunkRepository chunks;
     private final SummaryRepository summaries;
     private final SummaryGenerator generator;
+    private final AiQuota quota;
     private final TransactionTemplate transaction;
 
     SummaryService(OwnershipService ownership, UserRepository users, DocumentChunkRepository chunks,
-            SummaryRepository summaries, SummaryGenerator generator, PlatformTransactionManager transactionManager) {
+            SummaryRepository summaries, SummaryGenerator generator, AiQuota quota,
+            PlatformTransactionManager transactionManager) {
         this.ownership = ownership;
         this.users = users;
         this.chunks = chunks;
         this.summaries = summaries;
         this.generator = generator;
+        this.quota = quota;
         this.transaction = new TransactionTemplate(transactionManager);
         // không khóa khoảng trống chỉ mục summaries khi nhiều người lưu cùng lúc
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -99,10 +102,12 @@ public class SummaryService {
         if (options.from() != 0 && sections.isEmpty()) {
             throw invalidRange("Các trang này không có chữ để tóm tắt");
         }
+        var ticket = quota.reserve(userId, AiOperation.SUMMARY);
         SummaryGenerator.SummaryResult result;
         try {
             result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language, options.style()));
         } catch (AiUnavailableException e) {
+            quota.refund(ticket);
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         return transaction.execute(status -> {

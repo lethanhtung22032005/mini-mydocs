@@ -141,6 +141,14 @@ Không trỏ tới `document_chunks`, vì xử lý lại sẽ xóa chunk mà tr�
 | error_code | VARCHAR(40) | NULL |
 | created_at | DATETIME(6) | index (user_id, created_at) |
 
+## ai_daily_usage (V7, FR-CHAT-13)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| user_id | BIGINT | PK, FK users, CASCADE |
+| usage_date | DATE | PK, ngày theo giờ Việt Nam |
+| operation | VARCHAR(20) | PK; `CHAT`, `SUMMARY`, `WIKI` |
+| used | INT | số lượt đã dùng; không đếm từ `ai_usage_logs` vì bảng đó ghi từng lần gọi Gemini |
+
 ## wiki_pages (V6, FR-WIKI-01..03)
 | Cột | Kiểu | Ghi chú |
 |---|---|---|

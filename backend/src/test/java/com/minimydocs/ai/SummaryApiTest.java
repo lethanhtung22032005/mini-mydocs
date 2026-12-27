@@ -247,4 +247,37 @@ class SummaryApiTest extends MySqlTest {
         assertThat(mvc.perform(get("/api/documents/" + id + "/summaries")
                 .header("Authorization", account().bearer())).andReturn().getResponse().getStatus()).isEqualTo(404);
     }
+
+    private int daDung(Account a, String operation) {
+        return jdbc.queryForObject("select coalesce(sum(used), 0) from ai_daily_usage where user_id = ? and operation = ?",
+                Integer.class, a.id(), operation);
+    }
+
+    @Test
+    void hetLuotTomTatThi429KhongGoiGeminiVanDocDuocBanCu() throws Exception {
+        var a = account();
+        var id = readyDocument(a);
+        create(a, id);
+        jdbc.update("update ai_daily_usage set used = 20 where user_id = ?", a.id());
+
+        var response = create(a, id);
+
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(body(response).path("code").asText()).isEqualTo("AI_QUOTA_EXCEEDED");
+        assertThat(body(response).path("details").path("limit").asInt()).isEqualTo(20);
+        assertThat(read(a, id).getStatus()).isEqualTo(200);
+        verify(generator, times(1)).generate(any(), any(), any());
+    }
+
+    @Test
+    void truMotLuotMoiLanTaoGeminiLoiThiHoanLai() throws Exception {
+        var a = account();
+        var id = readyDocument(a);
+        create(a, id);
+        assertThat(daDung(a, "SUMMARY")).isEqualTo(1);
+
+        when(generator.generate(any(), any(), any())).thenThrow(new AiUnavailableException("503"));
+        assertThat(create(a, id).getStatus()).isEqualTo(503);
+        assertThat(daDung(a, "SUMMARY")).isEqualTo(1);
+    }
 }

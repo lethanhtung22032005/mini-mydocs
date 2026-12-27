@@ -330,4 +330,58 @@ class ChatAskApiTest extends MySqlTest {
         assertThatThrownBy(work::get).isInstanceOf(java.util.concurrent.CancellationException.class);
         assertThat(messageCount()).isZero();
     }
+
+    private int daDung(String operation) {
+        return jdbc.queryForObject("select coalesce(sum(used), 0) from ai_daily_usage where user_id = ? and operation = ?",
+                Integer.class, a.id(), operation);
+    }
+
+    private void datDaDung(String operation, int used) {
+        jdbc.update("insert into ai_daily_usage (user_id, usage_date, operation, used) values (?, ?, ?, ?)", a.id(),
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")), operation, used);
+    }
+
+    @Test
+    void hetLuotHoiThi429KemThoiDiemResetVaKhongGoiGemini() throws Exception {
+        datDaDung("CHAT", 50);
+
+        var response = ask(a, "Bao lâu?");
+
+        assertThat(response.getStatus()).isEqualTo(429);
+        assertThat(body(response).path("code").asText()).isEqualTo("AI_QUOTA_EXCEEDED");
+        assertThat(body(response).path("details").path("resetAt").asText()).endsWith("T17:00:00Z");
+        assertThat(messageCount()).isZero();
+        verify(retrieval, never()).retrieve(anyLong(), anyLong(), any());
+
+        var stream = mvc.perform(post("/api/chat/sessions/" + sessionId + "/messages/stream")
+                .header("Authorization", a.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\":\"Bao lâu?\"}")).andReturn().getResponse();
+        assertThat(stream.getStatus()).isEqualTo(429);
+        assertThat(body(stream).path("code").asText()).isEqualTo("AI_QUOTA_EXCEEDED");
+    }
+
+    @Test
+    void moiCauHoiTruMotLuotGeminiLoiThiHoanLai() throws Exception {
+        geminiTra("ok [1]", false, 1);
+        ask(a, "Bao lâu?");
+        assertThat(daDung("CHAT")).isEqualTo(1);
+        chat.askStream(a.id(), sessionId, "Bao lâu?", text -> {}, () -> false);
+        assertThat(daDung("CHAT")).isEqualTo(2);
+
+        when(generator.answer(any(), any(), any(), any())).thenThrow(new AiUnavailableException("503"));
+        assertThat(ask(a, "Bao lâu?").getStatus()).isEqualTo(503);
+        assertThat(daDung("CHAT")).isEqualTo(2);
+    }
+
+    @Test
+    void cauHoiSaiDuLieuHoacKhongCoQuyenKhongTruLuot() throws Exception {
+        assertThat(ask(a, " ").getStatus()).isEqualTo(400);
+        var b = account();
+        assertThat(ask(b, "Bao lâu?").getStatus()).isEqualTo(404);
+        jdbc.update("update documents set status = 'PROCESSING' where id = ?", documentId);
+        assertThat(ask(a, "Bao lâu?").getStatus()).isEqualTo(409);
+
+        assertThat(jdbc.queryForObject("select count(*) from ai_daily_usage where user_id in (?, ?)", Integer.class,
+                a.id(), b.id())).isZero();
+    }
 }

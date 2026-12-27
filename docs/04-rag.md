@@ -47,7 +47,18 @@ chú thích `:ping` mỗi giây để phát hiện việc này ngay cả khi mod
 cuối trước khi trả lời xong thì tin nhắn vẫn có thể được lưu.
 
 Câu trả lời không kết thúc bằng `STOP` (bị cắt) thì báo lỗi. Cả lời gọi tối đa `app.ai.timeout` (60 giây).
-Chưa giới hạn số dòng chạy đồng thời (T075).
+Không giới hạn riêng số dòng chạy đồng thời: hạn mức ngày bên dưới đã chặn trên.
+
+## Hạn mức (FR-CHAT-13, AS-10)
+Mỗi người dùng mỗi ngày (reset 00:00 giờ Việt Nam): 50 câu hỏi, 20 lượt tóm tắt, 20 trang wiki; đổi bằng
+`app.ai.quota.*`. Con số cho wiki là tạm đặt, SRS chưa quy định. Đếm ở bảng `ai_daily_usage`.
+
+- Trừ lượt trước khi gọi Gemini, sau khi đã kiểm tra quyền và dữ liệu. Gemini lỗi thì hoàn lại; người dùng tự dừng
+  hoặc câu "không tìm thấy" vẫn tính một lượt.
+- Hết lượt: 429 `AI_QUOTA_EXCEEDED`, `details` có `limit` và `resetAt` (trả JSON cả với đường dẫn `/stream`).
+- Wiki hết lượt giữa chừng thì dừng (`stopped`), tài liệu còn lại chờ lần cập nhật sau.
+
+## Prompt dạng dòng
 
 Prompt giống `rag-v1` nhưng yêu cầu văn bản thường; không có câu trả lời thì model viết `KHONG_TIM_THAY`.
 Số nguồn lấy từ ký hiệu `[n]` trong câu trả lời.
