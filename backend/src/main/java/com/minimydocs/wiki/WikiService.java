@@ -1,5 +1,7 @@
 package com.minimydocs.wiki;
 
+import com.minimydocs.ai.AiOperation;
+import com.minimydocs.ai.AiQuota;
 import com.minimydocs.ai.AiUnavailableException;
 import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.WikiGenerator;
@@ -48,12 +50,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Cập nhật wiki chạy nền, mỗi người dùng một lần cùng lúc (FR-WIKI-01, 02). Gemini được gọi ngoài giao dịch; lỗi AI
  * chỉ đánh dấu trang, không xóa phần thân cũ (FR-WIKI-05). Hai lần lỗi AI liên tiếp thì dừng sớm (thường là hết hạn
- * mức), các tài liệu còn lại chờ lần sau. Tiến độ giữ trong bộ nhớ của một tiến trình.
+ * mức của Gemini) và hết lượt wiki trong ngày của người dùng cũng vậy; các tài liệu còn lại chờ lần sau. Tiến độ giữ trong bộ nhớ của một tiến trình.
  */
 @Slf4j
 @Service
 public class WikiService {
     private static final int STOP_AFTER_FAILURES = 2;
+    private static final String QUOTA = "AI_QUOTA_EXCEEDED";
     private static final Pattern SLUG = Pattern.compile("[a-z0-9-]{1,100}");
     private static final String INDEX_TITLE = "Mục lục wiki";
 
@@ -77,12 +80,13 @@ public class WikiService {
     private final OwnershipService ownership;
     private final StorageService storage;
     private final WikiGenerator generator;
+    private final AiQuota quota;
     private final TaskExecutor executor;
     private final TransactionTemplate transaction;
 
     WikiService(WikiPageRepository pages, DocumentRepository documents, DocumentChunkRepository chunks,
             UserRepository users, OwnershipService ownership, StorageService storage, WikiGenerator generator,
-            @Qualifier("wikiExecutor") TaskExecutor executor, PlatformTransactionManager transactionManager) {
+            AiQuota quota, @Qualifier("wikiExecutor") TaskExecutor executor, PlatformTransactionManager transactionManager) {
         this.pages = pages;
         this.documents = documents;
         this.chunks = chunks;
@@ -90,6 +94,7 @@ public class WikiService {
         this.ownership = ownership;
         this.storage = storage;
         this.generator = generator;
+        this.quota = quota;
         this.executor = executor;
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -101,6 +106,10 @@ public class WikiService {
         }
         if (!generator.available()) {
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
+        }
+        // không còn gì để sinh thì không tốn lượt nào, vẫn cho cập nhật mục lục
+        if (!running.containsKey(userId) && !pending(userId, pages.findByUserIdOrderById(userId)).isEmpty()) {
+            quota.requireAvailable(userId, AiOperation.WIKI);
         }
         var progress = new Progress();
         if (running.putIfAbsent(userId, progress) != null) {
@@ -179,6 +188,10 @@ public class WikiService {
                     break;
                 }
                 var result = generate(userId, document, language);
+                if (QUOTA.equals(result)) {
+                    progress.stopped = true;
+                    break;
+                }
                 if (result != null) {
                     progress.failed++;
                     if ("AI_UNAVAILABLE".equals(result)) failures++;
@@ -198,7 +211,7 @@ public class WikiService {
         }
     }
 
-    /** @return null nếu thành công, không thì mã lỗi đã ghi vào trang */
+    /** @return null nếu thành công, {@link #QUOTA} nếu hết lượt (trang giữ nguyên), không thì mã lỗi đã ghi vào trang */
     private String generate(long userId, Document document, String language) {
         long documentId = document.getId();
         var processedAt = document.getProcessedAt();
@@ -209,12 +222,20 @@ public class WikiService {
             save(userId, documentId, page -> fail(page, "NO_TEXT"));
             return "NO_TEXT";
         }
+        AiQuota.Ticket ticket;
+        try {
+            ticket = quota.reserve(userId, AiOperation.WIKI);
+        } catch (ApiException e) {
+            if (e.getCode() != ErrorCode.AI_QUOTA_EXCEEDED) throw e;
+            return QUOTA;
+        }
         String body;
         String error;
         try {
             body = AiUsage.in(userId, documentId, () -> generator.write(sections, language));
             error = null;
         } catch (AiUnavailableException e) {
+            quota.refund(ticket);
             body = null;
             error = "AI_UNAVAILABLE";
         } catch (RuntimeException e) {

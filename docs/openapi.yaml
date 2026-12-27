@@ -273,6 +273,7 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Summary" } } } }
         "409": { description: DOCUMENT_NOT_READY }
+        "429": { description: "AI_QUOTA_EXCEEDED: hết lượt trong ngày, details có limit và resetAt" }
         "400": { description: VALIDATION_ERROR (kiểu hoặc khoảng trang sai) }
         "503": { description: AI_UNAVAILABLE }
 
@@ -387,6 +388,7 @@ paths:
       responses:
         "200": { description: Câu trả lời kèm nguồn, content: { application/json: { schema: { $ref: "#/components/schemas/Message" } } } }
         "409": { description: DOCUMENT_NOT_READY }
+        "429": { description: "AI_QUOTA_EXCEEDED: hết lượt trong ngày, details có limit và resetAt" }
         "503": { description: AI_UNAVAILABLE }
 
   /chat/sessions/{sid}/messages/stream:
@@ -407,6 +409,7 @@ paths:
         "200": { description: "Sự kiện delta, done, error (xem 04-rag.md)", content: { text/event-stream: { schema: { type: string } } } }
         "404": { description: NOT_FOUND }
         "409": { description: DOCUMENT_NOT_READY }
+        "429": { description: "AI_QUOTA_EXCEEDED: hết lượt trong ngày, details có limit và resetAt" }
 
   /search:
     get:
@@ -449,6 +452,7 @@ paths:
         "202": { description: Đã bắt đầu, content: { application/json: { schema: { $ref: "#/components/schemas/WikiStatus" } } } }
         "401": { description: UNAUTHORIZED }
         "409": { description: "WIKI_BUILD_RUNNING hoặc WIKI_NO_DOCUMENTS" }
+        "429": { description: "AI_QUOTA_EXCEEDED: hết lượt trong ngày, details có limit và resetAt" }
         "503": { description: AI_UNAVAILABLE }
   /wiki:
     get:

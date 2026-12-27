@@ -67,6 +67,12 @@ app:
     api-key: ${GEMINI_API_KEY:}
     # Tổng thời gian cho một lần gọi, gồm cả các lần thử lại
     timeout: 60s
+    # Số lượt mỗi người dùng mỗi ngày, tính lại lúc 00:00 giờ Việt Nam (AS-10, BR-10)
+    quota:
+      chat-per-day: 50
+      summary-per-day: 20
+      # Số trang wiki; SRS chưa quy định, tạm lấy bằng số lượt tóm tắt
+      wiki-per-day: 20
 
   wiki:
     # Số luồng cập nhật wiki (FR-WIKI-01); người dùng khác xếp hàng

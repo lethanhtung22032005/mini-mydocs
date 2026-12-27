@@ -1,5 +1,7 @@
 package com.minimydocs.chat;
 
+import com.minimydocs.ai.AiOperation;
+import com.minimydocs.ai.AiQuota;
 import com.minimydocs.ai.AiUnavailableException;
 import com.minimydocs.ai.AiUsage;
 import com.minimydocs.ai.AnswerGenerator;
@@ -51,6 +53,7 @@ public class ChatService {
     private final AnswerGenerator generator;
     private final TransactionTemplate transaction;
     private final DocumentRepository documents;
+    private final AiQuota quota;
 
     private static final int MAX_DOCUMENTS = 20;
 
@@ -165,26 +168,28 @@ public class ChatService {
      */
     public ChatDtos.Message ask(long userId, long sessionId, String question) {
         var context = transaction.execute(status -> context(userId, sessionId));
-        return reply(userId, sessionId, question, context,
+        var ticket = quota.reserve(userId, AiOperation.CHAT);
+        return reply(userId, sessionId, question, context, ticket,
                 texts -> generator.answer(question, texts, context.history(), context.language()), () -> false);
     }
 
     /**
-     * Như {@link #ask} nhưng trả lời dần (FR-CHAT-09). Kiểm tra quyền và trạng thái ngay; việc còn lại nằm trong
+     * Như {@link #ask} nhưng trả lời dần (FR-CHAT-09). Kiểm tra quyền, trạng thái và trừ hạn mức ngay; việc còn lại nằm trong
      * {@code Supplier} để người gọi chạy ở luồng khác. {@code onDelta} ném lỗi hoặc {@code cancelled} trả true
      * (người dùng đã dừng) thì ném {@link CancellationException} hay chính lỗi đó, và không lưu gì.
      */
     public Supplier<ChatDtos.Message> askStream(long userId, long sessionId, String question,
             Consumer<String> onDelta, BooleanSupplier cancelled) {
         var context = transaction.execute(status -> context(userId, sessionId));
-        return () -> reply(userId, sessionId, question, context, texts -> {
+        var ticket = quota.reserve(userId, AiOperation.CHAT);
+        return () -> reply(userId, sessionId, question, context, ticket, texts -> {
             stopIfCancelled(cancelled);
             return generator.stream(question, texts, context.history(), context.language(), onDelta);
         }, cancelled);
     }
 
     private ChatDtos.Message reply(long userId, long sessionId, String question, Context context,
-            Function<List<String>, AnswerGenerator.Answer> generate, BooleanSupplier cancelled) {
+            AiQuota.Ticket ticket, Function<List<String>, AnswerGenerator.Answer> generate, BooleanSupplier cancelled) {
         List<Match> matches;
         AnswerGenerator.Answer answer = null;
         try {
@@ -192,11 +197,17 @@ public class ChatService {
                     ? retrieval.retrieve(userId, context.documentId().longValue(), question)
                     : context.library() ? retrieval.retrieveLibrary(userId, question)
                     : retrieval.retrieve(userId, context.documentIds(), question);
+        } catch (RuntimeException e) { // chưa hỏi Gemini: tài liệu vừa bị xóa, lỗi CSDL hay AI bận đều không mất lượt
+            quota.refund(ticket);
+            throw e instanceof AiUnavailableException ? new ApiException(ErrorCode.AI_UNAVAILABLE) : e;
+        }
+        try {
             if (!matches.isEmpty()) {
                 var texts = matches.stream().map(Match::content).toList();
                 answer = AiUsage.in(userId, context.documentId(), () -> generate.apply(texts));
             }
         } catch (AiUnavailableException e) {
+            quota.refund(ticket);
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
         var sources = answer == null || answer.notFound() ? List.<Integer>of() : validSources(answer, matches.size());

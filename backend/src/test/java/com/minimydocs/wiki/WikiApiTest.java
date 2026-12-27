@@ -318,4 +318,86 @@ class WikiApiTest extends MySqlTest {
         assertThat(entries.get("muc-luc.md")).contains("(mot-" + one + ".md)");
         assertThat(entries.get("mot-" + one + ".md")).contains("# Một", "(trang 1)");
     }
+
+    private int daDung(String operation) {
+        return jdbc.queryForObject("select coalesce(sum(used), 0) from ai_daily_usage where user_id = ? and operation = ?",
+                Integer.class, userA, operation);
+    }
+
+    private void datDaDung(String operation, int used) {
+        jdbc.update("insert into ai_daily_usage (user_id, usage_date, operation, used) values (?, ?, ?, ?)", userA,
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")), operation, used);
+    }
+
+    @Test
+    void hetLuotWikiThiKhongBatDauCapNhat() throws Exception {
+        document(a, "Một.pdf");
+        datDaDung("WIKI", 20);
+
+        var reply = call(post("/api/wiki/build"), a);
+
+        assertThat(reply.status()).isEqualTo(429);
+        assertThat(reply.body().path("code").asText()).isEqualTo("AI_QUOTA_EXCEEDED");
+        assertThat(call(get("/api/wiki"), a).body().path("running").asBoolean()).isFalse();
+    }
+
+    @Test
+    void hetLuotGiuaChungThiDungVaDeTaiLieuConLaiChoLanSau() throws Exception {
+        document(a, "Một.pdf");
+        long two = document(a, "Hai.pdf");
+        datDaDung("WIKI", 19);
+
+        var status = buildAndWait(a);
+
+        assertThat(status.path("stopped").asBoolean()).isTrue();
+        assertThat(status.path("done").asInt()).isEqualTo(1);
+        assertThat(status.path("failed").asInt()).isZero();
+        assertThat(status.path("pendingDocuments").asInt()).isEqualTo(1);
+        assertThat(pageOf(status, two)).isNull();
+        verify(generator, times(1)).write(anyList(), anyString());
+    }
+
+    @Test
+    void trangWikiLoiThiHoanLuot() throws Exception {
+        document(a, "Một.pdf");
+        org.mockito.Mockito.doThrow(new AiUnavailableException("503")).when(generator).write(anyList(), anyString());
+
+        assertThat(buildAndWait(a).path("failed").asInt()).isEqualTo(1);
+
+        assertThat(daDung("WIKI")).isZero();
+    }
+
+    @Test
+    void hetLuotNhungKhongConGiDeSinhThiVanCapNhatMucLuc() throws Exception {
+        document(a, "Một.pdf");
+        buildAndWait(a);
+        jdbc.update("update ai_daily_usage set used = 20 where user_id = ?", userA);
+
+        assertThat(buildAndWait(a).path("stopped").asBoolean()).isFalse();
+    }
+
+    @Test
+    void dangChayMaHetLuotThiVanBaoDangChay() throws Exception {
+        document(a, "Một.pdf");
+        datDaDung("WIKI", 19);
+        var release = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(call -> {
+            entered.countDown();
+            release.await(10, TimeUnit.SECONDS);
+            return "## Tổng quan";
+        }).when(generator).write(anyList(), anyString());
+        try {
+            assertThat(call(post("/api/wiki/build"), a).status()).isEqualTo(202);
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+
+            var again = call(post("/api/wiki/build"), a);
+
+            assertThat(again.status()).isEqualTo(409);
+            assertThat(again.body().path("code").asText()).isEqualTo("WIKI_BUILD_RUNNING");
+        } finally {
+            release.countDown();
+        }
+        waitIdle(a);
+    }
 }
