@@ -522,6 +522,41 @@ paths:
                   summaries30d: { type: integer }
                   questions30d: { type: integer }
 
+  /ai-usage:
+    get:
+      tags: [Dashboard]
+      summary: Hạn mức AI hôm nay và số liệu 30 ngày (FR-PRF-05, FR-DSH-06)
+      description: Ngày theo giờ Việt Nam. Token chỉ là ước tính, không gồm embedding.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        operation: { type: string, enum: [CHAT, SUMMARY, WIKI] }
+                        used: { type: integer }
+                        limit: { type: integer }
+                  resetAt: { type: string, format: date-time }
+                  days:
+                    type: array
+                    description: Đủ 30 ngày kể cả hôm nay, cũ trước mới sau
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        chat: { type: integer }
+                        summary: { type: integer }
+                        wiki: { type: integer }
+                        tokens: { type: integer }
+        "401": { description: UNAUTHORIZED }
+
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

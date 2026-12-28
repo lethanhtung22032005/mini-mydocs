@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AiQuota {
-    private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     /** Một lượt đã trừ; giữ ngày để hoàn đúng chỗ khi lời gọi vắt qua nửa đêm. */
     public record Ticket(long userId, AiOperation operation, LocalDate day) {}
@@ -59,6 +59,10 @@ public class AiQuota {
     public void requireAvailable(long userId, AiOperation operation) {
         var day = today(Instant.now());
         if (remaining(userId, operation, day) <= 0) throw exceeded(operation, day);
+    }
+
+    int limit(AiOperation operation) {
+        return limits.get(operation);
     }
 
     public int remaining(long userId, AiOperation operation) {

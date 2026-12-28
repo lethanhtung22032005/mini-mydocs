@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { STATUS_LABELS, type Doc } from '../documents/types'
+import { AiUsageCharts } from '../usage/AiUsageCharts'
 
 type Dashboard = {
   totalDocuments: number
@@ -132,6 +133,7 @@ function Overview({ data }: { data: Dashboard }) {
           </ul>
         </section>
       </div>
+      <AiUsageCharts />
     </div>
   )
 }

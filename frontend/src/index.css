@@ -10,6 +10,20 @@ body {
   @apply bg-slate-50 font-sans text-slate-900;
 }
 
+/* Thanh tiến độ: thay màu xanh lá/xám mặc định của trình duyệt */
+progress {
+  @apply h-2 appearance-none overflow-hidden rounded-full border-0 bg-slate-200;
+}
+progress::-webkit-progress-bar {
+  @apply bg-slate-200;
+}
+progress::-webkit-progress-value {
+  @apply bg-primary;
+}
+progress::-moz-progress-bar {
+  @apply bg-primary;
+}
+
 @utility btn-primary {
   @apply inline-flex cursor-pointer items-center justify-center rounded-lg bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60;
 }

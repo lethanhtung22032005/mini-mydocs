@@ -1,0 +1,43 @@
+import { ErrorState, Loading } from '../components/states'
+import { number, sum, useAiUsage } from './useAiUsage'
+
+const LABELS = { CHAT: 'Câu hỏi', SUMMARY: 'Tóm tắt', WIKI: 'Trang wiki' }
+
+/** Hạn mức AI còn lại hôm nay và tổng 30 ngày (FR-PRF-05). */
+export function AiQuotaCard() {
+  const { usage, error, retry } = useAiUsage()
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <h2 className="mb-2 font-bold">Sử dụng AI</h2>
+      {error ? (
+        <ErrorState message={error} onRetry={retry} />
+      ) : !usage ? (
+        <Loading />
+      ) : (
+        <div className="space-y-3 text-sm">
+          {usage.quotas.map(({ operation, used, limit }) => (
+            <div key={operation}>
+              <div className="flex justify-between gap-2">
+                <span>{LABELS[operation]}</span>
+                <span className="font-medium">{`Đã dùng ${number(used)} / ${number(limit)}, còn ${number(Math.max(0, limit - used))}`}</span>
+              </div>
+              <progress
+                className="w-full"
+                max={limit}
+                value={Math.min(used, limit)}
+                aria-label={`${LABELS[operation]} đã dùng`}
+              />
+            </div>
+          ))}
+          <p className="text-slate-500">Lượt mới có từ 00:00 mỗi ngày (giờ Việt Nam).</p>
+          <p className="border-t border-slate-100 pt-3">
+            {`30 ngày qua: ${number(sum(usage.days, (d) => d.chat))} câu hỏi, ` +
+              `${number(sum(usage.days, (d) => d.summary))} tóm tắt, ` +
+              `${number(sum(usage.days, (d) => d.wiki))} trang wiki, ` +
+              `khoảng ${number(sum(usage.days, (d) => d.tokens))} token.`}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}

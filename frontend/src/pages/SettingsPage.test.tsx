@@ -8,6 +8,7 @@ import App from '../App'
 let calls: { key: string; data?: unknown }[]
 let failures: Record<string, { status: number; data: unknown }>
 let profile: Record<string, unknown>
+let usage: unknown
 
 const adapter: AxiosAdapter = async (config) => {
   const key = `${config.method!.toUpperCase()} ${config.url}`
@@ -20,6 +21,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (key === 'POST /auth/refresh' || key === 'POST /auth/login') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'an@mail.com', fullName: 'An', hasAvatar: false })
   if (key === 'GET /profile') return reply(profile)
+  if (key === 'GET /ai-usage') return reply(usage)
   if (key === 'PUT /profile') return reply({ ...profile, ...data })
   if (key === 'GET /profile/avatar') return reply(new Blob(['x']))
   return reply(undefined, 204)
@@ -28,6 +30,21 @@ const adapter: AxiosAdapter = async (config) => {
 beforeEach(() => {
   calls = []
   failures = {}
+  usage = {
+    quotas: [
+      { operation: 'CHAT', used: 5, limit: 50 },
+      { operation: 'SUMMARY', used: 20, limit: 20 },
+      { operation: 'WIKI', used: 0, limit: 20 },
+    ],
+    resetAt: '2026-12-28T17:00:00Z',
+    days: Array.from({ length: 30 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 10, 29 + i)).toISOString().slice(0, 10),
+      chat: i === 29 ? 5 : 0,
+      summary: i === 28 ? 20 : 0,
+      wiki: i === 28 ? 1 : 0,
+      tokens: i === 29 ? 1500 : 0,
+    })),
+  }
   profile = {
     id: 1,
     email: 'an@mail.com',
@@ -67,6 +84,24 @@ describe('Cài đặt', () => {
     await open()
     expect((screen.getByLabelText('Email') as HTMLInputElement).readOnly).toBe(true)
     expect(screen.getByText('Đã dùng 120 MB / 500 MB')).toBeTruthy()
+  })
+
+  it('hiện lượt AI còn lại hôm nay và tổng 30 ngày', async () => {
+    await open()
+    const card = (await screen.findByText('Sử dụng AI')).closest('section')!
+    await within(card).findByText('Đã dùng 5 / 50, còn 45')
+    expect(within(card).getByText('Đã dùng 20 / 20, còn 0')).toBeTruthy()
+    expect(within(card).getByText('Đã dùng 0 / 20, còn 20')).toBeTruthy()
+    expect((within(card).getByRole('progressbar', { name: 'Câu hỏi đã dùng' }) as HTMLProgressElement).value).toBe(5)
+    expect(within(card).getByText(/00:00/)).toBeTruthy()
+    expect(within(card).getByText('30 ngày qua: 5 câu hỏi, 20 tóm tắt, 1 trang wiki, khoảng 1.500 token.')).toBeTruthy()
+  })
+
+  it('lỗi thống kê AI vẫn sửa được hồ sơ', async () => {
+    failures['GET /ai-usage'] = { status: 500, data: { message: 'Lỗi thống kê' } }
+    await open()
+    await screen.findByText('Lỗi thống kê')
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeTruthy()
   })
 
   it('lưu họ tên, ngôn ngữ và ảnh; header đổi theo', async () => {

@@ -59,6 +59,8 @@ Mỗi người dùng mỗi ngày (reset 00:00 giờ Việt Nam): 50 câu hỏi, 
   lượt thành công, không phải trần tuyệt đối số lần gọi Gemini.
 - Hết lượt: 429 `AI_QUOTA_EXCEEDED`, `details` có `limit` và `resetAt` (trả JSON cả với đường dẫn `/stream`).
 - Wiki hết lượt giữa chừng thì dừng (`stopped`), tài liệu còn lại chờ lần cập nhật sau.
+- `GET /api/ai-usage` trả lượt đã dùng hôm nay và 30 ngày (Settings, Dashboard). Số lượt trước khi có bảng này (V7,
+  28/12/2026) không được bù lại nên hiện 0, còn token thì có từ `ai_usage_logs`.
 
 ## Prompt dạng dòng
 
