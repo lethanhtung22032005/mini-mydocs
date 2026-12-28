@@ -85,6 +85,8 @@ Index: `(user_id, status, created_at)`, `(user_id, checksum_sha256)`, `(category
 | embedding | BLOB | float32, 768 chiều; NULL trong lúc xử lý |
 | embedding_model | VARCHAR(60) | không trộn hai model trong một truy vấn |
 
+FULLTEXT `ft_chunks_content (content)` với bộ tách `ngram`, không stopword (V9), cho tìm kiếm kết hợp.
+
 ## summaries
 | Cột | Kiểu | Ghi chú |
 |---|---|---|

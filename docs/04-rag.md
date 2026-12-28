@@ -90,3 +90,24 @@ viện, chủ yếu do JVM chưa nóng. Khi ứng dụng đã chạy, tài liệ
 liệu, dữ liệu còn trong buffer pool của MySQL), nên NFR-PERF-03 (≤ 300 ms) đạt, trừ câu đầu sau khi khởi động.
 Vừa khôi phục hay nạp dữ liệu lớn thì chạy `ANALYZE TABLE documents, document_chunks`, kẻo MySQL quét cả bảng.
 Không thêm index: dấu phiên bản đọc hoàn toàn trên `uk_chunks_document_index` có sẵn (14 ms cho 10.900 đoạn).
+
+## Tìm kiếm kết hợp (T079)
+
+Cosine quyết định đoạn nào đủ liên quan (ngưỡng như cũ), FULLTEXT chỉ xếp lại các đoạn đó: đoạn khớp từ khóa nhất được
+cộng `app.rag.keyword-weight` (0,05), đoạn khác theo tỉ lệ. Điểm trả về cho người dùng vẫn là cosine. Đặt 0 để tắt.
+
+- Chỉ mục `ft_chunks_content` (V9) dùng bộ tách `ngram` để tìm được cả chữ Nhật, Trung. Phải tắt stopword lúc tạo, nếu
+  không mọi cặp ký tự chứa "a" hay "i" bị bỏ khỏi chỉ mục.
+- Dùng natural language mode. BOOLEAN MODE với từng từ trong ngoặc kép cho thứ hạng tương đương nhưng chậm: trung vị
+  1,4 giây với 10.900 đoạn.
+- Thời gian FULLTEXT tăng theo **toàn bộ** đoạn trong CSDL, kể cả của người dùng khác, không theo phạm vi câu hỏi.
+
+`RetrievalBenchmark` ngày 29/12/2026 (10.900 đoạn, chữ ngẫu nhiên nên gần như đoạn nào cũng khớp, trường hợp xấu):
+
+| Phạm vi | Chỉ cosine, trung vị / p95 | Kết hợp, trung vị / p95 (2 lần đo) |
+|---|---|---|
+| Một tài liệu 300 trang | 17 / 21 ms | 215–218 / 250–262 ms |
+| Toàn thư viện | 20 / 34 ms | 274–281 / 297–327 ms |
+
+Vẫn trong NFR-PERF-03 (≤ 300 ms với tài liệu 300 trang) nhưng không còn dư nhiều. Khi CSDL lớn hơn vài chục nghìn đoạn
+thì nên tắt, hoặc đổi sang chấm từ khóa trong Java trên khoảng 50 đoạn cosine cao nhất (đọc 50 đoạn mất khoảng 4 ms).

@@ -23,3 +23,33 @@ Cả 3 tài liệu tạo được tóm tắt đúng cấu trúc; đối chiếu 
 
 ## Lưu ý vận hành
 `gemini-3.8-flash` (model mặc định) ở gói miễn phí chỉ cho **20 lượt/ngày**; vượt quá là mọi tóm tắt, hỏi đáp báo "AI đang bận". Muốn dùng thử nhiều thì đổi `GEMINI_CHAT_MODEL` sang bản flash-lite hoặc bật thanh toán.
+
+---
+
+# Đánh giá RAG v2: tìm kiếm kết hợp (T079) – 29/12/2026
+
+Cùng 3 tài liệu, 20 câu hỏi, chat model và ngưỡng như trên. Chạy qua API trên hai bản ứng dụng chỉ khác
+`app.rag.keyword-weight` (0 = chỉ cosine, 0.05 = kết hợp FULLTEXT).
+
+| Chỉ số | Tuần 12 | Chỉ cosine | Kết hợp |
+|---|---|---|---|
+| Trả lời đúng | 18/20 | 18/20 | 18/20 |
+| Trích đúng trang (13 câu) | 13/13 | 13/13 | 13/13 |
+| Câu ngoài tài liệu trả "không tìm thấy" | 5/5 | 5/5 | 5/5 |
+
+Không kém tuần 12, nhưng **bộ câu này cũng chưa cho thấy câu trả lời tốt lên**: đoạn đúng vốn đã nằm trong top-5. Khác biệt
+chỉ thấy ở thứ hạng của đoạn đúng (14 câu có trang đúng; "cả thư viện" là 3 tài liệu gộp lại):
+
+| Cách xếp hạng | Một tài liệu: hạng 1 / MRR | Cả thư viện: hạng 1 / MRR |
+|---|---|---|
+| Chỉ cosine | 12/14, 0,929 | 12/14, 0,929 |
+| Chỉ FULLTEXT | 9/14, 0,673 | 8/14, 0,634 |
+| Trộn thứ hạng (RRF, k = 60) | 12/14, 0,929 | 10/14, 0,765 |
+| **Cosine + 0,05 × điểm từ khóa** | **13/14, 0,964** | **13/14, 0,964** |
+| Cosine + 0,1 × điểm từ khóa | 12/14, 0,929 | 10/14, 0,815 |
+
+Vì vậy chọn cộng điểm với trọng số 0,05, không dùng RRF. Hạn chế: chỉ 14 câu, trang đúng lấy từ kết quả tuần 12 nên hơi
+thiên về cosine, và trọng số được chọn trên chính bộ câu này.
+
+Hai câu sai vẫn như tuần 12. Câu "kỳ nghỉ đông" nay đã rõ nguyên nhân: đoạn đúng nhất chỉ đạt cosine 0,546, ngay dưới
+ngưỡng 0,55. Không hạ ngưỡng, vì câu ngoài tài liệu ("học phí khóa học") đã đạt tới 0,574.
