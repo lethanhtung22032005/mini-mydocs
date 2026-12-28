@@ -33,6 +33,22 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
             + "and c.embeddingModel = :model and c.embedding is not null")
     List<ChunkVector> findVectors(List<Long> documentIds, Long userId, String model);
 
+    /**
+     * Điểm khớp từ khóa (FULLTEXT ngram) của các đoạn. Không dùng BOOLEAN MODE: ở đó mỗi từ là một cụm phải dò vị trí,
+     * chậm gấp ba (T079).
+     */
+    @Query(value = "select c.id as chunkId, match(c.content) against(:query) as score "
+            + "from document_chunks c join documents d on d.id = c.document_id "
+            + "where match(c.content) against(:query) and d.id in (:documentIds) "
+            + "and d.user_id = :userId", nativeQuery = true)
+    List<KeywordScore> findKeywordScores(String query, List<Long> documentIds, Long userId);
+
+    interface KeywordScore {
+        long getChunkId();
+
+        double getScore();
+    }
+
     /** Nội dung các chunk đã chọn, vẫn lọc theo chủ sở hữu. */
     @Query("select c from DocumentChunk c where c.id in :ids and c.document.user.id = :userId")
     List<DocumentChunk> findOwned(List<Long> ids, Long userId);

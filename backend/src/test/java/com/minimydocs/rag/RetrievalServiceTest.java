@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
@@ -34,6 +35,7 @@ class RetrievalServiceTest extends MySqlTest {
     @Autowired ChunkStore store;
     @Autowired UserRepository users;
     @Autowired DocumentRepository documents;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean EmbeddingService embeddings;
 
     long userId;
@@ -140,6 +142,89 @@ class RetrievalServiceTest extends MySqlTest {
         assertThat(matches).extracting(Match::pageNumber).containsExactly(1, 2, 3, 9);
         assertThat(matches.get(3).documentId()).isEqualTo(second.getId());
         verify(embeddings, org.mockito.Mockito.times(1)).embedQuery("hỏi");
+    }
+
+    /** Như {@link #chunks} nhưng tự chọn nội dung: mỗi đoạn là một cặp (nội dung, cosine). */
+    private void texts(Document target, Object... textsAndScores) {
+        var pieces = new ArrayList<TextChunk>();
+        var vectors = new ArrayList<float[]>();
+        for (int i = 0; i < textsAndScores.length; i += 2) {
+            float s = (float) textsAndScores[i + 1];
+            pieces.add(new TextChunk(i / 2 + 1, i / 2, (String) textsAndScores[i], 2));
+            vectors.add(new float[] {s, (float) Math.sqrt(1 - s * s)});
+        }
+        store.replace(target, pieces, vectors, "m1");
+    }
+
+    /** MySQL chấm độ hiếm của từ theo thống kê số dòng; bảng gần trống thì mọi điểm từ khóa bằng 0. */
+    private void duLieuNen() {
+        var filler = new Object[60];
+        for (int i = 0; i < filler.length; i += 2) {
+            filler[i] = "nội dung nền số " + i;
+            filler[i + 1] = 0.1f;
+        }
+        texts(document(user().getId()), filler);
+        jdbc.execute("analyze table document_chunks");
+    }
+
+    private List<Integer> pages(String question) {
+        when(embeddings.embedQuery(question)).thenReturn(new float[] {1, 0});
+        return retrieval.retrieve(userId, document.getId(), question).stream().map(Match::pageNumber).toList();
+    }
+
+    @Test
+    void doanChuaDungTuKhoaDuocXepLenKhiDiemGanNhau() {
+        duLieuNen();
+        texts(document, "nói về tiền thuê nhà", 0.70f, "điều khoản đặt cọc hai tháng", 0.68f, "phụ lục", 0.60f);
+
+        assertThat(pages("Đặt cọc bao nhiêu?")).containsExactly(2, 1, 3);
+        // điểm trả về vẫn là cosine, không cộng phần từ khóa
+        assertThat(retrieval.retrieve(userId, document.getId(), "Đặt cọc bao nhiêu?").get(0).score())
+                .isCloseTo(0.68, within(1e-4));
+    }
+
+    @Test
+    void tuKhoaKhongLanAtDoanGanNghiaHonHan() {
+        duLieuNen();
+        texts(document, "nói về tiền thuê nhà", 0.80f, "điều khoản đặt cọc hai tháng", 0.60f);
+
+        assertThat(pages("Đặt cọc bao nhiêu?")).containsExactly(1, 2);
+    }
+
+    @Test
+    void trungTuKhoaNhungDuoiNguongVanBiBo() {
+        duLieuNen();
+        texts(document, "điều khoản đặt cọc hai tháng", 0.54f);
+
+        assertThat(pages("Đặt cọc bao nhiêu?")).isEmpty();
+    }
+
+    @Test
+    void timDuocTuTiengNhatKhongCoDauCach() {
+        duLieuNen();
+        texts(document, "bài đọc khác", 0.70f, "この本はいくらですか。", 0.68f);
+
+        assertThat(pages("いくらしますか")).containsExactly(2, 1);
+    }
+
+    @Test
+    void kyTuDacBietTrongCauHoiKhongLamLoiTruyVan() {
+        duLieuNen();
+        texts(document, "a", 0.70f, "b", 0.68f);
+
+        for (var question : List.of("\"", "+-*()~<>@ \"", "@distance", "'; drop table x; --", "\\", "🎉", "?")) {
+            assertThat(pages(question)).as(question).containsExactly(1, 2);
+        }
+        assertThat(pages("đặt cọc ".repeat(250))).containsExactly(1, 2);
+    }
+
+    @Test
+    void tuKhoaTrongTaiLieuKhacKhongAnhHuong() {
+        duLieuNen();
+        texts(document, "nói về tiền thuê nhà", 0.70f, "điều khoản đặt cọc", 0.68f);
+        texts(document(user().getId()), "đặt cọc ".repeat(50), 0.9f);
+
+        assertThat(pages("đặt cọc")).containsExactly(2, 1);
     }
 
     @Test

@@ -5,12 +5,15 @@ import com.minimydocs.ai.EmbeddingService;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.DocumentChunk;
 import com.minimydocs.document.DocumentChunkRepository;
+import com.minimydocs.document.DocumentChunkRepository.KeywordScore;
 import com.minimydocs.document.VectorStamp;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +21,9 @@ import org.springframework.stereotype.Service;
  * Truy xuất theo cosine tính trong Java (FR-RET-02, 03). Lọc theo chủ sở hữu trước khi tính điểm; chỉ so vector cùng
  * model (DR-07). Không có chunk nào thì không gọi Gemini. Vector lấy qua {@link VectorCache}; nội dung chỉ đọc cho
  * các đoạn được chọn.
+ *
+ * <p>Tìm kiếm kết hợp (FR-RET-08): cosine quyết định đoạn nào đủ liên quan, từ khóa chỉ xếp lại các đoạn đó. Đoạn khớp
+ * từ khóa nhất được cộng {@code keyword-weight}, đoạn khác theo tỉ lệ. Lý do chọn trọng số nhỏ: docs/06-danh-gia-rag.md.
  */
 @Service
 public class CosineRetrievalService implements RetrievalService {
@@ -29,16 +35,19 @@ public class CosineRetrievalService implements RetrievalService {
     private final VectorCache vectors;
     private final int topK;
     private final double minScore;
+    private final double keywordWeight;
 
     CosineRetrievalService(OwnershipService ownership, DocumentChunkRepository chunks, EmbeddingService embeddings,
             VectorCache vectors, @Value("${app.rag.top-k:5}") int topK,
-            @Value("${app.rag.min-score:0.55}") double minScore) {
+            @Value("${app.rag.min-score:0.55}") double minScore,
+            @Value("${app.rag.keyword-weight:0.05}") double keywordWeight) {
         this.ownership = ownership;
         this.chunks = chunks;
         this.embeddings = embeddings;
         this.vectors = vectors;
         this.topK = topK;
         this.minScore = minScore;
+        this.keywordWeight = keywordWeight;
     }
 
     @Override
@@ -97,9 +106,11 @@ public class CosineRetrievalService implements RetrievalService {
                 if (score >= minScore) scored.add(new Scored(document.chunkIds()[i], document.documentId(), score));
             }
         });
+        var bonus = keywordBonus(userId, scored, question);
         var taken = new HashMap<Long, Integer>();
         var best = scored.stream()
-                .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparingLong(Scored::chunkId))
+                .sorted(Comparator.comparingDouble((Scored e) -> e.score() + bonus.getOrDefault(e.chunkId(), 0.0))
+                        .reversed().thenComparingLong(Scored::chunkId))
                 .filter(e -> taken.merge(e.documentId(), 1, Integer::sum) <= perDocument)
                 .limit(limit)
                 .toList();
@@ -112,6 +123,15 @@ public class CosineRetrievalService implements RetrievalService {
                 .map(e -> match(e.documentId(), contents.get(e.chunkId()), e.score()))
                 .toList();
         return new Found(matches, matches.size() == best.size());
+    }
+
+    private Map<Long, Double> keywordBonus(long userId, List<Scored> scored, String question) {
+        var query = Keywords.of(question);
+        if (keywordWeight <= 0 || scored.size() < 2 || query.isEmpty()) return Map.of();
+        var found = chunks.findKeywordScores(query, scored.stream().map(Scored::documentId).distinct().toList(), userId);
+        double max = found.stream().mapToDouble(KeywordScore::getScore).max().orElse(0);
+        if (max <= 0) return Map.of();
+        return found.stream().collect(Collectors.toMap(KeywordScore::getChunkId, k -> keywordWeight * k.getScore() / max));
     }
 
     private static Match match(long documentId, DocumentChunk chunk, double score) {

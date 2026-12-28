@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class RetrievalBenchmark extends MySqlTest {
     private static final int DIMENSIONS = 768;
     private static final int ROUNDS = 40;
+    private static final int SYLLABLES = 12 * 12 * 6;
 
     @Autowired RetrievalService retrieval;
     @Autowired UserRepository users;
@@ -52,8 +53,8 @@ class RetrievalBenchmark extends MySqlTest {
         jdbc.queryForList("analyze table documents, document_chunks");
         when(embeddings.embedQuery(any())).thenAnswer(call -> vector());
 
-        measure("Một tài liệu 300 trang (900 đoạn)", () -> retrieval.retrieve(user.getId(), big, "q"));
-        measure("Toàn thư viện (10.900 đoạn)", () -> retrieval.searchLibrary(user.getId(), "q", 10));
+        measure("Một tài liệu 300 trang (900 đoạn)", () -> retrieval.retrieve(user.getId(), big, text(12)));
+        measure("Toàn thư viện (10.900 đoạn)", () -> retrieval.searchLibrary(user.getId(), text(12), 10));
     }
 
     private void measure(String name, Supplier<java.util.List<Match>> call) {
@@ -76,6 +77,17 @@ class RetrievalBenchmark extends MySqlTest {
         return v;
     }
 
+    /** Tiếng có tần suất lệch như văn bản thật: vài tiếng xuất hiện ở hầu hết các đoạn. */
+    private String text(int words) {
+        var text = new StringBuilder();
+        for (int i = 0; i < words; i++) {
+            int rank = (int) (SYLLABLES * Math.pow(random.nextDouble(), 3));
+            text.append("bcdghklmnrst".charAt(rank % 12)).append("aăâeêioôơuưy".charAt(rank / 12 % 12))
+                    .append("cmnptu".charAt(rank / 144)).append(' ');
+        }
+        return text.toString();
+    }
+
     private User user() {
         var user = new User();
         user.setEmail(UUID.randomUUID() + "@example.com");
@@ -96,7 +108,7 @@ class RetrievalBenchmark extends MySqlTest {
         long id = documents.save(d).getId();
         var rows = new ArrayList<Object[]>();
         for (int i = 0; i < chunks; i++) {
-            rows.add(new Object[] {id, i / 3 + 1, i, "chữ ".repeat(500), 500,
+            rows.add(new Object[] {id, i / 3 + 1, i, text(500), 500,
                 new EmbeddingConverter().convertToDatabaseColumn(vector()), "m1"});
         }
         // một giao dịch cho cả lô: mỗi dòng một lần commit thì riêng phần chuẩn bị mất vài phút
