@@ -6,6 +6,7 @@ import { isWeak, PASSWORD_RULE, WEAK_PASSWORD } from '../auth/password'
 import { Field } from '../components/Field'
 import { ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
+import { AiQuotaCard } from '../usage/AiQuotaCard'
 
 type Profile = {
   email: string
@@ -53,6 +54,7 @@ export function SettingsPage() {
           <ProfileForm profile={profile} />
           <div className="space-y-4">
             <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
+            <AiQuotaCard />
             <PasswordForm />
           </div>
         </div>
