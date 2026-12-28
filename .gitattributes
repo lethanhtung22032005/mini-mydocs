@@ -1,3 +1,4 @@
 *.pdf binary
 # Mọi máy đều dùng LF, để prettier --check cho cùng kết quả trên Windows và CI
 frontend/** text=auto eol=lf
+deploy/*.sh text eol=lf

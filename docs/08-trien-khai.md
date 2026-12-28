@@ -1,4 +1,4 @@
-# Triển khai lên máy chủ có HTTPS (T081)
+# Triển khai lên máy chủ có HTTPS (T081, T083)
 
 Cần: máy chủ Linux có Docker (Compose từ 2.24.4 vì dùng `!override`), khuyên từ 4 GB RAM; tên miền đã trỏ về máy chủ; mở
 cổng 80 và 443. Không mở cổng MySQL hay backend.
@@ -20,7 +20,24 @@ Nên thử bước 3 trước với máy chủ thử của Let's Encrypt, vì c�
 `dc run --rm --service-ports certbot-init certonly --standalone --dry-run --agree-tos -m <email> -d <DOMAIN>`
 
 ## Cập nhật
-`git pull && dc up -d --build --wait`. Flyway tự nâng cấp CSDL; sao lưu trước khi cập nhật.
+`git pull && dc up -d --build --wait`. Flyway tự nâng cấp CSDL nên hãy sao lưu ngay trước khi cập nhật (lệnh ở dưới).
+
+## Sao lưu và khôi phục (T083)
+Dịch vụ `backup` mỗi ngày ghi một bản vào `./backups/<ngày>/` (đổi bằng `BACKUP_DIR`), gồm `db.sql.gz` và `storage.tar`, giữ
+7 bản mới nhất. Quá 26 giờ không có bản mới thì `dc ps` báo `unhealthy`; xem lý do bằng `dc logs backup`.
+
+- Sao lưu ngay (đè bản của hôm nay): `dc exec backup sh /deploy/backup.sh once`
+- Khôi phục, **thay toàn bộ dữ liệu hiện có**: `dc stop backend`, `dc run --rm restore 2026-12-29`, rồi `dc up -d --wait`.
+  File sao lưu hỏng thì lệnh dừng trước khi xóa dữ liệu cũ.
+
+Bản sao nằm cùng máy chủ nên không cứu được khi hỏng ổ đĩa: hãy chép `backups/` sang nơi khác, ví dụ `rsync` mỗi đêm từ máy
+khác. File chứa toàn bộ dữ liệu người dùng và không được mã hóa. Mỗi bản là một bản đầy đủ, nên cần chỗ trống gấp khoảng 7
+lần dung lượng file đang lưu.
+
+## Tài khoản demo
+`DEMO_PASSWORD=<mật khẩu> sh deploy/demo.sh https://<DOMAIN>` tạo `demo@example.com` và tải các tài liệu mẫu trong
+`deploy/demo/` (nội dung hư cấu). Chạy lại thì chỉ bù tài liệu bị xóa. Ai có mật khẩu demo cũng xóa được tài liệu và đổi được
+mật khẩu của tài khoản này; hạn mức AI mỗi ngày tính chung cho mọi người dùng nó.
 
 ## Khác gì bản chạy trên máy
 | Phần | Bản production |

@@ -33,6 +33,45 @@ services:
       interval: 10s
       timeout: 3s
 
+  # Mỗi ngày một bản, giữ 7 bản (FR-OPS-05)
+  backup:
+    image: mysql:8.4
+    entrypoint: ["/bin/sh", "/deploy/backup.sh"]
+    environment: &backup-env
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ./deploy:/deploy:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - pdf-storage:/data/storage:ro
+    # Đợi Flyway tạo bảng xong, kẻo bản đầu tiên rỗng
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # Quá 26 giờ không có bản mới thì báo unhealthy
+      test: ["CMD-SHELL", "find /backups -mindepth 1 -maxdepth 1 -name '20*' -mmin -1560 | grep -q ."]
+      interval: 60s
+      start_period: 10m
+      start_interval: 5s
+    restart: unless-stopped
+
+  # docker compose ... run --rm restore <ngày>
+  restore:
+    image: mysql:8.4
+    profiles: [restore]
+    entrypoint: ["/bin/sh", "/deploy/restore.sh"]
+    environment: *backup-env
+    volumes:
+      - ./deploy:/deploy:ro
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+      - pdf-storage:/data/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+
   # Gia hạn chứng chỉ (chỉ làm thật khi còn dưới 30 ngày)
   certbot:
     image: certbot/certbot:v5.12.1
