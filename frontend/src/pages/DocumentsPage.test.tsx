@@ -56,6 +56,11 @@ const adapter: AxiosAdapter = async (config) => {
     return reply({ items, page, size, totalItems: docs.length, totalPages: Math.ceil(docs.length / size) })
   }
   if (config.method === 'delete') docs = docs.filter((d) => config.url !== `/documents/${d.id}`)
+  const changed = config.method === 'patch' && docs.find((d) => config.url === `/documents/${d.id}`)
+  if (changed) {
+    const { tags, ...rest } = body as { tags?: string[] }
+    return reply({ ...changed, ...rest, tags: tags?.map((name, i) => ({ id: i + 1, name })) ?? changed.tags })
+  }
   return reply({}, 200)
 }
 
@@ -209,6 +214,35 @@ describe('Tài liệu của tôi', () => {
     fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Gắn tag' }))
     fireEvent.click(screen.getByRole('button', { name: 'Thêm tag SQL' }))
     expect(document.activeElement).toBe(screen.getByLabelText('Tag', { selector: 'input' }))
+  })
+
+  it('gắn tag xong mở lại ngay thì thấy tag vừa lưu dù danh sách chưa tải lại', async () => {
+    await open()
+    const line = within(await row('Hợp đồng'))
+    let release = () => {}
+    holds['GET /documents'] = new Promise((resolve) => (release = resolve))
+    fireEvent.click(line.getByRole('button', { name: 'Gắn tag' }))
+    const input = () => screen.getByLabelText<HTMLInputElement>('Tag', { selector: 'input' })
+    fireEvent.change(input(), { target: { value: 'Java' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(line.getByRole('button', { name: 'Gắn tag' }))
+    expect(input().value).toBe('Java')
+    release()
+  })
+
+  it('sửa ô tag thì bỏ dòng lỗi cũ; tên dạng dấu rời đếm như dấu liền', async () => {
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Gắn tag' }))
+    const input = screen.getByLabelText('Tag', { selector: 'input' })
+    fireEvent.change(input, { target: { value: 'x'.repeat(31) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Mỗi tag dài tối đa 30 ký tự.')
+    fireEvent.change(input, { target: { value: 'ế'.repeat(30).normalize('NFD') } })
+    expect(screen.queryByText('Mỗi tag dài tối đa 30 ký tự.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã cập nhật tag.')
+    expect(calls.find((c) => c.key === 'PATCH /documents/1')!.body).toEqual({ tags: ['ế'.repeat(30).normalize('NFC')] })
   })
 
   it('gắn tag: gõ cách nhau bằng dấu phẩy hoặc chọn tag có sẵn', async () => {

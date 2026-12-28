@@ -353,6 +353,7 @@ export function DocumentsPage() {
           categories={categories}
           tags={tags}
           run={run}
+          patch={patch}
           onClose={close}
         />
       )}
@@ -389,15 +390,16 @@ type DialogProps = {
   categories: Category[]
   tags: Tag[]
   run: (request: () => Promise<unknown>, done: string) => Promise<void>
+  patch: (id: number, changes: Partial<Doc>) => void
   onClose: () => void
 }
 
-function DocumentDialog({ action: { kind, doc }, categories, tags, run, onClose }: DialogProps) {
-  if (kind === 'tags') return <TagDialog doc={doc} tags={tags} run={run} onClose={onClose} />
+function DocumentDialog({ action: { kind, doc }, categories, tags, run, patch, onClose }: DialogProps) {
+  if (kind === 'tags') return <TagDialog doc={doc} tags={tags} run={run} patch={patch} onClose={onClose} />
   return <EditDialog action={{ kind, doc }} categories={categories} run={run} onClose={onClose} />
 }
 
-function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<DialogProps, 'tags'>) {
+function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<DialogProps, 'tags' | 'patch'>) {
   const [title, setTitle] = useState(doc.title)
   const [category, setCategory] = useState(String(doc.category?.id ?? ''))
   const [titleError, setTitleError] = useState('')
@@ -464,11 +466,18 @@ function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<Di
 
 const splitTags = (text: string) =>
   text
+    .normalize('NFC') // máy chủ đếm độ dài sau khi ghép dấu
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean)
 
-function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps, 'tags' | 'run' | 'onClose'>) {
+function TagDialog({
+  doc,
+  tags,
+  run,
+  patch,
+  onClose,
+}: { doc: Doc } & Pick<DialogProps, 'tags' | 'run' | 'patch' | 'onClose'>) {
   const [text, setText] = useState(doc.tags.map((t) => t.name).join(', '))
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -485,7 +494,11 @@ function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps,
         if (names.some((name) => [...name].length > MAX_TAG_NAME)) {
           return setError(`Mỗi tag dài tối đa ${MAX_TAG_NAME} ký tự.`)
         }
-        await run(() => api.patch(`/documents/${doc.id}`, { tags: names }), 'Đã cập nhật tag.')
+        await run(async () => {
+          const { data } = await api.patch<Doc>(`/documents/${doc.id}`, { tags: names })
+          // mở lại hộp thoại trước khi danh sách tải lại mà còn tag cũ thì lần Lưu sau sẽ xóa tag vừa thêm
+          patch(doc.id, { tags: data.tags })
+        }, 'Đã cập nhật tag.')
       }}
     >
       <Field
@@ -493,7 +506,10 @@ function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps,
         label="Tag"
         hint="Cách nhau bằng dấu phẩy, ví dụ: Java, thi cuối kỳ. Để trống là bỏ hết tag."
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          setError('')
+        }}
         error={error}
       />
       {rest.length > 0 && (
@@ -505,6 +521,7 @@ function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps,
               aria-label={`Thêm tag ${t.name}`}
               onClick={() => {
                 setText([...names, t.name].join(', '))
+                setError('')
                 input.current?.focus() // nút vừa bấm biến mất
               }}
               className="cursor-pointer rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700 hover:bg-slate-200"
