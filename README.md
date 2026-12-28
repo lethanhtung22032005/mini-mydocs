@@ -2,25 +2,59 @@
 
 [![CI](https://github.com/lethanhtung22032005/mini-mydocs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lethanhtung22032005/mini-mydocs/actions/workflows/ci.yml)
 
-Ứng dụng web quản lý tài liệu PDF và Word cá nhân, có AI tóm tắt và hỏi đáp (RAG) kèm trích dẫn số trang.
+Hỏi tài liệu PDF, Word của mình bằng tiếng Việt và kiểm tra được câu trả lời: mỗi ý kèm số trang, bấm vào nguồn thì mở đúng
+trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ yêu cầu, thiết kế, code đến kiểm thử.
 
-![Trang chi tiết tài liệu: trình xem PDF và khung hỏi đáp](docs/images/chi-tiet.png)
+![Hỏi về hợp đồng thuê nhà, bấm nguồn, trang PDF mở ra và tô sáng điều khoản](docs/images/hoi-dap.gif)
 
-| Dashboard | Tài liệu của tôi |
+*Quay từ ứng dụng thật với tài liệu mẫu trong `deploy/demo/`.*
+
+| Tóm tắt có số trang | Tìm theo nội dung |
 |---|---|
-| ![Dashboard](docs/images/dashboard.png) | ![Danh sách tài liệu](docs/images/tai-lieu.png) |
+| ![Bản tóm tắt, mỗi ý chính kèm số trang](docs/images/tom-tat.png) | ![Kết quả tìm kiếm kèm trang và đoạn trích](docs/images/tim-kiem.png) |
+| **Tài liệu, danh mục, tag** | **Dashboard** |
+| ![Danh sách tài liệu](docs/images/tai-lieu.png) | ![Dashboard](docs/images/dashboard.png) |
 
 ## Tính năng
-- Đăng ký, đăng nhập, hồ sơ và ảnh đại diện, đổi mật khẩu.
-- Tải lên PDF hoặc Word `.docx`/`.doc` (kéo thả, nhiều file), tìm kiếm, lọc, danh mục có màu, xử lý lại khi lỗi.
-- Xem tài liệu: chuyển trang, phóng to, nhảy tới trang, tải về bản gốc. File Word được đổi sang PDF để xem và trích số trang.
-- Tóm tắt có cấu trúc: tổng quan, ý chính kèm số trang, từ khóa.
-- Hỏi đáp trên từng tài liệu, mỗi câu trả lời kèm nguồn `[tài liệu – trang n]` và đoạn trích.
-- Dashboard: số tài liệu, dung lượng, theo danh mục, hoạt động AI 30 ngày.
+- **Hỏi đáp có nguồn** trên một tài liệu, nhiều tài liệu, một danh mục hoặc cả thư viện. Chữ hiện dần, dừng được giữa chừng,
+  lưu nhiều phiên. Không tìm thấy thông tin thì nói thẳng, không đoán.
+- **Tóm tắt** bốn kiểu, cả tài liệu hoặc một khoảng trang, xuất Markdown và PDF.
+- **Tìm theo ý nghĩa** trên toàn thư viện, kết hợp từ khóa.
+- **Wiki** tự viết từ tài liệu, có liên kết về trang gốc, xuất `.zip`.
+- **Quản lý tài liệu:** tải lên nhiều file PDF, `.docx`, `.doc`; danh mục, tag, yêu thích; trình xem PDF ngay trong trang.
+- **Hạn mức AI** mỗi ngày và thống kê lượt dùng, token.
 
-Giới hạn: PDF có lớp chữ (không đọc bản scan) hoặc Word, tối đa 20 MB và 300 trang mỗi file, 500 MB mỗi người dùng.
+Giới hạn: file có lớp chữ (không đọc bản scan), tối đa 20 MB và 300 trang mỗi file, 500 MB mỗi người dùng.
 
-**Công nghệ:** Java 21, Spring Boot 3, Spring AI + Google Gemini, MySQL 8, React + Vite + Tailwind CSS, Docker.
+## Bên trong
+Java 21, Spring Boot 3, Spring AI với Google Gemini, MySQL 8, React, TypeScript, Tailwind CSS, Docker, Nginx.
+
+```mermaid
+flowchart LR
+    U[Trình duyệt] --> N[Nginx]
+    N --> B[Spring Boot]
+    B --> DB[(MySQL<br/>dữ liệu và vector)]
+    B --> LO[LibreOffice<br/>Word sang PDF]
+    B --> G[Gemini<br/>chat, embedding]
+```
+
+Vài điểm kỹ thuật, giải thích đầy đủ ở [Quyết định kỹ thuật](docs/09-quyet-dinh-ky-thuat.md):
+- **Số trang không do model viết ra.** Mỗi đoạn văn nằm gọn trong một trang; model chỉ trả số thứ tự nguồn, còn số trang và
+  đoạn trích đọc từ CSDL.
+- **Không đủ liên quan thì không gọi model.** Câu ngoài tài liệu bị chặn ngay ở bước truy xuất.
+- **File Word được coi là không đáng tin.** Bộ chuyển đổi chặn đọc file máy chủ và gọi mạng, có test tấn công đi kèm.
+- **Thao tác song song được thử thật** trên MySQL: hạn mức, trùng tên, xóa trong lúc đang xử lý.
+
+### Kết quả đánh giá
+20 câu hỏi tiếng Việt trên 3 tài liệu, 5 câu cố ý hỏi ngoài tài liệu, model `gemini-3.5-flash-lite`:
+
+| Chỉ số | Kết quả |
+|---|---|
+| Trả lời đúng | 18/20 |
+| Trích đúng trang, trong các câu trả lời đúng | 13/13 |
+| Câu ngoài tài liệu trả "không tìm thấy" | 5/5 |
+
+Bộ câu hỏi còn nhỏ. Cách đo và hai câu sai: [Đánh giá RAG](docs/06-danh-gia-rag.md).
 
 ## Tài liệu
 - [Kiến trúc](docs/01-kien-truc.md)
@@ -82,9 +116,9 @@ Lưu ý: nội dung chữ của tài liệu, câu hỏi và vài tin nhắn gầ
 | Nhóm | Đường dẫn (tiền tố `/api`) |
 |---|---|
 | Tài khoản | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/profile` |
-| Tài liệu | `/documents`, `/documents/{id}`, `/documents/{id}/file`, `/documents/{id}/reprocess` |
+| Tài liệu | `/documents`, `/documents/{id}`, `/documents/{id}/file`, `/documents/{id}/reprocess`, `/tags` |
 | Danh mục | `/categories` |
-| AI | `/documents/{id}/summary`, `/documents/{id}/chat`, `/chat/sessions/{sid}/messages` |
+| AI | `/documents/{id}/summary`, `/documents/{id}/chat`, `/chat/sessions/{sid}/messages`, `/search`, `/wiki`, `/ai-usage` |
 
 Chi tiết xem Swagger UI khi chạy profile `dev`.
 
