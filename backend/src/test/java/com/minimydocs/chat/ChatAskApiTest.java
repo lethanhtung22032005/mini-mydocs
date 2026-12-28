@@ -102,6 +102,21 @@ class ChatAskApiTest extends MySqlTest {
     }
 
     @Test
+    void trichDanLaPhanDoanUngVoiCauTraLoi() throws Exception {
+        var dau = "Tiền điện tính theo giá nhà nước, tiền nước theo đồng hồ. ".repeat(8);
+        var y1 = "Bên thuê phải báo bằng văn bản ít nhất 30 ngày.";
+        var y2 = " Trả chậm quá mười ngày chịu phạt lãi 0,05% mỗi ngày.";
+        when(retrieval.retrieve(anyLong(), anyLong(), any()))
+                .thenReturn(List.of(new Match(1L, documentId, 2, dau + y1 + " Điều khoản chung.".repeat(20) + y2, 0.9)));
+        // Câu hỏi không có chữ nào của đoạn: phải dựa vào câu trả lời mang ký hiệu [1]
+        geminiTra("Chịu phạt lãi 0,05% mỗi ngày [1].", false, 1);
+
+        var excerpt = body(ask(a, "Late fee?")).path("citations").get(0).path("excerpt").asText();
+
+        assertThat(excerpt).contains("phạt lãi 0,05% mỗi ngày");
+    }
+
+    @Test
     void traLoiKemNguonVaLuuLichSu() throws Exception {
         geminiTra("12 tháng [1], xem thêm [2] và [7].", false, 1, 2, 7, 1, 0);
 

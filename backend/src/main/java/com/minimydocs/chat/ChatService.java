@@ -13,6 +13,7 @@ import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentRepository;
 import com.minimydocs.document.DocumentStatus;
+import com.minimydocs.rag.Excerpts;
 import com.minimydocs.rag.Match;
 import com.minimydocs.rag.RetrievalService;
 import java.time.Instant;
@@ -39,6 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
+    /** Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. */
+    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s+(?!\\[)|\\n");
     private static final int TITLE_CHARS = 100;
     /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
     private static final Pattern MARKER = Pattern
@@ -312,7 +315,7 @@ public class ChatService {
             // tài liệu được trích có thể vừa bị xóa trong lúc chờ Gemini: 404 thay vì lỗi khóa ngoại
             citation.setDocument(ownership.document(match.documentId(), userId));
             citation.setPageNumber(match.pageNumber());
-            citation.setExcerpt(excerpt(match.content()));
+            citation.setExcerpt(excerpt(match, question, text, n));
             citation.setScore(match.score());
             return ChatDtos.Citation.of(citations.save(citation));
         }).toList();
@@ -335,10 +338,11 @@ public class ChatService {
                 : line.substring(0, line.offsetByCodePoints(0, TITLE_CHARS));
     }
 
-    /** 300 ký tự đầu, không xé cặp surrogate. */
-    private static String excerpt(String content) {
-        return content.codePointCount(0, content.length()) <= EXCERPT_CHARS ? content
-                : content.substring(0, content.offsetByCodePoints(0, EXCERPT_CHARS));
+    /** Phần đoạn khớp nhất với câu hỏi và những câu trả lời mang ký hiệu [n]. Chữ luôn lấy từ CSDL. */
+    private static String excerpt(Match match, String question, String answer, int sourceNo) {
+        var cited = SENTENCES.splitAsStream(answer).filter(s -> s.contains("[" + sourceNo + "]"))
+                .collect(Collectors.joining(" "));
+        return Excerpts.best(match.content(), question + "\n" + cited, EXCERPT_CHARS);
     }
 
     private Document requireReady(long userId, long documentId) {

@@ -5,6 +5,7 @@ import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.common.Texts;
 import com.minimydocs.document.DocumentRepository;
+import com.minimydocs.rag.Excerpts;
 import com.minimydocs.rag.RetrievalService;
 import java.util.HashMap;
 import java.util.List;
@@ -49,16 +50,16 @@ class SearchService {
                 .forEach(row -> titles.put((Long) row[0], (String) row[1]));
         var hits = matches.stream()
                 .filter(m -> titles.containsKey(m.documentId())) // bị xóa trong lúc tìm
-                .map(m -> new Hit(m.documentId(), titles.get(m.documentId()), m.pageNumber(), snippet(m.content()),
+                .map(m -> new Hit(m.documentId(), titles.get(m.documentId()), m.pageNumber(), snippet(m.content(), query),
                         m.score()))
                 .toList();
         return new Result(query, hits);
     }
 
-    private static String snippet(String content) {
+    private static String snippet(String content, String query) {
         var text = content.strip();
-        if (text.codePointCount(0, text.length()) <= SNIPPET) return text;
-        return text.substring(0, text.offsetByCodePoints(0, SNIPPET)) + "…";
+        var best = Excerpts.best(text, query, SNIPPET);
+        return (text.startsWith(best) ? "" : "…") + best + (text.endsWith(best) ? "" : "…");
     }
 
     private static ApiException invalid(String parameter) {

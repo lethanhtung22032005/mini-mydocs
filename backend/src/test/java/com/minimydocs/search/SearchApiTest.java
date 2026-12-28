@@ -164,6 +164,17 @@ class SearchApiTest extends MySqlTest {
     }
 
     @Test
+    void trichPhanKhopVoiTuKhoa() throws Exception {
+        var a = account();
+        chunks(document(a, "Dài", DocumentStatus.READY),
+                "Tiền nước theo đồng hồ. ".repeat(20) + "Hợp đồng hết hạn sau một năm. " + "Điều khoản chung. ".repeat(20), 0.9f);
+
+        var snippet = call(search("hợp đồng"), a).path("results").get(0).path("snippet").asText();
+
+        assertThat(snippet).startsWith("…Hợp đồng hết hạn").endsWith("…");
+    }
+
+    @Test
     void trichDanDaiBiCat() throws Exception {
         var a = account();
         chunks(document(a, "Dài", DocumentStatus.READY), "x".repeat(2000), 0.9f);
