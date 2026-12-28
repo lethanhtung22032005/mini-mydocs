@@ -2,6 +2,9 @@ export type Status = 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED'
 
 export type Category = { id: number; name: string; color: string }
 
+/** `documentCount` chỉ có ở GET /tags. */
+export type Tag = { id: number; name: string; documentCount?: number }
+
 export type Doc = {
   id: number
   title: string
@@ -12,6 +15,8 @@ export type Doc = {
   status: Status
   errorMessage: string | null
   createdAt: string
+  favorite: boolean
+  tags: Tag[]
 }
 
 export type DocPage = { items: Doc[]; page: number; size: number; totalItems: number; totalPages: number }

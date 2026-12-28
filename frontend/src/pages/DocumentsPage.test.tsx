@@ -22,6 +22,8 @@ const doc = (id: number, title: string, status = 'READY') => ({
   errorCode: null,
   errorMessage: status === 'FAILED' ? 'PDF này là bản scan' : null,
   createdAt: '2026-12-01T10:00:00Z',
+  favorite: false,
+  tags: [] as { id: number; name: string }[],
 })
 
 const adapter: AxiosAdapter = async (config) => {
@@ -39,6 +41,14 @@ const adapter: AxiosAdapter = async (config) => {
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   if (key === 'GET /categories') {
     return reply({ items: [{ id: 7, name: 'Công việc', color: '#4F46E5', documentCount: 0 }], uncategorizedCount: 1 })
+  }
+  if (key === 'GET /tags') {
+    return reply({
+      items: [
+        { id: 5, name: 'Java', documentCount: 1 },
+        { id: 6, name: 'SQL', documentCount: 2 },
+      ],
+    })
   }
   if (key === 'GET /documents') {
     const { page = 0, size = 12 } = config.params as { page?: number; size?: number }
@@ -138,6 +148,70 @@ describe('Tài liệu của tôi', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lưu' }))
     await screen.findByText('Đã đổi danh mục.')
     expect(calls.find((c) => c.key === 'PATCH /documents/1')!.body).toEqual({ categoryId: null })
+  })
+
+  it('lọc theo tag và yêu thích, xóa bộ lọc thì bỏ cả hai', async () => {
+    await open()
+    await screen.findByRole('option', { name: 'Java (1)' })
+    select('Tag', '5')
+    fireEvent.click(screen.getByRole('button', { name: 'Yêu thích' }))
+    await waitFor(() => expect(listParams()).toMatchObject({ tagId: '5', favorite: 'true', page: 0 }))
+    expect(screen.getByRole('button', { name: 'Yêu thích' }).getAttribute('aria-pressed')).toBe('true')
+
+    docs = []
+    fireEvent.change(screen.getByLabelText('Tìm theo tiêu đề'), { target: { value: 'x' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa bộ lọc' }))
+    await waitFor(() => expect(listParams()).toEqual({ page: 0, size: 12, sort: 'createdAt,desc' }))
+  })
+
+  it('bấm tag trên dòng thì lọc theo tag đó', async () => {
+    docs[0].tags = [{ id: 6, name: 'SQL' }]
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Lọc theo tag SQL' }))
+    await waitFor(() => expect(listParams()).toMatchObject({ tagId: '6' }))
+  })
+
+  it('bấm sao đổi trạng thái yêu thích, bấm đúp chỉ gửi một lần', async () => {
+    await open()
+    const star = within(await row('Hợp đồng')).getByRole('button', { name: 'Đánh dấu yêu thích' })
+    fireEvent.click(star)
+    fireEvent.click(star)
+    await screen.findByText('Đã thêm vào yêu thích.')
+    const sent = calls.filter((c) => c.key === 'PATCH /documents/1')
+    expect(sent.map((c) => c.body)).toEqual([{ favorite: true }])
+  })
+
+  it('gắn tag: gõ cách nhau bằng dấu phẩy hoặc chọn tag có sẵn', async () => {
+    docs[0].tags = [{ id: 5, name: 'Java' }]
+    await open()
+    await screen.findByRole('option', { name: 'SQL (2)' })
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Gắn tag' }))
+    const dialog = screen.getByRole('dialog', { name: 'Gắn tag' })
+    const input = within(dialog).getByLabelText<HTMLInputElement>('Tag')
+    expect(input.value).toBe('Java')
+    expect(within(dialog).queryByRole('button', { name: 'Thêm tag Java' })).toBeNull() // đã có rồi
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thêm tag SQL' }))
+    expect(input.value).toBe('Java, SQL')
+    fireEvent.change(input, { target: { value: 'Java, SQL, , thi cuối kỳ ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }))
+    await screen.findByText('Đã cập nhật tag.')
+    expect(calls.find((c) => c.key === 'PATCH /documents/1')!.body).toEqual({ tags: ['Java', 'SQL', 'thi cuối kỳ'] })
+    // bộ lọc phải có tag vừa tạo
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /tags')).toHaveLength(2))
+  })
+
+  it('quá 10 tag hoặc tag quá dài thì báo ngay, không gửi', async () => {
+    await open()
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Gắn tag' }))
+    const save = (value: string) => {
+      fireEvent.change(screen.getByLabelText('Tag', { selector: 'input' }), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    }
+    save(Array.from({ length: 11 }, (_, i) => `t${i}`).join(','))
+    await screen.findByText('Mỗi tài liệu có tối đa 10 tag.')
+    save('x'.repeat(31))
+    await screen.findByText('Mỗi tag dài tối đa 30 ký tự.')
+    expect(calls.some((c) => c.key.startsWith('PATCH'))).toBe(false)
   })
 
   it('xóa phải xác nhận', async () => {

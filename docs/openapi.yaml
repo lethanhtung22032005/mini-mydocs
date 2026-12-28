@@ -163,6 +163,8 @@ paths:
         - { name: q, in: query, schema: { type: string } }
         - { name: categoryId, in: query, description: "id, hoặc none = Chưa phân loại", schema: { type: string } }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: tagId, in: query, schema: { type: integer } }
+        - { name: favorite, in: query, description: "true: chỉ tài liệu yêu thích; false: chỉ tài liệu không yêu thích", schema: { type: boolean } }
         - { name: page, in: query, schema: { type: integer, default: 0 } }
         - { name: size, in: query, schema: { type: integer, default: 12, maximum: 100 } }
         - { name: sort, in: query, description: "createdAt, title hoặc sizeBytes, kèm ,asc|desc", schema: { type: string, default: "createdAt,desc" } }
@@ -199,6 +201,12 @@ paths:
         "409": { description: DUPLICATE_DOCUMENT }
         "413": { description: FILE_TOO_LARGE }
         "422": { description: STORAGE_QUOTA_EXCEEDED }
+  /tags:
+    get:
+      tags: [Document]
+      description: Tag đang gắn vào ít nhất một tài liệu. Tag không còn ai dùng tự mất.
+      responses:
+        "200": { description: "{items: [{id, name, documentCount}]}, theo tên" }
   /documents/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -218,6 +226,8 @@ paths:
               properties:
                 title: { type: string, minLength: 1, maxLength: 255 }
                 categoryId: { type: integer, nullable: true, description: null = bỏ danh mục; không gửi = giữ nguyên }
+                favorite: { type: boolean }
+                tags: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 30 }, description: Thay toàn bộ tag của tài liệu; tên chưa có thì tạo; [] là bỏ hết }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
     delete:
@@ -653,6 +663,8 @@ components:
         errorCode: { type: string, nullable: true }
         errorMessage: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
+        favorite: { type: boolean }
+        tags: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string } } } }
     Summary:
       type: object
       properties:

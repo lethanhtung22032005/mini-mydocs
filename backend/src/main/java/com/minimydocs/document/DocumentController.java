@@ -44,13 +44,15 @@ public class DocumentController {
         return DocumentResponse.of(document);
     }
 
-    /** Danh sách tài liệu của người dùng: tìm theo tên, lọc danh mục/trạng thái, sắp xếp, phân trang. */
+    /** Danh sách tài liệu của người dùng: tìm theo tên, lọc danh mục/trạng thái/tag/yêu thích, sắp xếp, phân trang. */
     @GetMapping
     DocumentPage list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String q,
             @RequestParam(required = false) String categoryId, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String tagId, @RequestParam(required = false) String favorite,
             @RequestParam(required = false) String page, @RequestParam(required = false) String size,
             @RequestParam(required = false) String sort) {
-        return documents.list(Long.parseLong(jwt.getSubject()), DocumentQuery.parse(q, categoryId, status, page, size, sort));
+        return documents.list(Long.parseLong(jwt.getSubject()),
+                DocumentQuery.parse(q, categoryId, status, tagId, favorite, page, size, sort));
     }
 
     @GetMapping("/{id}")

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
-import type { Category, DocPage } from './types'
+import type { Category, DocPage, Tag } from './types'
 
 const POLL_DELAY = 3000
 
@@ -9,6 +9,8 @@ export type DocumentFilter = {
   q?: string
   categoryId?: string
   status?: string
+  tagId?: string
+  favorite?: string
   sort: string
   page: number
   size: number
@@ -59,4 +61,21 @@ export function useCategories() {
     )
   }, [])
   return categories
+}
+
+/** Tag đang dùng; gọi `reload` sau khi gắn, bỏ tag hoặc xóa tài liệu. */
+export function useTags() {
+  const [tags, setTags] = useState<Tag[]>([])
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    let current = true
+    api.get<{ items: Tag[] }>('/tags').then(
+      ({ data }) => current && setTags(data.items),
+      () => {}, // như danh mục: chỉ thiếu lựa chọn lọc
+    )
+    return () => {
+      current = false
+    }
+  }, [version])
+  return { tags, reload: useCallback(() => setVersion((v) => v + 1), []) }
 }

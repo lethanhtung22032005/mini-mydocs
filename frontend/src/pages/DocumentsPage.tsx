@@ -1,4 +1,4 @@
-import { FileText, FolderInput, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { FileText, FolderInput, Pencil, RefreshCw, Star, TagIcon, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
@@ -7,14 +7,18 @@ import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
-import { formatSize, STATUS_LABELS, type Category, type Doc, type Status } from '../documents/types'
+import { FavoriteButton } from '../documents/FavoriteButton'
+import { formatSize, STATUS_LABELS, type Category, type Doc, type Status, type Tag } from '../documents/types'
 import { UploadPanel } from '../documents/UploadPanel'
 import { useUploads } from '../documents/uploads'
-import { useCategories, useDocuments } from '../documents/useDocuments'
+import { useCategories, useDocuments, useTags } from '../documents/useDocuments'
 
 const PAGE_SIZE = 12
 const DEFAULT_SORT = 'createdAt,desc'
 const SEARCH_DELAY = 300
+// Giới hạn của máy chủ
+const MAX_TAGS = 10
+const MAX_TAG_NAME = 30
 
 const SORTS = [
   [DEFAULT_SORT, 'Mới nhất'],
@@ -31,7 +35,7 @@ const STATUS_STYLES: Record<Status, string> = {
   FAILED: 'bg-red-100 text-red-800',
 }
 
-type Action = { kind: 'rename' | 'category' | 'delete'; doc: Doc }
+type Action = { kind: 'rename' | 'category' | 'tags' | 'delete'; doc: Doc }
 
 const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
 
@@ -45,6 +49,8 @@ export function DocumentsPage() {
   const q = (params.get('q') ?? '').slice(0, 255)
   const categoryId = read('categoryId', (v) => v === 'none' || /^\d{1,18}$/.test(v))
   const status = read('status', (v) => Object.hasOwn(STATUS_LABELS, v))
+  const tagId = read('tagId', (v) => /^\d{1,18}$/.test(v))
+  const favorite = read('favorite', (v) => v === 'true')
   const sort = read('sort', (v) => SORTS.some(([value]) => value === v), DEFAULT_SORT)
   const page = Number(read('page', (v) => /^\d{1,6}$/.test(v), '0'))
 
@@ -85,8 +91,11 @@ export function DocumentsPage() {
     q: q || undefined,
     categoryId: categoryId || undefined,
     status: status || undefined,
+    tagId: tagId || undefined,
+    favorite: favorite || undefined,
   })
   const categories = useCategories()
+  const { tags, reload: reloadTags } = useTags()
   const { completed } = useUploads()
   const seenCompleted = useRef(completed)
   useEffect(() => {
@@ -113,20 +122,30 @@ export function DocumentsPage() {
       // Người dùng có thể đã đóng và mở hộp thoại của tài liệu khác trong lúc chờ
       setAction((current) => (current === started ? null : current))
       reload()
+      if (started?.kind === 'tags' || started?.kind === 'delete') reloadTags()
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
   }
 
-  const reprocessing = useRef(new Set<number>())
-  async function reprocess(id: number) {
-    if (reprocessing.current.has(id)) return
-    reprocessing.current.add(id)
-    await run(() => api.post(`/documents/${id}/reprocess`), 'Đang xử lý lại tài liệu.')
-    reprocessing.current.delete(id)
+  /** Nút bấm thẳng trên dòng: bấm đúp chỉ gửi một lần. */
+  const sending = useRef(new Set<string>())
+  async function once(key: string, request: () => Promise<unknown>, done: string) {
+    if (sending.current.has(key)) return
+    sending.current.add(key)
+    await run(request, done)
+    sending.current.delete(key)
   }
+  const reprocess = (id: number) =>
+    once(`reprocess-${id}`, () => api.post(`/documents/${id}/reprocess`), 'Đang xử lý lại tài liệu.')
+  const toggleFavorite = (doc: Doc) =>
+    once(
+      `favorite-${doc.id}`,
+      () => api.patch(`/documents/${doc.id}`, { favorite: !doc.favorite }),
+      doc.favorite ? 'Đã bỏ khỏi yêu thích.' : 'Đã thêm vào yêu thích.',
+    )
 
-  const filtered = !!(filter?.q || filter?.categoryId || filter?.status)
+  const filtered = !!(filter?.q || filter?.categoryId || filter?.status || filter?.tagId || filter?.favorite)
 
   return (
     <>
@@ -173,6 +192,28 @@ export function DocumentsPage() {
           ))}
         </select>
         <select
+          aria-label="Tag"
+          value={tagId}
+          onChange={(e) => update({ tagId: e.target.value })}
+          className={`${control} max-w-full`}
+        >
+          <option value="">Mọi tag</option>
+          {tags.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} ({t.documentCount})
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          aria-pressed={!!favorite}
+          onClick={() => update({ favorite: favorite ? '' : 'true' })}
+          className={`${control} inline-flex cursor-pointer items-center gap-1.5 ${favorite ? 'border-primary font-medium text-primary' : ''}`}
+        >
+          <Star className={`size-4 ${favorite ? 'fill-amber-400 text-amber-500' : ''}`} aria-hidden />
+          Yêu thích
+        </button>
+        <select
           aria-label="Sắp xếp"
           value={sort}
           onChange={(e) => update({ sort: e.target.value })}
@@ -193,7 +234,11 @@ export function DocumentsPage() {
       ) : data.totalItems === 0 ? (
         <Empty title={filtered ? 'Không có tài liệu khớp bộ lọc.' : 'Bạn chưa có tài liệu nào.'}>
           {filtered && (
-            <button type="button" className="btn-primary" onClick={() => update({ q: '', categoryId: '', status: '' })}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => update({ q: '', categoryId: '', status: '', tagId: '', favorite: '' })}
+            >
               Xóa bộ lọc
             </button>
           )}
@@ -220,7 +265,23 @@ export function DocumentsPage() {
                       <Link to={`/documents/${doc.id}`} className="hover:text-primary hover:underline">
                         {doc.title}
                       </Link>
+                      <FavoriteButton favorite={doc.favorite} onClick={() => void toggleFavorite(doc)} />
                     </span>
+                    {doc.tags.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {doc.tags.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            aria-label={`Lọc theo tag ${t.name}`}
+                            onClick={() => update({ tagId: String(t.id) })}
+                            className="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200"
+                          >
+                            {t.name}
+                          </button>
+                        ))}
+                      </span>
+                    )}
                     {doc.status === 'FAILED' && doc.errorMessage && (
                       <p className="mt-1 text-red-700">{doc.errorMessage}</p>
                     )}
@@ -243,6 +304,7 @@ export function DocumentsPage() {
                       icon={FolderInput}
                       onClick={() => setAction({ kind: 'category', doc })}
                     />
+                    <IconButton label="Gắn tag" icon={TagIcon} onClick={() => setAction({ kind: 'tags', doc })} />
                     {(doc.status === 'READY' || doc.status === 'FAILED') && (
                       <IconButton label="Xử lý lại" icon={RefreshCw} onClick={() => void reprocess(doc.id)} />
                     )}
@@ -284,6 +346,7 @@ export function DocumentsPage() {
           key={`${action.kind}-${action.doc.id}`}
           action={action}
           categories={categories}
+          tags={tags}
           run={run}
           onClose={close}
         />
@@ -319,11 +382,17 @@ function IconButton({ label, icon: Icon, onClick }: { label: string; icon: typeo
 type DialogProps = {
   action: Action
   categories: Category[]
+  tags: Tag[]
   run: (request: () => Promise<unknown>, done: string) => Promise<void>
   onClose: () => void
 }
 
-function DocumentDialog({ action: { kind, doc }, categories, run, onClose }: DialogProps) {
+function DocumentDialog({ action: { kind, doc }, categories, tags, run, onClose }: DialogProps) {
+  if (kind === 'tags') return <TagDialog doc={doc} tags={tags} run={run} onClose={onClose} />
+  return <EditDialog action={{ kind, doc }} categories={categories} run={run} onClose={onClose} />
+}
+
+function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<DialogProps, 'tags'>) {
   const [title, setTitle] = useState(doc.title)
   const [category, setCategory] = useState(String(doc.category?.id ?? ''))
   const [titleError, setTitleError] = useState('')
@@ -384,6 +453,57 @@ function DocumentDialog({ action: { kind, doc }, categories, run, onClose }: Dia
           ))}
         </select>
       </label>
+    </Dialog>
+  )
+}
+
+const splitTags = (text: string) =>
+  text
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+
+function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps, 'tags' | 'run' | 'onClose'>) {
+  const [text, setText] = useState(doc.tags.map((t) => t.name).join(', '))
+  const [error, setError] = useState('')
+  const names = splitTags(text)
+  const chosen = new Set(names.map((name) => name.toLowerCase()))
+  const rest = tags.filter((t) => !chosen.has(t.name.toLowerCase()))
+  return (
+    <Dialog
+      title="Gắn tag"
+      confirmLabel="Lưu"
+      onClose={onClose}
+      onConfirm={async () => {
+        if (names.length > MAX_TAGS) return setError(`Mỗi tài liệu có tối đa ${MAX_TAGS} tag.`)
+        if (names.some((name) => [...name].length > MAX_TAG_NAME)) {
+          return setError(`Mỗi tag dài tối đa ${MAX_TAG_NAME} ký tự.`)
+        }
+        await run(() => api.patch(`/documents/${doc.id}`, { tags: names }), 'Đã cập nhật tag.')
+      }}
+    >
+      <Field
+        label="Tag"
+        hint="Cách nhau bằng dấu phẩy, ví dụ: Java, thi cuối kỳ. Để trống là bỏ hết tag."
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        error={error}
+      />
+      {rest.length > 0 && (
+        <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+          {rest.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-label={`Thêm tag ${t.name}`}
+              onClick={() => setText([...names, t.name].join(', '))}
+              className="cursor-pointer rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700 hover:bg-slate-200"
+            >
+              + {t.name}
+            </button>
+          ))}
+        </div>
+      )}
     </Dialog>
   )
 }

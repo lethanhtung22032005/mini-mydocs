@@ -165,5 +165,11 @@ Không trỏ tới `document_chunks`, vì xử lý lại sẽ xóa chunk mà tr�
 
 File: `storage/{userId}/wiki/{slug}.md`, ghi lại sau mỗi lần cập nhật (file của trang đã xóa bị dọn ở lần cập nhật sau).
 
+## tags, document_tags, documents.favorite (V8, FR-DOC-07)
+- `tags`: `user_id`, `name` VARCHAR(30), UNIQUE (`user_id`, `name`), không phân biệt hoa thường, có phân biệt dấu.
+- `document_tags`: khóa chính (`document_id`, `tag_id`), CASCADE cả hai phía; ứng dụng giới hạn 10 tag mỗi tài liệu.
+- Tag tự sinh khi gắn; tag không còn tài liệu nào dùng thì ứng dụng xóa.
+- `documents.favorite` BOOLEAN, mặc định FALSE.
+
 ## Giai đoạn Advanced (migration sau, không nằm trong V1)
-`tags`, `document_tags`, cột yêu thích, `chat_session_documents`, phạm vi phiên chat nhiều tài liệu, nhiều kiểu tóm tắt.
+`chat_session_documents`, phạm vi phiên chat nhiều tài liệu, nhiều kiểu tóm tắt.

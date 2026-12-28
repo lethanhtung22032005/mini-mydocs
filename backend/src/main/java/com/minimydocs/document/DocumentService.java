@@ -10,6 +10,7 @@ import com.minimydocs.document.DocumentDtos.DocumentPatch;
 import com.minimydocs.document.DocumentDtos.StoredFile;
 import com.minimydocs.document.DocumentDtos.DocumentResponse;
 import com.minimydocs.processing.DocumentProcessor;
+import com.minimydocs.tag.TagService;
 import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -58,11 +59,13 @@ public class DocumentService {
     private final DocumentChunkRepository chunks;
     private final DocumentProcessor processor;
     private final EntityManager entityManager;
+    private final TagService tags;
 
     DocumentService(DocumentRepository documents, UserRepository users, OwnershipService ownership,
             StorageService storage, TransactionTemplate transaction,
             @Value("${app.storage.quota-bytes}") long quotaBytes, DocumentChunkRepository chunks,
-            DocumentProcessor processor, EntityManager entityManager, ApplicationEventPublisher events) {
+            DocumentProcessor processor, EntityManager entityManager, ApplicationEventPublisher events, TagService tags) {
+        this.tags = tags;
         this.events = events;
         this.chunks = chunks;
         this.processor = processor;
@@ -78,7 +81,7 @@ public class DocumentService {
     /** 5 tài liệu tải lên gần nhất cho trang tổng quan (FR-DSH-03). */
     @Transactional(readOnly = true)
     public java.util.List<DocumentResponse> recent(long userId) {
-        return list(userId, DocumentQuery.parse(null, null, null, null, "5", null)).items();
+        return list(userId, DocumentQuery.parse(null, null, null, null, null, null, "5", null)).items();
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +113,7 @@ public class DocumentService {
     @Transactional
     public DocumentResponse update(long userId, long id, DocumentPatch patch) {
         // Khóa người dùng như xóa tài liệu/danh mục: sửa không đua với xóa (kẻo UPDATE 0 dòng hay vi phạm khóa ngoại)
-        users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+        var owner = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         var document = ownership.document(id, userId);
         if (patch.categoryPresent()) {
             document.setCategory(patch.categoryId() == null ? null : ownership.category(patch.categoryId(), userId));
@@ -118,7 +121,19 @@ public class DocumentService {
         if (patch.title() != null) {
             document.setTitle(patch.title());
         }
-        return DocumentResponse.of(documents.saveAndFlush(document));
+        if (patch.favorite() != null) {
+            document.setFavorite(patch.favorite());
+        }
+        if (patch.tags() != null) {
+            var wanted = tags.resolve(owner, patch.tags());
+            document.getTags().retainAll(wanted);
+            document.getTags().addAll(wanted);
+        }
+        var saved = documents.saveAndFlush(document);
+        if (patch.tags() != null) {
+            tags.removeUnused(userId);
+        }
+        return DocumentResponse.of(saved);
     }
 
     /**
@@ -131,6 +146,7 @@ public class DocumentService {
             var document = ownership.document(id, userId);
             documents.delete(document);
             documents.flush();
+            tags.removeUnused(userId);
             return document.getStoragePath();
         });
         try {

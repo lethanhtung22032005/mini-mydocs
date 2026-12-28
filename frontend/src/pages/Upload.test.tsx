@@ -20,6 +20,8 @@ const item = (status: string) => ({
   status,
   errorMessage: null,
   createdAt: '2026-12-01T10:00:00Z',
+  favorite: false,
+  tags: [],
 })
 
 const adapter: AxiosAdapter = async (config) => {
@@ -29,6 +31,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (config.url === '/auth/refresh') return reply({ accessToken: 't' })
   if (config.url === '/auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   if (config.url === '/categories') return reply({ items: [{ id: 7, name: 'Công việc', color: '#4F46E5' }] })
+  if (config.url === '/tags') return reply({ items: [] })
   if (config.method === 'post' && config.url === '/documents') {
     const form = config.data as FormData
     const file = form.get('file') as File

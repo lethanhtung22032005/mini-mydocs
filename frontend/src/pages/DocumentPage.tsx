@@ -9,6 +9,7 @@ import { useToast } from '../components/toast'
 import { useTitle } from '../components/useTitle'
 import { AiTabs } from '../documents/AiTabs'
 import { PdfViewer, type SourceHighlight } from '../documents/PdfViewer'
+import { FavoriteButton } from '../documents/FavoriteButton'
 import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
 
 const back = (
@@ -100,6 +101,19 @@ function Detail({ id }: { id: number }) {
     }
   }
 
+  const saving = useRef(false)
+  async function toggleFavorite() {
+    if (saving.current) return
+    saving.current = true
+    try {
+      const { data } = await api.patch<Doc>(`/documents/${id}`, { favorite: !doc!.favorite })
+      setDoc(data)
+    } catch (e) {
+      toast(errorMessage(e), 'error')
+    }
+    saving.current = false
+  }
+
   if (error && (error.missing || !doc)) {
     return error.missing ? (
       <Empty title="Không tìm thấy tài liệu.">{back}</Empty>
@@ -118,7 +132,10 @@ function Detail({ id }: { id: number }) {
   return (
     <>
       {back}
-      <h1 className="mt-1 mb-4 text-2xl font-bold break-words">{doc.title}</h1>
+      <div className="mt-1 mb-4 flex items-start gap-1">
+        <h1 className="min-w-0 text-2xl font-bold break-words">{doc.title}</h1>
+        <FavoriteButton favorite={doc.favorite} onClick={() => void toggleFavorite()} />
+      </div>
       {/* Màn hình nhỏ: viewer và khung bên cạnh xếp dọc (FR-VIEW-01) */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div ref={viewer}>
@@ -144,6 +161,22 @@ function Detail({ id }: { id: number }) {
                   <dd className="break-words">{value}</dd>
                 </div>
               ))}
+              {doc.tags.length > 0 && (
+                <div className="contents">
+                  <dt className="text-slate-500">Tag</dt>
+                  <dd className="flex min-w-0 flex-wrap gap-1">
+                    {doc.tags.map((t) => (
+                      <Link
+                        key={t.id}
+                        to={`/documents?tagId=${t.id}`}
+                        className="rounded-full bg-slate-100 px-2 py-0.5 break-all text-slate-700 hover:bg-slate-200"
+                      >
+                        {t.name}
+                      </Link>
+                    ))}
+                  </dd>
+                </div>
+              )}
             </dl>
             {doc.status === 'FAILED' && doc.errorMessage && (
               <p className="notice-error mt-3 mb-0">{doc.errorMessage}</p>

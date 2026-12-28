@@ -51,6 +51,10 @@ const adapter: AxiosAdapter = async (config) => {
   if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   if (key === 'GET /documents/3') return reply(doc)
+  if (key === 'PATCH /documents/3') {
+    doc = { ...doc, ...(JSON.parse(config.data as string) as object) }
+    return reply(doc)
+  }
   if (key === 'GET /documents/3/file') return reply(new Blob(['%PDF']))
   if (key === 'GET /documents/3/summary') {
     return reply({
@@ -80,6 +84,8 @@ beforeEach(() => {
     status: 'READY',
     errorMessage: null,
     createdAt: '2026-12-01T10:00:00Z',
+    favorite: false,
+    tags: [],
   }
   URL.createObjectURL = vi.fn(() => 'blob:pdf')
   URL.revokeObjectURL = vi.fn()
@@ -102,6 +108,19 @@ const jump = (value: string) => {
 }
 
 describe('Chi tiết tài liệu', () => {
+  it('hiện tag dẫn tới danh sách đã lọc, bấm sao để đánh dấu yêu thích', async () => {
+    doc.tags = [{ id: 5, name: 'Java' }]
+    render(
+      <MemoryRouter initialEntries={['/documents/3']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByRole('link', { name: 'Java' })).getAttribute('href')).toBe('/documents?tagId=5')
+    fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu yêu thích' }))
+    await screen.findByRole('button', { name: 'Bỏ yêu thích' })
+    expect(doc.favorite).toBe(true)
+  })
+
   it('hiện thông tin và trang đầu', async () => {
     open()
     await screen.findByRole('heading', { level: 1, name: 'Hợp đồng' })

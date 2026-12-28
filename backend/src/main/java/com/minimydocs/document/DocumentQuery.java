@@ -15,8 +15,8 @@ import org.springframework.data.jpa.domain.Specification;
  * Tham số danh sách tài liệu đã kiểm tra. Mọi giá trị sai ném VALIDATION_ERROR (400) kèm tên tham số;
  * `sort` chỉ nhận danh sách trắng nên không lộ cột nội bộ.
  */
-record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentStatus status, int page, int size,
-        String sortField, boolean ascending) {
+record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentStatus status, Long tagId,
+        Boolean favorite, int page, int size, String sortField, boolean ascending) {
 
     static final int DEFAULT_SIZE = 12;
     static final int MAX_SIZE = 100;
@@ -24,7 +24,8 @@ record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentS
     private static final Set<String> SORT_FIELDS = Set.of("createdAt", "title", "sizeBytes");
     private static final char ESCAPE = '!';
 
-    static DocumentQuery parse(String q, String categoryId, String status, String page, String size, String sort) {
+    static DocumentQuery parse(String q, String categoryId, String status, String tagId, String favorite, String page,
+            String size, String sort) {
         var text = q == null ? "" : q.strip();
         if (text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
             throw invalid("q");
@@ -49,6 +50,13 @@ record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentS
                 throw invalid("status");
             }
         }
+        Long tag = tagId == null ? null : Long.valueOf(parseNumber("tagId", tagId));
+        if (tag != null && tag < 0) {
+            throw invalid("tagId");
+        }
+        if (favorite != null && !favorite.equals("true") && !favorite.equals("false")) {
+            throw invalid("favorite");
+        }
         var pageNumber = page == null ? 0 : parseNumber("page", page);
         var pageSize = size == null ? DEFAULT_SIZE : parseNumber("size", size);
         if (pageNumber < 0 || pageNumber > Integer.MAX_VALUE / MAX_SIZE || pageSize < 1 || pageSize > MAX_SIZE) {
@@ -65,7 +73,8 @@ record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentS
             field = parts[0];
             ascending = parts.length == 1 || parts[1].equals("asc");
         }
-        return new DocumentQuery(text, category, none, parsedStatus, (int) pageNumber, (int) pageSize, field, ascending);
+        return new DocumentQuery(text, category, none, parsedStatus, tag,
+                favorite == null ? null : Boolean.valueOf(favorite), (int) pageNumber, (int) pageSize, field, ascending);
     }
 
     Pageable pageable() {
@@ -93,6 +102,12 @@ record DocumentQuery(String q, Long categoryId, boolean uncategorized, DocumentS
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (tagId != null) {
+                predicates.add(cb.equal(root.join("tags").get("id"), tagId));
+            }
+            if (favorite != null) {
+                predicates.add(cb.equal(root.get("favorite"), favorite));
             }
             return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };

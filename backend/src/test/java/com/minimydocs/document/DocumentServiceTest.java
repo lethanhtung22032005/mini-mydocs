@@ -54,7 +54,8 @@ class DocumentServiceTest {
             return i.getArgument(0);
         });
         service = new DocumentService(documents, users, ownership, storage, transaction, QUOTA,
-                mock(DocumentChunkRepository.class), mock(DocumentProcessor.class), mock(EntityManager.class), org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
+                mock(DocumentChunkRepository.class), mock(DocumentProcessor.class), mock(EntityManager.class), org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
+                mock(com.minimydocs.tag.TagService.class));
     }
 
     private static MockMultipartFile pdf(String name, int size) {
@@ -178,11 +179,11 @@ class DocumentServiceTest {
         doc.setCategory(category);
         when(ownership.document(5L, 1L)).thenReturn(doc);
 
-        service.update(1L, 5L, new DocumentPatch(null, false, null));
+        service.update(1L, 5L, new DocumentPatch(null, false, null, null, null));
         assertThat(doc.getTitle()).isEqualTo("Giữ");
         assertThat(doc.getCategory()).isNotNull();
 
-        service.update(1L, 5L, new DocumentPatch("Mới", true, null));
+        service.update(1L, 5L, new DocumentPatch("Mới", true, null, null, null));
         assertThat(doc.getTitle()).isEqualTo("Mới");
         assertThat(doc.getCategory()).isNull();
     }
@@ -193,7 +194,7 @@ class DocumentServiceTest {
         when(ownership.document(5L, 1L)).thenReturn(doc);
         when(ownership.category(7L, 1L)).thenThrow(new ApiException(ErrorCode.NOT_FOUND));
 
-        assertCode(() -> service.update(1L, 5L, new DocumentPatch("Chiếm", true, 7L)), ErrorCode.NOT_FOUND);
+        assertCode(() -> service.update(1L, 5L, new DocumentPatch("Chiếm", true, 7L, null, null)), ErrorCode.NOT_FOUND);
         assertThat(doc.getTitle()).isEqualTo("Giữ");
     }
 
