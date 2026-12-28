@@ -37,19 +37,20 @@ Cùng 3 tài liệu, 20 câu hỏi, chat model và ngưỡng như trên. Chạy 
 | Trích đúng trang (13 câu) | 13/13 | 13/13 | 13/13 |
 | Câu ngoài tài liệu trả "không tìm thấy" | 5/5 | 5/5 | 5/5 |
 
-Không kém tuần 12, nhưng **bộ câu này cũng chưa cho thấy câu trả lời tốt lên**: đoạn đúng vốn đã nằm trong top-5. Khác biệt
-chỉ thấy ở thứ hạng của đoạn đúng (14 câu có trang đúng; "cả thư viện" là 3 tài liệu gộp lại):
+Không kém tuần 12, nhưng **bộ câu này chưa cho thấy câu trả lời tốt lên**: đoạn đúng vốn đã nằm trong top-5. Khác biệt chỉ
+thấy ở thứ hạng của trang đúng, và rất nhỏ. Bảng dưới tính trên 14 câu có đáp án (13 câu trả lời đúng ở trên, thêm câu
+"ngày xuân phân": đúng trang nhưng model dịch sai ngày); "cả thư viện" là 3 tài liệu gộp lại:
 
-| Cách xếp hạng | Một tài liệu: hạng 1 / MRR | Cả thư viện: hạng 1 / MRR |
+| Cách xếp hạng (chỉ các đoạn đạt ngưỡng) | Một tài liệu: hạng 1 / MRR | Cả thư viện: hạng 1 / MRR |
 |---|---|---|
 | Chỉ cosine | 12/14, 0,929 | 12/14, 0,929 |
-| Chỉ FULLTEXT | 9/14, 0,673 | 8/14, 0,634 |
-| Trộn thứ hạng (RRF, k = 60) | 12/14, 0,929 | 10/14, 0,765 |
-| **Cosine + 0,05 × điểm từ khóa** | **13/14, 0,964** | **13/14, 0,964** |
-| Cosine + 0,1 × điểm từ khóa | 12/14, 0,929 | 10/14, 0,815 |
+| Chỉ FULLTEXT | 8/14, 0,636 | 8/14, 0,636 |
+| Trộn thứ hạng (RRF, k = 60) | 12/14, 0,929 | 10/14, 0,780 |
+| **Cosine + 0,05 × điểm từ khóa** | **13/14, 0,964** | **12/14, 0,929** |
+| Cosine + 0,1 × điểm từ khóa | 13/14, 0,964 | 11/14, 0,851 |
 
-Vì vậy chọn cộng điểm với trọng số 0,05, không dùng RRF. Hạn chế: chỉ 14 câu, trang đúng lấy từ kết quả tuần 12 nên hơi
-thiên về cosine, và trọng số được chọn trên chính bộ câu này.
+Vì vậy chọn cộng điểm với trọng số 0,05, không dùng RRF. Đây là bằng chứng "không kém", chưa phải "tốt hơn": chênh lệch chỉ
+là 1 câu, trang đúng lấy từ kết quả tuần 12 nên hơi thiên về cosine, và trọng số được chọn trên chính bộ câu này.
 
 Hai câu sai vẫn như tuần 12. Câu "kỳ nghỉ đông" nay đã rõ nguyên nhân: đoạn đúng nhất chỉ đạt cosine 0,546, ngay dưới
 ngưỡng 0,55. Không hạ ngưỡng, vì câu ngoài tài liệu ("học phí khóa học") đã đạt tới 0,574.

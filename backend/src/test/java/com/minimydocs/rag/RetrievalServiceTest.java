@@ -191,6 +191,16 @@ class RetrievalServiceTest extends MySqlTest {
         assertThat(pages("Đặt cọc bao nhiêu?")).containsExactly(1, 2);
     }
 
+    /** Mục lục hay bảng lặp từ khóa nhưng dưới ngưỡng không được làm mất điểm cộng của đoạn đạt ngưỡng. */
+    @Test
+    void doanDuoiNguongLapTuKhoaKhongAnhHuongDiemCong() {
+        duLieuNen();
+        texts(document, "nói về tiền thuê nhà", 0.70f, "điều khoản đặt cọc hai tháng", 0.68f,
+                "đặt cọc đặt cọc đặt cọc đặt cọc đặt cọc đặt cọc", 0.50f);
+
+        assertThat(pages("đặt cọc")).containsExactly(2, 1);
+    }
+
     @Test
     void trungTuKhoaNhungDuoiNguongVanBiBo() {
         duLieuNen();

@@ -128,7 +128,11 @@ public class CosineRetrievalService implements RetrievalService {
     private Map<Long, Double> keywordBonus(long userId, List<Scored> scored, String question) {
         var query = Keywords.of(question);
         if (keywordWeight <= 0 || scored.size() < 2 || query.isEmpty()) return Map.of();
-        var found = chunks.findKeywordScores(query, scored.stream().map(Scored::documentId).distinct().toList(), userId);
+        // Chỉ so giữa các đoạn đạt ngưỡng: đoạn bị loại mà lặp từ khóa nhiều lần sẽ kéo điểm của đoạn khác về gần 0
+        var candidates = scored.stream().map(Scored::chunkId).collect(Collectors.toSet());
+        var documentIds = scored.stream().map(Scored::documentId).distinct().toList();
+        var found = chunks.findKeywordScores(query, documentIds, userId).stream()
+                .filter(k -> candidates.contains(k.getChunkId())).toList();
         double max = found.stream().mapToDouble(KeywordScore::getScore).max().orElse(0);
         if (max <= 0) return Map.of();
         return found.stream().collect(Collectors.toMap(KeywordScore::getChunkId, k -> keywordWeight * k.getScore() / max));

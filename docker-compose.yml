@@ -9,7 +9,8 @@ services:
       MYSQL_USER: ${DB_USER:?thiếu DB_USER trong .env}
       MYSQL_PASSWORD: ${DB_PASSWORD:?thiếu DB_PASSWORD trong .env}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?thiếu DB_ROOT_PASSWORD trong .env}
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_ci
+    # tắt stopword cho FULLTEXT: khôi phục từ dump hay OPTIMIZE sẽ dựng lại chỉ mục theo cấu hình của máy chủ (docs/04-rag.md)
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_as_ci --innodb-ft-enable-stopword=OFF
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
