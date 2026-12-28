@@ -1,5 +1,7 @@
 # Mini MyDocs – AI Document Assistant
 
+[![CI](https://github.com/lethanhtung22032005/mini-mydocs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lethanhtung22032005/mini-mydocs/actions/workflows/ci.yml)
+
 Ứng dụng web quản lý tài liệu PDF và Word cá nhân, có AI tóm tắt và hỏi đáp (RAG) kèm trích dẫn số trang.
 
 ![Trang chi tiết tài liệu: trình xem PDF và khung hỏi đáp](docs/images/chi-tiet.png)

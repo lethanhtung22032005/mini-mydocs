@@ -63,9 +63,7 @@ type Props = {
   fill?: boolean
   /** Số tin nhắn đổi (vừa hỏi xong): nơi gọi đọc lại tên phiên. */
   onMessages?: (count: number) => void
-} & (
-  { documentId: number; sessionId?: never } | { sessionId: number; documentId?: never }
-)
+} & ({ documentId: number; sessionId?: never } | { sessionId: number; documentId?: never })
 
 export function ChatPanel(props: Props) {
   const { onPage, fill = false, onMessages } = props
@@ -267,9 +265,7 @@ export function ChatPanel(props: Props) {
           }}
         />
       )}
-      <div
-        className={`space-y-4 overflow-y-auto ${fill ? 'min-h-0 flex-1 px-4 py-5 lg:px-6' : 'max-h-[55vh] py-1'}`}
-      >
+      <div className={`space-y-4 overflow-y-auto ${fill ? 'min-h-0 flex-1 px-4 py-5 lg:px-6' : 'max-h-[55vh] py-1'}`}>
         {chat.messages.length === 0 && waiting === undefined && (
           <p className={`text-slate-500 ${fill ? 'py-16 text-center' : ''}`}>
             Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'tài liệu trong phạm vi của phiên'}.
@@ -281,7 +277,9 @@ export function ChatPanel(props: Props) {
           ) : (
             <Reply
               key={m.messageId}
-              sources={m.citations.length > 0 && <Sources citations={m.citations} documentId={documentId} onPage={onPage} />}
+              sources={
+                m.citations.length > 0 && <Sources citations={m.citations} documentId={documentId} onPage={onPage} />
+              }
             >
               <Answer text={m.answer} />
             </Reply>
