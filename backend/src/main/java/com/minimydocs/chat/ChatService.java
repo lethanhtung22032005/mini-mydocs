@@ -41,7 +41,7 @@ public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
     /** Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. */
-    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s+(?!\\[)|\\n");
+    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s++(?!\\[)|\\n(?!\\s*\\[)");
     private static final int TITLE_CHARS = 100;
     /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
     private static final Pattern MARKER = Pattern
@@ -342,7 +342,8 @@ public class ChatService {
     private static String excerpt(Match match, String question, String answer, int sourceNo) {
         var cited = SENTENCES.splitAsStream(answer).filter(s -> s.contains("[" + sourceNo + "]"))
                 .collect(Collectors.joining(" "));
-        return Excerpts.best(match.content(), question + "\n" + cited, EXCERPT_CHARS);
+        var withoutMarkers = MARKER.matcher(cited).replaceAll(" "); // số 1 trong [1] không phải từ cần tìm
+        return Excerpts.best(match.content(), question + "\n" + withoutMarkers, EXCERPT_CHARS);
     }
 
     private Document requireReady(long userId, long documentId) {

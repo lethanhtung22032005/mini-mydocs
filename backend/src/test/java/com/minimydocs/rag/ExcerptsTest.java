@@ -42,4 +42,57 @@ class ExcerptsTest {
         var trich = Excerpts.best("😀".repeat(400), "gì", 300);
         assertThat(trich).isEqualTo("😀".repeat(300));
     }
+
+    @Test
+    void cauDaiVanLayTuDauCau() {
+        var cau = "Trường hợp bên thuê không phải bồi thường là khi có thiên tai, dịch bệnh hoặc lệnh của cơ quan nhà nước "
+                + "khiến bên thuê không thể tiếp tục sử dụng nhà cho mục đích kinh doanh.";
+        var trich = Excerpts.best("Điều khoản chung. ".repeat(30) + cau + " Lời kết.".repeat(60), "mục đích kinh doanh", 300);
+        assertThat(trich).startsWith("Trường hợp bên thuê");
+    }
+
+    @Test
+    void khopOCuoiDoanThiLayThemNguCanhPhiaTruoc() {
+        var dau = "Tiền điện tính theo giá nhà nước. ".repeat(38);
+        var trich = Excerpts.best(dau + "Tiền cọc là 6 triệu đồng.", "Tiền cọc bao nhiêu?", 300);
+        assertThat(trich).startsWith("Tiền điện").endsWith("Tiền cọc là 6 triệu đồng.");
+        assertThat(trich.length()).isBetween(250, 300);
+    }
+
+    @Test
+    void tiengNhatKhongCoDauCach() {
+        var cau = "解約する場合は30日前までに書面で通知しなければなりません。";
+        var trich = Excerpts.best("家賃は毎月五日までに支払います。".repeat(26) + cau + "水道料金は別に計算します。".repeat(30),
+                "解約する場合は何日前に通知しますか", 300);
+        assertThat(trich).startsWith(cau);
+    }
+
+    @Test
+    void giuSoDieuVaDauMoNgoac() {
+        var dau = "Quy định chung ở đây. ".repeat(20);
+        var duoi = " Lời kết thúc.".repeat(40);
+        assertThat(Excerpts.best(dau + "Điều 5. Sửa chữa nhà do bên A chịu." + duoi, "sửa chữa nhà", 300)).startsWith("Điều 5. Sửa");
+        assertThat(Excerpts.best(dau + "(Sửa chữa nhà do bên A chịu.)" + duoi, "sửa chữa nhà", 300)).startsWith("(Sửa");
+    }
+
+    @Test
+    void cauHoiDangNfdVanKhop() {
+        var nfd = java.text.Normalizer.normalize("tiền cọc", java.text.Normalizer.Form.NFD);
+        assertThat(Excerpts.best("Quy định chung ở đây. ".repeat(30) + "Tiền cọc hai tháng.", nfd, 300)).contains("Tiền cọc");
+    }
+
+    /** Mọi đầu vào: nguyên văn, không quá giới hạn, không xé cặp surrogate. */
+    @Test
+    void luonLaMotPhanCuaDoan() {
+        var random = new java.util.Random(7);
+        var manh = new String[] {"a", "Điều 5. ", "tiền cọc ", "。", "解約", "😀", "𠮷", ". ", "\n", "(", "-5% ", "e\u0301", "  "};
+        for (int i = 0; i < 5000; i++) {
+            var text = new StringBuilder();
+            for (int k = random.nextInt(60); k >= 0; k--) text.append(manh[random.nextInt(manh.length)]);
+            var trich = Excerpts.best(text.toString(), "tiền cọc 解約 𠮷 5", 40);
+            assertThat(text.toString()).contains(trich);
+            assertThat(trich.codePointCount(0, trich.length())).isLessThanOrEqualTo(40);
+            assertThat(trich.codePoints().noneMatch(c -> c >= 0xD800 && c <= 0xDFFF)).isTrue();
+        }
+    }
 }

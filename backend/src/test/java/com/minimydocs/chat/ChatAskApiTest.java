@@ -116,6 +116,25 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(excerpt).contains("phạt lãi 0,05% mỗi ngày");
     }
 
+    /** Số trong ký hiệu [1] không được kéo về "Điều 1", và [1] ở dòng riêng vẫn thuộc câu phía trước. */
+    @Test
+    void kyHieuNguonKhongPhaiTuKhoa() throws Exception {
+        var text = "Bên B trả chậm chịu phạt lãi theo ngày. " + "Quy định chung ở đây. ".repeat(20)
+                + "Điều 1. Bên B giữ nhà sạch. " + "Lời kết thúc. ".repeat(30);
+        when(retrieval.retrieve(anyLong(), anyLong(), any()))
+                .thenReturn(List.of(new Match(1L, documentId, 2, text, 0.9)));
+        for (var answer : List.of("Chịu phạt lãi [1].", "Chịu phạt lãi.\n[1]", "Chịu phạt lãi.  [1] Hết.")) {
+            geminiTra(answer, false, 1);
+            var excerpt = body(ask(a, "Late fee?")).path("citations").get(0).path("excerpt").asText();
+            assertThat(excerpt).as(answer).startsWith("Bên B trả chậm");
+        }
+        // Câu cần tìm ở giữa đoạn: chỉ đúng khi câu trả lời thật sự được dùng
+        when(retrieval.retrieve(anyLong(), anyLong(), any())).thenReturn(List.of(new Match(1L, documentId, 2,
+                "Quy định chung ở đây. ".repeat(20) + text, 0.9)));
+        geminiTra("Chịu phạt lãi.\n[1]", false, 1);
+        assertThat(body(ask(a, "Late fee?")).path("citations").get(0).path("excerpt").asText()).startsWith("Bên B trả chậm");
+    }
+
     @Test
     void traLoiKemNguonVaLuuLichSu() throws Exception {
         geminiTra("12 tháng [1], xem thêm [2] và [7].", false, 1, 2, 7, 1, 0);
