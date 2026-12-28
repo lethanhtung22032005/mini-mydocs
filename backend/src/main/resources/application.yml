@@ -84,6 +84,8 @@ app:
     # Số đoạn liên quan nhất đưa vào prompt và điểm cosine tối thiểu (SRS; đo lại bằng docs/rag-eval.md)
     top-k: 5
     min-score: 0.55
+    # Bộ nhớ tối đa cho vector đã đọc (1 đoạn 768 chiều khoảng 3 KB, nên 64 MB giữ được khoảng 21.000 đoạn)
+    vector-cache-mb: 64
 
 management:
   endpoints:

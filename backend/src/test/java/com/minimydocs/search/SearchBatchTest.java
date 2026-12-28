@@ -56,7 +56,7 @@ class SearchBatchTest extends MySqlTest {
         assertThat(matches).extracting(Match::score).isSortedAccordingTo(java.util.Comparator.reverseOrder());
         assertThat(matches).hasSize(5);
         assertThat(matches.stream().filter(m -> m.documentId().equals(first.getId()))).hasSize(3);
-        verify(chunks, atLeast(4)).findVectorsAfter(any(), any(), any(), any());
+        verify(chunks, atLeast(2)).findVectors(any(), any(), any());
     }
 
     private Document document(User owner) {

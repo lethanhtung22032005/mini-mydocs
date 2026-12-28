@@ -69,3 +69,22 @@ Số nguồn lấy từ ký hiệu `[n]` trong câu trả lời.
 
 **Độ trễ (NFR-PERF-06, ≤ 3 giây):** đo ngày 17/12/2026 với `gemini-3.1-flash-lite`, câu trả lời dài: ký tự đầu sau
 3,0 đến 3,3 giây (sát ngưỡng), xong sau khoảng 4 giây. Phụ thuộc model và tải của Gemini.
+
+## Hiệu năng truy xuất (T077)
+
+Vector đã đọc được giữ trong bộ nhớ theo từng tài liệu (`rag/VectorCache`, Caffeine, tối đa `app.rag.vector-cache-mb`,
+mặc định 64 MB, bỏ sau 30 phút không dùng). Mỗi câu hỏi vẫn đọc từ CSDL một dấu phiên bản nhỏ của tài liệu (id chunk
+lớn nhất và số chunk), có lọc theo người dùng. Xử lý lại thì dấu đổi, nên không dùng nhầm vector cũ và không cần báo
+cho cache. Nội dung chỉ đọc cho các đoạn được chọn.
+
+Đo ngày 28/12/2026 trên máy dev bằng `mvn test -Dtest=RetrievalBenchmark` (MySQL 8.0 trong Docker, vector ngẫu nhiên
+768 chiều, 40 câu hỏi, không tính lời gọi Gemini, hai lần chạy):
+
+| Phạm vi | Trước, trung vị / p95 | Sau, trung vị / p95 |
+|---|---|---|
+| Một tài liệu 300 trang (900 đoạn) | 112–159 / 157–198 ms | 43–46 / 52–57 ms |
+| Toàn thư viện (10.900 đoạn) | 628–777 / 1.036–1.058 ms | 53–65 / 70–74 ms |
+
+Câu hỏi đầu tiên, khi vector chưa có trong bộ nhớ và ứng dụng vừa khởi động, vẫn mất 0,4–0,5 giây với một tài liệu và
+khoảng 1 giây với cả thư viện. NFR-PERF-03 (≤ 300 ms với tài liệu 300 trang) đạt từ các câu sau.
+Không thêm index: dấu phiên bản đọc hoàn toàn trên `uk_chunks_document_index` có sẵn (14 ms cho 10.900 đoạn).
