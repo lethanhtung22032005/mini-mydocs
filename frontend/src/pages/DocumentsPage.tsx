@@ -162,7 +162,7 @@ export function DocumentsPage() {
           value={text}
           maxLength={255}
           onChange={(e) => setText(e.target.value)}
-          className={`${control} min-w-48 flex-1`}
+          className={`${control} min-w-48 flex-1 sm:min-w-36`}
         />
         <select
           aria-label="Danh mục"
@@ -195,7 +195,7 @@ export function DocumentsPage() {
           aria-label="Tag"
           value={tagId}
           onChange={(e) => update({ tagId: e.target.value })}
-          className={`${control} max-w-full`}
+          className={`${control} max-w-32`}
         >
           <option value="">Mọi tag</option>
           {tags.map((t) => (
