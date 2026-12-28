@@ -21,6 +21,10 @@ Nên thử bước 3 trước với máy chủ thử của Let's Encrypt, vì c�
 
 ## Cập nhật
 `git pull && dc up -d --build --wait`. Flyway tự nâng cấp CSDL nên hãy sao lưu ngay trước khi cập nhật (lệnh ở dưới).
+Chạy thêm `dc restart backup` để dịch vụ sao lưu dùng script mới.
+
+Muốn quay lại bản cũ: `dc stop backend`, khôi phục bản sao lưu trước khi cập nhật, `git checkout <commit cũ>`, rồi
+`dc up -d --build --wait`. Chỉ khôi phục mà vẫn chạy mã mới thì Flyway lại nâng cấp CSDL.
 
 ## Sao lưu và khôi phục (T083)
 Dịch vụ `backup` mỗi ngày ghi một bản vào `./backups/<ngày>/` (đổi bằng `BACKUP_DIR`), gồm `db.sql.gz` và `storage.tar`, giữ
@@ -28,14 +32,17 @@ Dịch vụ `backup` mỗi ngày ghi một bản vào `./backups/<ngày>/` (đ�
 
 - Sao lưu ngay (đè bản của hôm nay): `dc exec backup sh /deploy/backup.sh once`
 - Khôi phục, **thay toàn bộ dữ liệu hiện có**: `dc stop backend`, `dc run --rm restore 2026-12-29`, rồi `dc up -d --wait`.
-  File sao lưu hỏng thì lệnh dừng trước khi xóa dữ liệu cũ.
+  File sao lưu hỏng hoặc backend còn chạy thì lệnh dừng trước khi xóa dữ liệu cũ. Lệnh bị ngắt giữa chừng thì chạy lại
+  đúng lệnh đó, đừng bật backend khi chưa thấy "Đã khôi phục".
 
 Bản sao nằm cùng máy chủ nên không cứu được khi hỏng ổ đĩa: hãy chép `backups/` sang nơi khác, ví dụ `rsync` mỗi đêm từ máy
-khác. File chứa toàn bộ dữ liệu người dùng và không được mã hóa. Mỗi bản là một bản đầy đủ, nên cần chỗ trống gấp khoảng 7
-lần dung lượng file đang lưu.
+khác. File chứa toàn bộ dữ liệu người dùng và không được mã hóa. Chỉ root đọc được
+chúng nên `rsync` cũng phải chạy bằng root. Mỗi bản là một bản đầy đủ và bản mới ghi xong mới xóa bản cũ, nên cần chỗ trống
+gấp khoảng 9 lần dung lượng file đang lưu; tốt nhất đặt `BACKUP_DIR` ở ổ khác với dữ liệu.
 
 ## Tài khoản demo
-`DEMO_PASSWORD=<mật khẩu> sh deploy/demo.sh https://<DOMAIN>` tạo `demo@example.com` và tải các tài liệu mẫu trong
+`read -rs DEMO_PASSWORD; export DEMO_PASSWORD` (để mật khẩu không nằm trong lịch sử lệnh), rồi
+`sh deploy/demo.sh https://<DOMAIN>` tạo `demo@example.com` và tải các tài liệu mẫu trong
 `deploy/demo/` (nội dung hư cấu). Chạy lại thì chỉ bù tài liệu bị xóa. Ai có mật khẩu demo cũng xóa được tài liệu và đổi được
 mật khẩu của tài khoản này; hạn mức AI mỗi ngày tính chung cho mọi người dùng nó.
 

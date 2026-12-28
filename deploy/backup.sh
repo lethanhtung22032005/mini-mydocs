@@ -7,12 +7,27 @@ KEEP="${KEEP:-7}"
 OUT=/backups
 export MYSQL_PWD="$DB_PASSWORD"
 
+tmp="$OUT/.dang-ghi"
+
+# Thư mục tạm cũng là khóa: mkdir chỉ thành công với một lần chạy. Image không có flock, và PID không dùng được vì
+# `run` và `exec` nằm ở hai container. Không file nào được ghi trong 5 phút thì coi là lần trước đã bị tắt ngang.
 backup() {
+    if [ -d "$tmp" ] && [ -z "$(find "$tmp" -mmin -5)" ]; then
+        rm -rf "$tmp"
+    fi
+    if ! mkdir "$tmp"; then
+        echo "Đang có lần sao lưu khác, hoặc lần trước vừa bị tắt ngang: thử lại sau 5 phút" >&2
+        return 1
+    fi
+    if ! write_backup; then
+        rm -rf "$tmp" # để lại file dở thì ổ đĩa đầy luôn cho cả MySQL
+        return 1
+    fi
+}
+
+write_backup() {
     day=$(date +%F)
-    tmp="$OUT/.dang-ghi"
-    rm -rf "$tmp"
-    mkdir "$tmp" || return 1
-    # CSDL trước, file sau: file tải lên giữa hai bước chỉ là phần thừa. Làm ngược lại thì có bản ghi mà thiếu file.
+    # CSDL trước, file sau: file tải lên giữa hai bước chỉ là phần thừa. Tài liệu bị xóa đúng lúc đó thì bản ghi thiếu file.
     # Ghi ra file rồi mới nén, vì sh không biết lệnh đầu của ống dẫn có lỗi hay không.
     mysqldump -h mysql -u "$DB_USER" --single-transaction --no-tablespaces --hex-blob \
         --default-character-set=utf8mb4 "$DB_NAME" > "$tmp/db.sql" || return 1

@@ -14,6 +14,10 @@ tar -tf "$from/storage.tar" > /dev/null
 
 export MYSQL_PWD="$DB_PASSWORD"
 sql() { mysql -h mysql -u "$DB_USER" --default-character-set=utf8mb4 "$@"; }
+if [ "$(sql -N -e "SELECT COUNT(*) FROM information_schema.processlist WHERE db = '$DB_NAME'")" != 0 ]; then
+    echo "CSDL đang được dùng: dừng backend trước, và đợi lần sao lưu đang chạy xong" >&2
+    exit 1
+fi
 # Tạo lại cả CSDL: bảng do phiên bản mới hơn thêm vào không được sót lại
 sql -e "DROP DATABASE \`$DB_NAME\`; CREATE DATABASE \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci"
 gzip -dc "$from/db.sql.gz" | sql "$DB_NAME"

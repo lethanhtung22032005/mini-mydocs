@@ -3,6 +3,10 @@
 #   DEMO_PASSWORD=... sh deploy/demo.sh https://docs.example.com [email]
 set -eu
 url="${1:?thiếu địa chỉ, ví dụ https://docs.example.com}/api"
+case "$url" in
+    https://* | http://localhost*) ;;
+    *) echo 'Chỉ gửi mật khẩu qua https://' >&2; exit 1 ;;
+esac
 email="${2:-demo@example.com}"
 : "${DEMO_PASSWORD:?thiếu DEMO_PASSWORD (ít nhất 8 ký tự, có chữ và số)}"
 case "$DEMO_PASSWORD$email" in *[\"\\]*) echo 'Email và mật khẩu không được có dấu " hoặc \' >&2; exit 1 ;; esac
