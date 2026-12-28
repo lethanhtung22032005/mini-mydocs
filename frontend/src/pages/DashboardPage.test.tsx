@@ -97,6 +97,28 @@ describe('Dashboard', () => {
     expect(screen.getByRole('link', { name: 'Tải lên tài liệu' }).getAttribute('href')).toBe('/documents')
   })
 
+  it('màn hình cảm ứng: nhấc tay vẫn giữ chú thích của cột vừa chạm', async () => {
+    open()
+    const turns = await screen.findByRole('img', { name: /^Lượt dùng AI 30 ngày/ })
+    fireEvent.pointerEnter(turns.querySelectorAll('[data-day]')[28], { pointerType: 'touch' })
+    fireEvent.pointerLeave(turns, { pointerType: 'touch' })
+    expect(screen.getByRole('tooltip')).toBeTruthy()
+  })
+
+  it('ngày có token mà chưa đếm lượt thì giải thích', async () => {
+    open()
+    await screen.findByRole('img', { name: /^Lượt dùng AI 30 ngày/ })
+    expect(screen.queryByText(/Số lượt chỉ được đếm từ khi/)).toBeNull()
+    cleanup()
+    const days = (usage as { days: object[] }).days
+    usage = {
+      ...(usage as object),
+      days: days.map((d, i) => (i === 3 ? { ...d, chat: 0, summary: 0, wiki: 0, tokens: 900 } : d)),
+    }
+    open()
+    expect(await screen.findByText(/Số lượt chỉ được đếm từ khi/)).toBeTruthy()
+  })
+
   it('biểu đồ AI 30 ngày: số lượt và token, có bảng số liệu', async () => {
     open()
     const turns = await screen.findByRole('img', { name: /^Lượt dùng AI 30 ngày/ })

@@ -32,6 +32,11 @@ export function AiUsageCharts() {
             />
             <Columns title="Token ước tính" days={days} value={tokens} detail={(d) => `${number(d.tokens)} token`} />
           </div>
+          {used.some((d) => turns(d) === 0) && (
+            <p className="mt-4 text-sm text-slate-500">
+              Số lượt chỉ được đếm từ khi ứng dụng có hạn mức AI theo ngày, nên ngày cũ hơn chỉ có token.
+            </p>
+          )}
           <details className="mt-4 text-sm">
             <summary className="cursor-pointer font-medium text-primary">Xem bảng số liệu</summary>
             <div className="mt-2 overflow-x-auto">
@@ -109,7 +114,8 @@ function Columns({ title, days, value, detail }: ColumnsProps) {
           <div
             role="img"
             aria-label={`${title} 30 ngày: ${summary}`}
-            onPointerLeave={() => setActive(undefined)}
+            // chạm thì nhấc tay cũng là "rời": giữ chú thích để còn đọc được
+            onPointerLeave={(e) => e.pointerType !== 'touch' && setActive(undefined)}
             className="relative my-1.5 h-33"
           >
             {[0, 50].map((y) => (

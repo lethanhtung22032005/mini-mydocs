@@ -1,6 +1,7 @@
 package com.minimydocs.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -12,6 +13,8 @@ import com.minimydocs.auth.UserRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,6 +141,9 @@ class AiUsageApiTest extends MySqlTest {
         entry.setStatus(AiStatus.SUCCESS);
         logs.saveAndFlush(entry);
 
+        var saved = jdbc.queryForObject("select created_at from ai_usage_logs where user_id = ?", LocalDateTime.class,
+                userId);
+        assertThat(saved).isCloseTo(LocalDateTime.now(ZoneOffset.UTC), within(5, ChronoUnit.MINUTES));
         assertThat(usage().path("days").get(29).path("tokens").asLong()).isEqualTo(15);
     }
 }
