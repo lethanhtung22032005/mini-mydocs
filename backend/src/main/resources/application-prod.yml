@@ -1,0 +1,6 @@
+# Dùng khi chạy docker-compose.prod.yml
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

@@ -29,6 +29,7 @@ Giới hạn: PDF có lớp chữ (không đọc bản scan) hoặc Word, tối 
 - [Cấu trúc backend và quy ước](docs/03-kien-truc-backend.md)
 - [Hỏi đáp RAG](docs/04-rag.md)
 - [Rà soát bảo mật](docs/05-bao-mat.md)
+- [Triển khai có HTTPS](docs/08-trien-khai.md)
 
 ## Chạy bằng Docker (khuyên dùng)
 
@@ -42,7 +43,7 @@ Dữ liệu nằm trong volume nên còn nguyên sau `docker compose down` rồi
 
 Biến môi trường đặt sẵn trong terminal được ưu tiên hơn `.env`: nếu máy đã có `GEMINI_API_KEY` thì container dùng khóa đó.
 
-Cấu hình này chỉ nghe ở `127.0.0.1` và chạy HTTP. Khi đưa ra Internet cần HTTPS, `COOKIE_SECURE=true` và xem mục "Còn mở" trong tài liệu bảo mật.
+Cấu hình này chỉ nghe ở `127.0.0.1` và chạy HTTP. Đưa ra Internet thì dùng `docker-compose.prod.yml` theo [hướng dẫn triển khai](docs/08-trien-khai.md).
 
 ## Chạy ở máy (dev)
 

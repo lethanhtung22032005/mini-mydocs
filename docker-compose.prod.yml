@@ -1,0 +1,58 @@
+# Triển khai ra Internet, chồng lên docker-compose.yml. Hướng dẫn: docs/08-trien-khai.md
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  mysql:
+    deploy:
+      resources:
+        limits: { memory: 1g }
+
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      COOKIE_SECURE: "true"
+    # LibreOffice đọc file của người dùng: không để một file làm cạn RAM của máy chủ
+    deploy:
+      resources:
+        limits: { memory: 2g, pids: 512 }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  frontend:
+    environment:
+      DOMAIN: ${DOMAIN:?thiếu DOMAIN trong .env}
+      NGINX_ENVSUBST_TEMPLATE_DIR: /etc/nginx/https
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/acme:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 443"]
+      interval: 10s
+      timeout: 3s
+
+  # Gia hạn chứng chỉ (chỉ làm thật khi còn dưới 30 ngày)
+  certbot:
+    image: certbot/certbot:v5.12.1
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --quiet --webroot -w /var/www/acme; sleep 12h & wait $$!; done"]
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/acme
+    restart: unless-stopped
+
+  # Lấy chứng chỉ lần đầu, trước khi có Nginx:
+  #   docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm --service-ports certbot-init
+  certbot-init:
+    image: certbot/certbot:v5.12.1
+    profiles: [init]
+    command: certonly --standalone --non-interactive --agree-tos -m ${ACME_EMAIL:-} -d ${DOMAIN}
+    ports:
+      - "80:80"
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+
+volumes:
+  letsencrypt:
+  acme:

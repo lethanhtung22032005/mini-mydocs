@@ -1,0 +1,55 @@
+# HTTPS cho docker-compose.prod.yml; ${DOMAIN} được điền lúc container khởi động
+limit_req_zone $binary_remote_addr zone=register:1m rate=5r/m;
+
+server {
+    listen 80;
+    server_name ${DOMAIN};
+    server_tokens off;
+
+    # Let's Encrypt kiểm tra tên miền khi gia hạn chứng chỉ
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# Gọi bằng IP hay tên miền khác thì đóng kết nối
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    server_tokens off;
+    return 444;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:tls:5m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    set $hsts "max-age=31536000";
+    include /etc/nginx/snippets/app.conf;
+
+    # Chặn tạo tài khoản hàng loạt từ một địa chỉ (backend chỉ khóa đăng nhập sai)
+    location = /api/auth/register {
+        limit_req zone=register burst=5 nodelay;
+        limit_req_status 429;
+        error_page 429 @register_limited;
+        include /etc/nginx/snippets/proxy.conf;
+    }
+    location @register_limited {
+        include /etc/nginx/snippets/headers.conf;
+        default_type "application/json; charset=utf-8";
+        return 429 '{"code":"TOO_MANY_REQUESTS","message":"Có quá nhiều lượt đăng ký từ mạng của bạn, vui lòng thử lại sau vài phút."}';
+    }
+}
