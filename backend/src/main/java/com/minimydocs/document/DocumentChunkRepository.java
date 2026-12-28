@@ -14,13 +14,24 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunk, Lo
     @Query("delete from DocumentChunk c where c.document.id = :documentId")
     void deleteByDocumentId(Long documentId);
 
-    /** Một lô vector (theo id tăng dần, sau {@code afterId}) của tài liệu READY của người dùng, chỉ cùng model (DR-07). */
-    @Query("select new com.minimydocs.document.ChunkVector(c.id, c.document.id, c.pageNumber, c.embedding) "
+    /** Dấu phiên bản vector của các tài liệu đã chọn; chỉ đọc chỉ mục (document_id, chunk_index), không đọc BLOB. */
+    @Query("select new com.minimydocs.document.VectorStamp(c.document.id, max(c.id), count(c.id)) "
+            + "from DocumentChunk c where c.document.id in :documentIds and c.document.user.id = :userId "
+            + "group by c.document.id order by c.document.id")
+    List<VectorStamp> findStamps(List<Long> documentIds, Long userId);
+
+    /** Như {@link #findStamps}, trên mọi tài liệu READY của người dùng. */
+    @Query("select new com.minimydocs.document.VectorStamp(c.document.id, max(c.id), count(c.id)) "
             + "from DocumentChunk c where c.document.user.id = :userId "
             + "and c.document.status = com.minimydocs.document.DocumentStatus.READY "
-            + "and c.embeddingModel = :model and c.embedding is not null and c.id > :afterId order by c.id")
-    List<ChunkVector> findVectorsAfter(Long userId, String model, Long afterId,
-            org.springframework.data.domain.Pageable page);
+            + "group by c.document.id order by c.document.id")
+    List<VectorStamp> findLibraryStamps(Long userId);
+
+    /** Vector của các tài liệu, chỉ cùng model (DR-07). */
+    @Query("select new com.minimydocs.document.ChunkVector(c.id, c.document.id, c.embedding) "
+            + "from DocumentChunk c where c.document.id in :documentIds and c.document.user.id = :userId "
+            + "and c.embeddingModel = :model and c.embedding is not null")
+    List<ChunkVector> findVectors(List<Long> documentIds, Long userId, String model);
 
     /** Nội dung các chunk đã chọn, vẫn lọc theo chủ sở hữu. */
     @Query("select c from DocumentChunk c where c.id in :ids and c.document.user.id = :userId")
