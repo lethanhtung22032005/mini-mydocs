@@ -5,7 +5,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY nginx/app.conf nginx/headers.conf nginx/proxy.conf /etc/nginx/snippets/
 # Chỉ dùng khi NGINX_ENVSUBST_TEMPLATE_DIR trỏ tới đây (docker-compose.prod.yml)

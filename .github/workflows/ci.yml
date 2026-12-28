@@ -8,10 +8,10 @@ on:
 permissions:
   contents: read
 
-# Đẩy thêm commit thì bỏ lần chạy cũ của cùng nhánh
+# Đẩy thêm commit vào pull request thì bỏ lần chạy cũ; trên main thì commit nào cũng có kết quả
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:

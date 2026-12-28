@@ -2,6 +2,8 @@
 
 Cần: máy chủ Linux có Docker (Compose từ 2.24.4 vì dùng `!override`), khuyên từ 4 GB RAM; tên miền đã trỏ về máy chủ; mở
 cổng 80 và 443. Không mở cổng MySQL hay backend.
+Tên miền chỉ nên có bản ghi A: mạng Docker mặc định chỉ có IPv4, khách IPv6 (bản ghi AAAA) sẽ bị tính chung một địa chỉ khi
+giới hạn đăng ký.
 
 ## Lần đầu
 1. Lấy mã nguồn, sao chép `.env.example` thành `.env` rồi điền:
@@ -11,6 +13,7 @@ cổng 80 và 443. Không mở cổng MySQL hay backend.
    Sau đó `chmod 600 .env`.
 2. Đặt tên ngắn cho lệnh: `alias dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'`
 3. Lấy chứng chỉ Let's Encrypt, khi cổng 80 còn trống: `dc run --rm --service-ports certbot-init`
+   Lỡ chạy bước 4 trước thì Nginx khởi động lại liên tục vì thiếu chứng chỉ và giữ cổng 80: `dc stop frontend` rồi làm lại.
 4. `dc up -d --build --wait`, rồi mở `https://<DOMAIN>`.
 
 Nên thử bước 3 trước với máy chủ thử của Let's Encrypt, vì cấp hỏng nhiều lần sẽ bị khóa tạm:
@@ -34,5 +37,5 @@ HSTS làm trình duyệt chỉ chấp nhận HTTPS cho tên miền này trong 1 
 
 ## Đã thử tới đâu
 Ngày 29/12/2026 đã chạy cả bộ trên máy dev với chứng chỉ tự ký, `DOMAIN=localhost`: chuyển hướng, header, cookie, giới hạn
-upload và đăng ký, đổi file Word sang PDF trong container đã hạn quyền. **Chưa thử** việc cấp và gia hạn chứng chỉ thật vì
-cần máy chủ và tên miền.
+upload và đăng ký, đổi file Word sang PDF trong container đã hạn quyền. Cấp, gia hạn và nạp lại chứng chỉ đã thử
+với Pebble (CA thử nghiệm chạy trên máy), **chưa thử** với Let's Encrypt thật vì cần máy chủ và tên miền.

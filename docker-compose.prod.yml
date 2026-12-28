@@ -47,7 +47,7 @@ services:
   certbot-init:
     image: certbot/certbot:v5.12.1
     profiles: [init]
-    command: certonly --standalone --non-interactive --agree-tos -m ${ACME_EMAIL:-} -d ${DOMAIN}
+    command: certonly --standalone --non-interactive --agree-tos -m ${ACME_EMAIL:?thiếu ACME_EMAIL trong .env} -d ${DOMAIN}
     ports:
       - "80:80"
     volumes:

@@ -17,4 +17,5 @@ ENV STORAGE_DIR=/data/storage HOME=/tmp
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=10 \
     CMD curl -fs http://localhost:8080/actuator/health || exit 1
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+# Chừa một nửa RAM cho phần ngoài heap và hai tiến trình LibreOffice chạy cùng container
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "/app/app.jar"]
