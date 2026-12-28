@@ -26,17 +26,24 @@ public class TagService {
         return tags.findUsed(userId);
     }
 
-    /** Tag theo tên, chưa có thì tạo. Hai tên MySQL coi là một (Toán, toán) cho ra cùng một tag. */
+    /**
+     * Tag theo tên, chưa có thì tạo. Hai tên MySQL coi là một (Toán, toán) cho ra cùng một tag. Tag tài liệu đang có
+     * (`current`) mà được gõ lại khác hoa thường thì đổi tên theo; tài liệu khác gõ khác đi chỉ là dùng lại tag cũ.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Set<Tag> resolve(User owner, List<String> names) {
+    public Set<Tag> resolve(User owner, List<String> names, Set<Tag> current) {
         var found = new LinkedHashSet<Tag>();
         for (var name : names) {
-            found.add(tags.findByUserIdAndName(owner.getId(), name).orElseGet(() -> {
-                var tag = new Tag();
-                tag.setUser(owner);
+            var tag = tags.findByUserIdAndName(owner.getId(), name).orElseGet(() -> {
+                var created = new Tag();
+                created.setUser(owner);
+                created.setName(name);
+                return tags.saveAndFlush(created);
+            });
+            if (current.contains(tag) && !names.contains(tag.getName())) {
                 tag.setName(name);
-                return tags.saveAndFlush(tag);
-            }));
+            }
+            found.add(tag);
         }
         return found;
     }

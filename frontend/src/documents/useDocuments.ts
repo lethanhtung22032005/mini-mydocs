@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
-import type { Category, DocPage, Tag } from './types'
+import type { Category, Doc, DocPage, Tag } from './types'
 
 const POLL_DELAY = 3000
 
@@ -49,7 +49,16 @@ export function useDocuments(filter: DocumentFilter) {
     setVersion((v) => v + 1)
   }, [])
 
-  return { ...result, reload }
+  /** Sửa một dòng ngay tại chỗ sau khi máy chủ đã nhận, không chờ danh sách tải lại. */
+  const patch = useCallback((id: number, changes: Partial<Doc>) => {
+    setResult((r) =>
+      r.data
+        ? { ...r, data: { ...r.data, items: r.data.items.map((d) => (d.id === id ? { ...d, ...changes } : d)) } }
+        : r,
+    )
+  }, [])
+
+  return { ...result, reload, patch }
 }
 
 export function useCategories() {

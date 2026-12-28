@@ -84,7 +84,7 @@ export function DocumentsPage() {
     return () => clearTimeout(timer)
   }, [text, q, update])
 
-  const { data, filter, error, reload } = useDocuments({
+  const { data, filter, error, reload, patch } = useDocuments({
     page,
     size: PAGE_SIZE,
     sort,
@@ -141,7 +141,10 @@ export function DocumentsPage() {
   const toggleFavorite = (doc: Doc) =>
     once(
       `favorite-${doc.id}`,
-      () => api.patch(`/documents/${doc.id}`, { favorite: !doc.favorite }),
+      async () => {
+        await api.patch(`/documents/${doc.id}`, { favorite: !doc.favorite })
+        patch(doc.id, { favorite: !doc.favorite })
+      },
       doc.favorite ? 'Đã bỏ khỏi yêu thích.' : 'Đã thêm vào yêu thích.',
     )
 
@@ -198,6 +201,8 @@ export function DocumentsPage() {
           className={`${control} max-w-32`}
         >
           <option value="">Mọi tag</option>
+          {/* tag vừa mất (hoặc danh sách chưa tải xong) thì vẫn cho thấy là đang lọc */}
+          {tagId && !tags.some((t) => String(t.id) === tagId) && <option value={tagId}>Tag đang lọc</option>}
           {tags.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({t.documentCount})
@@ -466,6 +471,7 @@ const splitTags = (text: string) =>
 function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps, 'tags' | 'run' | 'onClose'>) {
   const [text, setText] = useState(doc.tags.map((t) => t.name).join(', '))
   const [error, setError] = useState('')
+  const input = useRef<HTMLInputElement>(null)
   const names = splitTags(text)
   const chosen = new Set(names.map((name) => name.toLowerCase()))
   const rest = tags.filter((t) => !chosen.has(t.name.toLowerCase()))
@@ -483,6 +489,7 @@ function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps,
       }}
     >
       <Field
+        ref={input}
         label="Tag"
         hint="Cách nhau bằng dấu phẩy, ví dụ: Java, thi cuối kỳ. Để trống là bỏ hết tag."
         value={text}
@@ -496,7 +503,10 @@ function TagDialog({ doc, tags, run, onClose }: { doc: Doc } & Pick<DialogProps,
               key={t.id}
               type="button"
               aria-label={`Thêm tag ${t.name}`}
-              onClick={() => setText([...names, t.name].join(', '))}
+              onClick={() => {
+                setText([...names, t.name].join(', '))
+                input.current?.focus() // nút vừa bấm biến mất
+              }}
               className="cursor-pointer rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700 hover:bg-slate-200"
             >
               + {t.name}

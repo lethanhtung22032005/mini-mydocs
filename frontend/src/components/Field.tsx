@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react'
-import { useId, useState, type InputHTMLAttributes } from 'react'
+import { useId, useState, type ComponentPropsWithRef } from 'react'
 
-type Props = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }
+type Props = ComponentPropsWithRef<'input'> & { label: string; hint?: string; error?: string }
 
 export function Field({ label, hint, error, type, ...input }: Props) {
   const id = useId()

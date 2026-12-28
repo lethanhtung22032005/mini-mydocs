@@ -7,6 +7,7 @@ import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
 import com.minimydocs.tag.Tag;
 import java.text.Collator;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -97,8 +98,12 @@ public final class DocumentDtos {
             }
             var names = new ArrayList<String>();
             for (var item : node) {
-                var name = item.isTextual() ? Texts.clean(item.asText()).replaceAll("\\s+", " ") : "";
-                if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_TAG_NAME) {
+                // NFC: cùng một tên gõ từ macOS (dấu rời) và Windows phải là một chuỗi
+                var name = item.isTextual()
+                        ? Normalizer.normalize(Texts.clean(item.asText()), Normalizer.Form.NFC).replaceAll("\\s+", " ")
+                        : "";
+                // dấu phẩy là dấu ngăn cách các tag trên giao diện
+                if (name.isEmpty() || name.contains(",") || name.codePointCount(0, name.length()) > MAX_TAG_NAME) {
                     throw invalid("tags");
                 }
                 names.add(name);

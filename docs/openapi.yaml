@@ -181,6 +181,8 @@ paths:
                   size: { type: integer }
                   totalItems: { type: integer }
                   totalPages: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
     post:
       tags: [Document]
       description: Một file mỗi request; giao diện giới hạn 10 file mỗi lần chọn.
@@ -207,6 +209,7 @@ paths:
       description: Tag đang gắn vào ít nhất một tài liệu. Tag không còn ai dùng tự mất.
       responses:
         "200": { description: "{items: [{id, name, documentCount}]}, theo tên" }
+        "401": { $ref: "#/components/responses/Error" }
   /documents/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -227,13 +230,18 @@ paths:
                 title: { type: string, minLength: 1, maxLength: 255 }
                 categoryId: { type: integer, nullable: true, description: null = bỏ danh mục; không gửi = giữ nguyên }
                 favorite: { type: boolean }
-                tags: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 30 }, description: Thay toàn bộ tag của tài liệu; tên chưa có thì tạo; [] là bỏ hết }
+                tags: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 30 }, description: "Thay toàn bộ tag của tài liệu; tên chưa có thì tạo; [] là bỏ hết. Tên không chứa dấu phẩy, lưu dạng NFC" }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
     delete:
       tags: [Document]
       responses:
         "204": { description: Xóa dữ liệu rồi xóa file }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /documents/{id}/file:
     parameters:
       - { $ref: "#/components/parameters/Id" }

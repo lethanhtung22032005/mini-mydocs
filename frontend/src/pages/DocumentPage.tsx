@@ -108,6 +108,7 @@ function Detail({ id }: { id: number }) {
     try {
       const { data } = await api.patch<Doc>(`/documents/${id}`, { favorite: !doc!.favorite })
       setDoc(data)
+      setVersion((v) => v + 1) // bỏ lần hỏi trạng thái đang chờ, nó có thể mang giá trị cũ
     } catch (e) {
       toast(errorMessage(e), 'error')
     }

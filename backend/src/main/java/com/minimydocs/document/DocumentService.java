@@ -125,7 +125,7 @@ public class DocumentService {
             document.setFavorite(patch.favorite());
         }
         if (patch.tags() != null) {
-            var wanted = tags.resolve(owner, patch.tags());
+            var wanted = tags.resolve(owner, patch.tags(), document.getTags());
             document.getTags().retainAll(wanted);
             document.getTags().addAll(wanted);
         }

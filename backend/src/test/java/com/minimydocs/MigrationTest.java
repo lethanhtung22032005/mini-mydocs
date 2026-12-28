@@ -3,12 +3,14 @@ package com.minimydocs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** Chạy migration trên MySQL trống và kiểm tra các ràng buộc xóa, trùng. */
 @SpringBootTest
@@ -41,6 +43,27 @@ class MigrationTest extends MySqlTest {
         db.update("""
                 INSERT INTO ai_usage_logs(user_id, document_id, operation, model, status)
                 VALUES (1, 1, 'CHAT', 'm', 'SUCCESS')""");
+    }
+
+    /** Nâng cấp máy đang chạy: dữ liệu có sẵn từ V7 phải còn nguyên sau V8. */
+    @Test
+    void v8ChayTrenCsdlDaCoDuLieu() {
+        var url = MYSQL.getJdbcUrl().replace("/" + MYSQL.getDatabaseName(), "/nang_cap");
+        var source = new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "createDatabaseIfNotExist=true",
+                "root", MYSQL.getPassword());
+        Flyway.configure().dataSource(source).target("7").load().migrate();
+        var old = new JdbcTemplate(source);
+        old.update("INSERT INTO users(id, email, full_name, password_hash) VALUES (1, 'a@example.com', 'A', 'x')");
+        old.update("""
+                INSERT INTO documents(id, user_id, title, original_name, storage_path, size_bytes, checksum_sha256)
+                VALUES (1, 1, 'Cũ', 't.pdf', '1/t.pdf', 10, REPEAT('a', 64))""");
+
+        Flyway.configure().dataSource(source).load().migrate();
+
+        assertThat(old.queryForMap("SELECT title, favorite FROM documents")).containsEntry("title", "Cũ")
+                .containsEntry("favorite", false);
+        old.update("INSERT INTO tags(id, user_id, name) VALUES (1, 1, 'Java')");
+        old.update("INSERT INTO document_tags(document_id, tag_id) VALUES (1, 1)");
     }
 
     private int dem(String bang) {

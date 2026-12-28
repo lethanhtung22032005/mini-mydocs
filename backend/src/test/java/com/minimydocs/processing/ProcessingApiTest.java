@@ -410,4 +410,38 @@ class ProcessingApiTest extends MySqlTest {
         assertThat(chunkCount(id)).isEqualTo(2);
         assertThat(row(id)).containsEntry("error_code", null);
     }
+
+    /** Nhiều người dùng cùng lúc gắn tag, xử lý lại, tải lên và xóa: không được có deadlock (500). */
+    @Test
+    void ganTagXuLyLaiVaXoaSongSongKhongLoi() throws Exception {
+        var jobs = new java.util.ArrayList<java.util.concurrent.Callable<String>>();
+        for (int u = 0; u < 4; u++) {
+            var a = account();
+            for (int d = 0; d < 3; d++) {
+                var id = upload(a, pdf(line(1), line(2)));
+                boolean removed = d == 2;
+                for (int i = 0; i < 6; i++) {
+                    var tags = List.of("chung", "t" + i, "d" + d + i % 2);
+                    jobs.add(() -> "tag " + mvc.perform(patch("/api/documents/" + id)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(Map.of("tags", tags)))
+                            .header("Authorization", a.bearer())).andReturn().getResponse().getStatus());
+                    if (i % 2 == 0) jobs.add(() -> "reprocess " + reprocess(a, id).getStatus());
+                }
+                if (removed) {
+                    jobs.add(() -> "delete " + mvc.perform(delete("/api/documents/" + id)
+                            .header("Authorization", a.bearer())).andReturn().getResponse().getStatus());
+                }
+            }
+        }
+        java.util.Collections.shuffle(jobs, new java.util.Random(78));
+        var results = new java.util.ArrayList<String>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(12)) {
+            for (var result : pool.invokeAll(jobs)) results.add(result.get());
+        }
+
+        assertThat(results).contains("tag 200", "delete 204").noneMatch(r -> r.endsWith(" 500"));
+        assertThat(jdbc.queryForObject("select count(*) from tags t left join document_tags dt on dt.tag_id = t.id "
+                + "where dt.tag_id is null", Integer.class)).isZero();
+    }
 }

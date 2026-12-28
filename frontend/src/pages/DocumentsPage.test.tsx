@@ -181,6 +181,36 @@ describe('Tài liệu của tôi', () => {
     expect(sent.map((c) => c.body)).toEqual([{ favorite: true }])
   })
 
+  it('bấm sao lần hai khi danh sách chưa tải lại xong thì đảo lại', async () => {
+    await open()
+    const line = within(await row('Hợp đồng'))
+    let release = () => {}
+    holds['GET /documents'] = new Promise((resolve) => (release = resolve))
+    fireEvent.click(line.getByRole('button', { name: 'Đánh dấu yêu thích' }))
+    await screen.findByText('Đã thêm vào yêu thích.')
+    fireEvent.click(line.getByRole('button', { name: 'Bỏ yêu thích' }))
+    await screen.findByText('Đã bỏ khỏi yêu thích.')
+    release()
+    const sent = calls.filter((c) => c.key === 'PATCH /documents/1')
+    expect(sent.map((c) => c.body)).toEqual([{ favorite: true }, { favorite: false }])
+  })
+
+  it('tag đang lọc không còn trong danh sách thì ô lọc không ghi "Mọi tag"', async () => {
+    await open('/documents?tagId=99')
+    await screen.findByRole('option', { name: 'SQL (2)' })
+    const box = screen.getByLabelText<HTMLSelectElement>('Tag')
+    expect(box.value).toBe('99')
+    expect(box.selectedOptions[0].text).toBe('Tag đang lọc')
+  })
+
+  it('bấm thêm tag có sẵn thì con trỏ về ô nhập', async () => {
+    await open()
+    await screen.findByRole('option', { name: 'SQL (2)' })
+    fireEvent.click(within(await row('Hợp đồng')).getByRole('button', { name: 'Gắn tag' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm tag SQL' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Tag', { selector: 'input' }))
+  })
+
   it('gắn tag: gõ cách nhau bằng dấu phẩy hoặc chọn tag có sẵn', async () => {
     docs[0].tags = [{ id: 5, name: 'Java' }]
     await open()

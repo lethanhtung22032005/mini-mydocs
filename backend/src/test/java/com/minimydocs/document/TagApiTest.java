@@ -38,6 +38,7 @@ class TagApiTest extends MySqlTest {
     @Autowired UserRepository users;
     @Autowired DocumentRepository documents;
     @Autowired JdbcTemplate jdbc;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     User user;
     long first;
@@ -223,5 +224,58 @@ class TagApiTest extends MySqlTest {
                 assertThat(read(user, "/api/tags").path("items")).hasSize(1);
             }
         }
+    }
+
+    @Test
+    void goLaiTenKhacHoaThuongThiDoiTen() throws Exception {
+        long id = tag(first, "java").path("tags").get(0).path("id").asLong();
+
+        var changed = tag(first, "Java").path("tags").get(0);
+
+        assertThat(changed.path("name").asText()).isEqualTo("Java");
+        assertThat(changed.path("id").asLong()).isEqualTo(id);
+        // tài liệu khác gõ kiểu khác chỉ là dùng lại tag, không đổi tên của tài liệu đang có
+        assertThat(names(tag(second, "JAVA").path("tags"))).containsExactly("Java");
+    }
+
+    @Test
+    void tenDangToHopVaDungSanLaMotTagLuuDangNfc() throws Exception {
+        var nfc = "Tiếng Việt";
+        var nfd = java.text.Normalizer.normalize(nfc, java.text.Normalizer.Form.NFD);
+
+        assertThat(names(tag(first, nfd, nfc).path("tags"))).containsExactly(nfc);
+        // 30 ký tự sau khi ghép dấu thì vẫn trong giới hạn
+        var longest = "ế".repeat(30);
+        assertThat(names(tag(first, java.text.Normalizer.normalize(longest, java.text.Normalizer.Form.NFD))
+                .path("tags"))).containsExactly(longest);
+    }
+
+    @Test
+    void tenCoDauPhayTra400() throws Exception {
+        assertThat(change(user, first, Map.of("tags", List.of("a,b"))).getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    void ten30EmojiDuocNhanVaEmojiKhacNhauLaTagKhacNhau() throws Exception {
+        assertThat(names(tag(first, "😀".repeat(30)).path("tags"))).containsExactly("😀".repeat(30));
+        assertThat(change(user, first, Map.of("tags", List.of("😀".repeat(31)))).getStatus()).isEqualTo(400);
+        assertThat(names(tag(first, "😀", "🎉").path("tags"))).containsExactlyInAnyOrder("😀", "🎉");
+    }
+
+    @Test
+    void soCauLenhKhongTangTheoSoTaiLieu() throws Exception {
+        var statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        tag(first, "a", "b");
+        tag(second, "b", "c");
+        statistics.clear();
+        listed(user, "size=100");
+        long withTwo = statistics.getPrepareStatementCount();
+        for (int i = 0; i < 6; i++) tag(document(user, "Thêm " + i), "a", "t" + i);
+
+        statistics.clear();
+        assertThat(listed(user, "size=100")).hasSize(8);
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(withTwo);
     }
 }

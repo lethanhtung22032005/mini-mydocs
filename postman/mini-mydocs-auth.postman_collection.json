@@ -1889,6 +1889,184 @@
           }
         }
       ]
+    },
+    {
+      "name": "46. Gắn tag và đánh dấu yêu thích",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"tags\":[\"Java\",\"thi cuối kỳ\"],\"favorite\":true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 có 2 tag và yêu thích\", function () { pm.response.to.have.status(200); const d = pm.response.json(); pm.expect(d.tags.map(t => t.name)).to.eql(['Java', 'thi cuối kỳ']); pm.expect(d.favorite).to.eql(true); pm.collectionVariables.set('tagId', d.tags[0].id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "47. Danh sách tag",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/tags",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tags"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 có tag Java\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().items.map(t => t.name)).to.include('Java'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "48. Lọc tài liệu theo tag và yêu thích",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents?tagId={{tagId}}&favorite=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents"
+          ],
+          "query": [
+            {
+              "key": "tagId",
+              "value": "{{tagId}}"
+            },
+            {
+              "key": "favorite",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 chỉ còn 1 tài liệu\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().totalItems).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "49. Tag có dấu phẩy",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"tags\":[\"a,b\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 VALIDATION_ERROR\", function () { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [

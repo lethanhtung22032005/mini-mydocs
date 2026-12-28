@@ -39,6 +39,7 @@ let calls: { key: string; params?: unknown }[]
 let doc: Record<string, unknown>
 let failures: Record<string, number>
 let errorBody: unknown
+let hold: Promise<void> | undefined
 
 const adapter: AxiosAdapter = async (config) => {
   const key = `${config.method!.toUpperCase()} ${config.url}`
@@ -50,7 +51,11 @@ const adapter: AxiosAdapter = async (config) => {
   }
   if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
-  if (key === 'GET /documents/3') return reply(doc)
+  if (key === 'GET /documents/3') {
+    const read = doc // máy chủ đọc lúc nhận request, phản hồi có thể về muộn
+    await hold
+    return reply(read)
+  }
   if (key === 'PATCH /documents/3') {
     doc = { ...doc, ...(JSON.parse(config.data as string) as object) }
     return reply(doc)
@@ -72,6 +77,7 @@ beforeEach(() => {
   calls = []
   failures = {}
   errorBody = { message: 'Lỗi máy chủ' }
+  hold = undefined
   pdf.locked = false
   pdf.originalWidth = 600
   doc = {
@@ -119,6 +125,28 @@ describe('Chi tiết tài liệu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu yêu thích' }))
     await screen.findByRole('button', { name: 'Bỏ yêu thích' })
     expect(doc.favorite).toBe(true)
+  })
+
+  it('đang hỏi trạng thái mà bấm sao thì phản hồi cũ về muộn không bỏ dấu sao', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    doc = { ...doc, status: 'PROCESSING' }
+    open()
+    await screen.findByText('Đang xử lý')
+    let release = () => {}
+    hold = new Promise((resolve) => (release = resolve))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3100)
+    })
+    expect(calls.filter((c) => c.key === 'GET /documents/3')).toHaveLength(2)
+    hold = undefined
+    press('Đánh dấu yêu thích')
+    await screen.findByRole('button', { name: 'Bỏ yêu thích' })
+    release()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.queryByRole('button', { name: 'Bỏ yêu thích' })).toBeTruthy()
+    vi.useRealTimers()
   })
 
   it('hiện thông tin và trang đầu', async () => {
