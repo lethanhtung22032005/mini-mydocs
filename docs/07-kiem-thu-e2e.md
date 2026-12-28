@@ -29,3 +29,25 @@ Tóm tắt và hỏi đáp: xem `06-danh-gia-rag.md`.
 
 ## Cần xem thêm
 Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập trên cùng tab thì B được đưa tới đường dẫn tài liệu của A (chỉ thấy "Không tìm thấy", không lộ dữ liệu). Chưa tái hiện riêng.
+
+---
+
+# Kiểm thử hồi quy MVP + Advanced (T085) – 29/12/2026
+
+| Phần | Kết quả |
+|---|---|
+| Test backend (MySQL thật qua Testcontainers, LibreOffice thật) | 469/469, không bỏ qua test nào |
+| Test frontend, lint, build | 180/180, sạch |
+| Postman trên máy chủ thật | 49 request, 51 kiểm tra, 0 lỗi (chạy trước lần sửa đoạn trích cuối) |
+| Checklist E2E trên Chromium: 14 luồng, gồm hai tài khoản, tag, yêu thích | Đạt |
+| 8 trang ở màn hình 360px không tràn ngang | Đạt |
+| Tóm tắt, hỏi đáp, tìm kiếm với Gemini thật (`gemini-3.5-flash-lite`) | Chạy đúng trên 2 tài liệu mẫu |
+| Bộ 20 câu đánh giá RAG | 18/20, đo ở T079; đầu vào gửi cho model không đổi từ đó |
+
+Lần này không chạy lại luồng đổi mật khẩu và xóa trắng tiêu đề trên trình duyệt (vẫn có test tự động ở API). **Chưa kiểm thử
+trên địa chỉ công khai** vì chưa có máy chủ.
+
+## Lỗi tìm thấy
+| Lỗi | Trạng thái |
+|---|---|
+| Đoạn trích nguồn luôn là 300 ký tự đầu của đoạn, nên phần tô sáng trong PDF thường không chứa câu trả lời (lệch US-23.1). Tìm kiếm cũng vậy | Đã sửa (T086): chọn phần khớp nhất với câu hỏi và câu trả lời, vẫn nguyên văn từ CSDL. Trích dẫn đã lưu trước đó giữ nguyên |
