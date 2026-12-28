@@ -85,6 +85,8 @@ cho cache. Nội dung chỉ đọc cho các đoạn được chọn.
 | Một tài liệu 300 trang (900 đoạn) | 112–159 / 157–198 ms | 43–46 / 52–57 ms |
 | Toàn thư viện (10.900 đoạn) | 628–777 / 1.036–1.058 ms | 53–65 / 70–74 ms |
 
-Câu hỏi đầu tiên, khi vector chưa có trong bộ nhớ và ứng dụng vừa khởi động, vẫn mất 0,4–0,5 giây với một tài liệu và
-khoảng 1 giây với cả thư viện. NFR-PERF-03 (≤ 300 ms với tài liệu 300 trang) đạt từ các câu sau.
+Câu hỏi đầu tiên ngay sau khi ứng dụng khởi động vẫn mất 0,4–0,5 giây với một tài liệu và khoảng 1 giây với cả thư
+viện, chủ yếu do JVM chưa nóng. Khi ứng dụng đã chạy, tài liệu 300 trang chưa có trong bộ nhớ mất 63–141 ms (đo 12 tài
+liệu, dữ liệu còn trong buffer pool của MySQL), nên NFR-PERF-03 (≤ 300 ms) đạt, trừ câu đầu sau khi khởi động.
+Vừa khôi phục hay nạp dữ liệu lớn thì chạy `ANALYZE TABLE documents, document_chunks`, kẻo MySQL quét cả bảng.
 Không thêm index: dấu phiên bản đọc hoàn toàn trên `uk_chunks_document_index` có sẵn (14 ms cho 10.900 đoạn).

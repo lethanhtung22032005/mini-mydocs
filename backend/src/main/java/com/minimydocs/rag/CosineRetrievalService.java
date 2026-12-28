@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -57,21 +58,34 @@ public class CosineRetrievalService implements RetrievalService {
 
     @Override
     public List<Match> searchLibrary(long userId, String query, int limit) {
-        return search(userId, chunks.findLibraryStamps(userId), query, PER_DOCUMENT, limit, null);
+        return search(userId, () -> chunks.findLibraryStamps(userId), query, PER_DOCUMENT, limit, null);
     }
 
     private List<Match> searchIn(long userId, List<Long> documentIds, String question, int perDocument, Long usageFor) {
         documentIds.forEach(id -> ownership.document(id, userId)); // kiểm tra hết trước khi gọi Gemini
-        return search(userId, chunks.findStamps(documentIds, userId), question, perDocument, topK, usageFor);
+        return search(userId, () -> chunks.findStamps(documentIds, userId), question, perDocument, topK, usageFor);
     }
 
     private record Scored(long chunkId, long documentId, double score) {}
 
-    private List<Match> search(long userId, List<VectorStamp> stamps, String question, int perDocument, int limit,
-            Long usageFor) {
+    private List<Match> search(long userId, Supplier<List<VectorStamp>> stamps, String question, int perDocument,
+            int limit, Long usageFor) {
+        var query = new float[1][];
+        var found = searchOnce(userId, stamps.get(), question, perDocument, limit, usageFor, query);
+        // Có đoạn biến mất giữa chừng: tài liệu vừa xử lý lại xong. Tính lại một lần trên bản mới, không gọi lại Gemini
+        if (!found.complete()) {
+            found = searchOnce(userId, stamps.get(), question, perDocument, limit, usageFor, query);
+        }
+        return found.matches();
+    }
+
+    private record Found(List<Match> matches, boolean complete) {}
+
+    /** @param query vector câu hỏi, tính khi cần rồi giữ lại cho lần sau */
+    private Found searchOnce(long userId, List<VectorStamp> stamps, String question, int perDocument, int limit,
+            Long usageFor, float[][] query) {
         // Chỉ giữ (id, điểm) của đoạn đạt ngưỡng: bộ nhớ không phụ thuộc số chunk của người dùng
         var scored = new ArrayList<Scored>();
-        var query = new float[1][];
         vectors.forEach(userId, stamps, embeddings.model(), document -> {
             if (document.chunkIds().length == 0) return;
             // tới đây mới chắc có đoạn để so, lúc đó mới gọi Gemini (một lần)
@@ -89,14 +103,15 @@ public class CosineRetrievalService implements RetrievalService {
                 .filter(e -> taken.merge(e.documentId(), 1, Integer::sum) <= perDocument)
                 .limit(limit)
                 .toList();
-        if (best.isEmpty()) return List.of();
+        if (best.isEmpty()) return new Found(List.of(), true);
 
         var contents = new HashMap<Long, DocumentChunk>();
         chunks.findOwned(best.stream().map(Scored::chunkId).toList(), userId).forEach(c -> contents.put(c.getId(), c));
-        return best.stream()
+        var matches = best.stream()
                 .filter(e -> contents.containsKey(e.chunkId()))
                 .map(e -> match(e.documentId(), contents.get(e.chunkId()), e.score()))
                 .toList();
+        return new Found(matches, matches.size() == best.size());
     }
 
     private static Match match(long documentId, DocumentChunk chunk, double score) {

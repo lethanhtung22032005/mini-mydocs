@@ -81,6 +81,30 @@ class VectorCacheTest extends MySqlTest {
         assertThat(search(user)).containsExactly("bản hai");
     }
 
+    /** Xử lý lại xong đúng lúc đang chờ Gemini tính vector câu hỏi: không được báo "không tìm thấy" sai. */
+    @Test
+    void xuLyLaiTrongLucDangHoiThiVanCoKetQua() {
+        when(embeddings.embedQuery("hỏi")).thenAnswer(call -> {
+            put("bản hai", "m1");
+            return new float[] {1, 0};
+        });
+
+        assertThat(ask()).containsExactly("bản hai");
+        assertThat(search(user)).containsExactly("bản hai");
+        verify(embeddings, times(2)).embedQuery("hỏi"); // mỗi câu hỏi chỉ gọi Gemini một lần
+    }
+
+    @Test
+    void truyVanVectorTuLocTheoNguoiDung() {
+        var ids = List.of(document.getId());
+        long other = user().getId();
+
+        assertThat(chunks.findStamps(ids, user.getId())).hasSize(1);
+        assertThat(chunks.findStamps(ids, other)).isEmpty();
+        assertThat(chunks.findVectors(ids, user.getId(), "m1")).hasSize(1);
+        assertThat(chunks.findVectors(ids, other, "m1")).isEmpty();
+    }
+
     @Test
     void doiModelThiKhongDungVectorCuaModelCu() {
         ask();

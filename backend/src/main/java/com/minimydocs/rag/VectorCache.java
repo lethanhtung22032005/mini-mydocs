@@ -47,8 +47,9 @@ class VectorCache {
     }
 
     /**
-     * Đưa lần lượt vector của từng tài liệu cho {@code use}. Phần chưa có trong cache đọc theo nhóm khoảng
-     * {@code scan-batch} đoạn, nên thư viện lớn hơn cache cũng không phải nằm trọn trong bộ nhớ.
+     * Đưa lần lượt vector của từng tài liệu cho {@code use}. Phần chưa có trong cache đọc theo nhóm tài liệu: đủ
+     * {@code scan-batch} đoạn thì đọc, nên thư viện lớn hơn cache không phải nằm trọn trong bộ nhớ. Một tài liệu luôn
+     * đọc trọn, và nhóm đang đọc không tính vào giới hạn của cache.
      */
     void forEach(long userId, List<VectorStamp> stamps, String model, Consumer<Vectors> use) {
         var missing = new ArrayList<VectorStamp>();
