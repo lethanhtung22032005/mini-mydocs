@@ -89,9 +89,9 @@ describe('Cài đặt', () => {
   it('hiện lượt AI còn lại hôm nay và tổng 30 ngày', async () => {
     await open()
     const card = (await screen.findByText('Sử dụng AI')).closest('section')!
-    await within(card).findByText('Còn 45 / 50')
-    expect(within(card).getByText('Còn 0 / 20')).toBeTruthy()
-    expect(within(card).getByText('Còn 20 / 20')).toBeTruthy()
+    await within(card).findByText('Đã dùng 5 / 50, còn 45')
+    expect(within(card).getByText('Đã dùng 20 / 20, còn 0')).toBeTruthy()
+    expect(within(card).getByText('Đã dùng 0 / 20, còn 20')).toBeTruthy()
     expect((within(card).getByRole('progressbar', { name: 'Câu hỏi đã dùng' }) as HTMLProgressElement).value).toBe(5)
     expect(within(card).getByText(/00:00/)).toBeTruthy()
     expect(within(card).getByText('30 ngày qua: 5 câu hỏi, 20 tóm tắt, 1 trang wiki, khoảng 1.500 token.')).toBeTruthy()

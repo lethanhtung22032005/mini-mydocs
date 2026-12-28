@@ -19,7 +19,7 @@ export function AiQuotaCard() {
             <div key={operation}>
               <div className="flex justify-between gap-2">
                 <span>{LABELS[operation]}</span>
-                <span className="font-medium">{`Còn ${number(Math.max(0, limit - used))} / ${number(limit)}`}</span>
+                <span className="font-medium">{`Đã dùng ${number(used)} / ${number(limit)}, còn ${number(Math.max(0, limit - used))}`}</span>
               </div>
               <progress
                 className="w-full"
