@@ -8,7 +8,7 @@
   nguyên câu trả lời vào log khi lỗi).
 - Spring AI 1.1.8 không gửi `taskType` khi embedding.
 
-## Prompt nháp `rag-v1`
+## Prompt `rag-v1`
 System:
 
 ```

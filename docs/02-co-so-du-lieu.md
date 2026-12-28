@@ -7,11 +7,22 @@ erDiagram
     users ||--o{ documents : owns
     categories |o--o{ documents : groups
     documents ||--o{ document_chunks : split
-    documents ||--o| summaries : has
-    documents ||--o| chat_sessions : has
+    documents ||--o{ summaries : has
+    documents |o--o{ chat_sessions : "phạm vi 1 tài liệu"
+    categories |o--o{ chat_sessions : "phạm vi danh mục"
+    users ||--o{ chat_sessions : owns
+    chat_sessions ||--o{ chat_session_documents : "phạm vi nhiều tài liệu"
+    documents ||--o{ chat_session_documents : in
     chat_sessions ||--o{ chat_messages : contains
     chat_messages ||--o{ message_citations : cites
+    documents ||--o{ message_citations : cited
+    users ||--o{ tags : owns
+    documents ||--o{ document_tags : tagged
+    tags ||--o{ document_tags : used
+    users ||--o{ wiki_pages : owns
+    documents |o--o| wiki_pages : described
     users ||--o{ ai_usage_logs : generates
+    users ||--o{ ai_daily_usage : counts
 ```
 
 Collation `utf8mb4_0900_as_ci`: không phân biệt hoa thường, có phân biệt dấu.
@@ -50,7 +61,7 @@ Khóa đăng nhập 15 phút sau 5 lần sai (FR-AUTH-07). Lưu theo email, kể
 |---|---|---|
 | user_id | BIGINT | FK users, CASCADE |
 | name | VARCHAR(50) | UNIQUE (user_id, name) |
-| color | CHAR(7) | một trong 10 màu |
+| color | CHAR(7) | `#RRGGBB`; giao diện cho chọn 10 màu, API nhận mọi màu |
 | created_at, updated_at | DATETIME(6) | |
 
 ## documents
@@ -104,7 +115,7 @@ FULLTEXT `ft_chunks_content (content)` với bộ tách `ngram`, không stopword
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | user_id | BIGINT | FK users, CASCADE |
-| scope | VARCHAR(10) | `DOCUMENT`, `MULTI` (bảng `chat_session_documents`), `CATEGORY` |
+| scope | VARCHAR(10) | `DOCUMENT`, `MULTI` (bảng `chat_session_documents`), `CATEGORY`, `LIBRARY` |
 | document_id | BIGINT | FK documents, CASCADE; chỉ có ở `DOCUMENT` |
 | category_id | BIGINT | FK categories, SET NULL; chỉ có ở `CATEGORY` |
 | title | VARCHAR(100) | NULL khi chưa hỏi và chưa đặt tên |
@@ -172,6 +183,3 @@ File: `storage/{userId}/wiki/{slug}.md`, ghi lại sau mỗi lần cập nhật 
 - `document_tags`: khóa chính (`document_id`, `tag_id`), CASCADE cả hai phía; ứng dụng giới hạn 10 tag mỗi tài liệu.
 - Tag tự sinh khi gắn; tag không còn tài liệu nào dùng thì ứng dụng xóa.
 - `documents.favorite` BOOLEAN, mặc định FALSE.
-
-## Giai đoạn Advanced (migration sau, không nằm trong V1)
-`chat_session_documents`, phạm vi phiên chat nhiều tài liệu, nhiều kiểu tóm tắt.

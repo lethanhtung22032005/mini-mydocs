@@ -29,7 +29,9 @@ Giới hạn: PDF có lớp chữ (không đọc bản scan) hoặc Word, tối 
 - [Cấu trúc backend và quy ước](docs/03-kien-truc-backend.md)
 - [Hỏi đáp RAG](docs/04-rag.md)
 - [Rà soát bảo mật](docs/05-bao-mat.md)
-- [Triển khai có HTTPS](docs/08-trien-khai.md)
+- [Đánh giá RAG](docs/06-danh-gia-rag.md)
+- [Triển khai có HTTPS, sao lưu](docs/08-trien-khai.md)
+- [Quyết định kỹ thuật và giới hạn](docs/09-quyet-dinh-ky-thuat.md)
 
 ## Chạy bằng Docker (khuyên dùng)
 
