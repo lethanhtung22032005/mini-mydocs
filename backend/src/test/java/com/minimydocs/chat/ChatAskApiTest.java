@@ -150,6 +150,21 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(citations.get(1).path("excerpt").asText()).startsWith("駐車場は一台です。");
     }
 
+    /** Dấu đóng ngoặc, dấu đậm và nhiều ký hiệu nguồn sau "。" vẫn thuộc câu phía trước. */
+    @Test
+    void cauTiengNhatCoDauDongTruocKyHieuNguon() throws Exception {
+        var text = "解約の手続きについて定める。" + "家賃は毎月五日までに支払います。".repeat(26)
+                + "契約終了の際は30日前までに書面で通知しなければなりません。" + "水道料金は別に計算します。".repeat(30);
+        when(retrieval.retrieve(anyLong(), anyLong(), any()))
+                .thenReturn(List.of(new Match(1L, documentId, 2, text, 0.9)));
+        for (var answer : List.of("「30日前までに書面で通知しなければなりません。」[1]", "**30日前までに書面で通知します。**[1]",
+                "（30日前までに書面で通知します。）[1]", "30日前までに書面で通知します。[2][3][1]解約の手続き。")) {
+            geminiTra(answer, false, 1);
+            assertThat(body(ask(a, "解約の手続きは?")).path("citations").get(0).path("excerpt").asText()).as(answer)
+                    .contains("30日前");
+        }
+    }
+
     @Test
     void traLoiKemNguonVaLuuLichSu() throws Exception {
         geminiTra("12 tháng [1], xem thêm [2] và [7].", false, 1, 2, 7, 1, 0);

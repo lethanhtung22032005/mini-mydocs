@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, setAccessToken } from './api/client'
 import App from './App'
 
@@ -134,6 +134,33 @@ describe('phiên đăng nhập', () => {
     open('/documents')
     await signIn()
     await heading('Tài liệu của tôi')
+  })
+
+  it('phiên được khôi phục bằng cookie thì không còn coi là vừa tự đăng xuất', async () => {
+    sessionStorage.setItem('mini-mydocs-signed-out', '1') // đăng xuất ở tab này, rồi đăng nhập lại ở tab khác
+    session = true
+    const first = open('/documents')
+    await heading('Tài liệu của tôi')
+    first.unmount()
+    session = false
+    open('/documents')
+    await signIn()
+    await heading('Tài liệu của tôi')
+  })
+
+  it('trình duyệt chặn sessionStorage thì vẫn đăng nhập, đăng xuất được', async () => {
+    const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('chặn', 'SecurityError')
+    })
+    try {
+      open('/')
+      await signIn()
+      await heading('Dashboard')
+      press('Đăng xuất')
+      await heading('Đăng nhập')
+    } finally {
+      blocked.mockRestore()
+    }
   })
 
   it('yêu cầu cũ trả 401 sau khi đăng xuất không biến thành "phiên hết hạn"', async () => {

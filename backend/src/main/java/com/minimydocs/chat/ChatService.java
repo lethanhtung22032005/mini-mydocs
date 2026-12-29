@@ -40,12 +40,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
-    /**
-     * Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. Tiếng Nhật, Trung không
-     * có dấu cách sau "。" nên cắt ngay sau dấu đó hoặc sau các ký hiệu nguồn đi kèm.
-     */
-    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s++(?!\\[)|(?<!\\n)\\n++(?!\\s*\\[)"
-            + "|(?<=[。！？]|[。！？]\\[[^\\]]{1,9}]|[。！？]\\[[^\\]]{1,9}]\\[[^\\]]{1,9}])(?!\\s*\\[)");
+    /** Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. */
+    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s++(?!\\[)|(?<!\\n)\\n++(?!\\s*\\[)");
+    /** Câu tiếng Nhật, Trung (không có dấu cách theo sau), gồm cả dấu đóng và các ký hiệu nguồn đi kèm: "。」[1][2]". */
+    private static final Pattern CJK_END = Pattern
+            .compile("[。！？][」』）】)”\"*_]*+(?:\\s*+\\[[^\\]]{1,9}])*+");
     private static final int TITLE_CHARS = 100;
     /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
     private static final Pattern MARKER = Pattern
@@ -344,7 +343,7 @@ public class ChatService {
 
     /** Phần đoạn khớp nhất với câu hỏi và những câu trả lời mang ký hiệu [n]. Chữ luôn lấy từ CSDL. */
     private static String excerpt(Match match, String question, String answer, int sourceNo) {
-        var cited = SENTENCES.splitAsStream(answer).filter(s -> s.contains("[" + sourceNo + "]"))
+        var cited = SENTENCES.splitAsStream(CJK_END.matcher(answer).replaceAll("$0\n")).filter(s -> s.contains("[" + sourceNo + "]"))
                 .collect(Collectors.joining(" "));
         var withoutMarkers = MARKER.matcher(cited).replaceAll(" "); // số 1 trong [1] không phải từ cần tìm
         return Excerpts.best(match.content(), question, withoutMarkers, EXCERPT_CHARS);

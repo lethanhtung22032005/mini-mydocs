@@ -8,14 +8,32 @@ const loadUser = async (): Promise<Session> => ({ status: 'signedIn', user: (awa
 
 /** Còn nhớ "vừa tự đăng xuất" khi trang được tải lại, để người đăng nhập sau không bị đưa tới trang của người trước. */
 const SIGNED_OUT = 'mini-mydocs-signed-out'
+const signedOut = {
+  get: () => ignoreBlocked(() => sessionStorage.getItem(SIGNED_OUT) !== null) ?? false,
+  set: () => ignoreBlocked(() => sessionStorage.setItem(SIGNED_OUT, '1')),
+  clear: () => ignoreBlocked(() => sessionStorage.removeItem(SIGNED_OUT)),
+}
+
+/** Trình duyệt chặn dữ liệu trang thì mọi thao tác với sessionStorage đều ném lỗi: chỉ mất phần ghi nhớ này. */
+function ignoreBlocked<T>(run: () => T): T | undefined {
+  try {
+    return run()
+  } catch {
+    return undefined
+  }
+}
 
 /** Tải lại trang: lấy lại access token bằng cookie. Chỉ 401 mới là chưa đăng nhập. */
 const restore = () =>
   refreshAccessToken()
     .then(loadUser)
+    .then((session) => {
+      signedOut.clear()
+      return session
+    })
     .catch((error: unknown): Session =>
       isAxiosError(error) && error.response?.status === 401
-        ? { status: 'anonymous', reason: sessionStorage.getItem(SIGNED_OUT) ? 'signedOut' : undefined }
+        ? { status: 'anonymous', reason: signedOut.get() ? 'signedOut' : undefined }
         : { status: 'error', message: errorMessage(error) },
     )
 
@@ -38,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const { data } = await api.post<{ accessToken: string }>('/auth/login', { email, password })
     setAccessToken(data.accessToken)
-    sessionStorage.removeItem(SIGNED_OUT)
+    signedOut.clear()
     setSession(await loadUser())
   }, [])
 
@@ -47,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api.post('/auth/logout').catch((error: unknown) => {
       if (!isAxiosError(error) || error.response?.status !== 401) throw error
     })
-    sessionStorage.setItem(SIGNED_OUT, '1')
+    signedOut.set()
     setAccessToken(null)
     setSession({ status: 'anonymous', reason: 'signedOut' })
   }, [])
