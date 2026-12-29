@@ -83,7 +83,7 @@ describe('Danh mục', () => {
   it('sửa giữ nguyên màu đang có kể cả màu ngoài bảng', async () => {
     items[0].color = '#123456'
     await open()
-    fireEvent.click(within(card('Công việc')).getByRole('button', { name: 'Sửa' }))
+    fireEvent.click(within(card('Công việc')).getByRole('button', { name: 'Sửa danh mục Công việc' }))
     fill('Việc')
     save()
     await screen.findByText('Đã lưu danh mục.')
@@ -92,7 +92,7 @@ describe('Danh mục', () => {
 
   it('xóa phải xác nhận và nói rõ tài liệu không mất', async () => {
     await open()
-    fireEvent.click(within(card('Công việc')).getByRole('button', { name: 'Xóa' }))
+    fireEvent.click(within(card('Công việc')).getByRole('button', { name: 'Xóa danh mục Công việc' }))
     expect(dialog().textContent).toContain('2 tài liệu sẽ chuyển về “Chưa phân loại”')
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Xóa danh mục' }))
     await screen.findByText('Đã xóa danh mục.')

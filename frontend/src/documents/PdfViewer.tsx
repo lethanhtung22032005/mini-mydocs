@@ -179,6 +179,7 @@ function PageInput({ page, pages, onPage }: { page: number; pages: number; onPag
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (!pages) return // file chưa mở xong, chưa biết có bao nhiêu trang
     const wanted = Math.min(pages, Math.max(1, Math.trunc(Number(value)) || page))
     setValue(String(wanted))
     onPage(wanted)
