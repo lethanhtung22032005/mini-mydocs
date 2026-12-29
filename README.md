@@ -7,7 +7,7 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 
 ![Hỏi về hợp đồng thuê nhà, bấm nguồn, trang PDF mở ra và tô sáng điều khoản](docs/images/hoi-dap.gif)
 
-*Quay từ ứng dụng thật với tài liệu mẫu trong `deploy/demo/`.*
+*Quay từ ứng dụng thật với tài liệu mẫu trong `deploy/demo/`.* **[Xem video demo 2 phút](https://youtu.be/weEs8n5SF5Q)**
 
 | Tóm tắt có số trang | Tìm theo nội dung |
 |---|---|
