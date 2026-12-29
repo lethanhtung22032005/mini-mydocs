@@ -37,8 +37,8 @@ Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập tr�
 | Phần | Kết quả |
 |---|---|
 | Test backend (MySQL thật qua Testcontainers, LibreOffice thật) | 476/476, không bỏ qua test nào |
-| Test frontend, lint, build | 188/188, sạch |
-| Postman trên máy chủ thật | 49 request, 51 kiểm tra, 0 lỗi (chạy trước lần sửa đoạn trích cuối) |
+| Test frontend, lint, build | 203/203, sạch |
+| Postman trên máy chủ thật | 49 request, 51 kiểm tra, 0 lỗi (chạy lại sau khi nâng Tomcat, Jackson) |
 | Checklist E2E trên Chromium: 14 luồng, gồm hai tài khoản, tag, yêu thích | Đạt |
 | 8 trang ở màn hình 360px không tràn ngang | Đạt |
 | Tóm tắt, hỏi đáp, tìm kiếm với Gemini thật (`gemini-3.5-flash-lite`) | Chạy đúng trên 2 tài liệu mẫu |
