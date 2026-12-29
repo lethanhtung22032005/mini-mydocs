@@ -40,8 +40,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ChatService {
     private static final int HISTORY_MESSAGES = 6;
     private static final int EXCERPT_CHARS = 300;
-    /** Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. */
-    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s++(?!\\[)|\\n(?!\\s*\\[)");
+    /**
+     * Ký hiệu nguồn có thể đứng sau dấu chấm ("... 30 ngày. [1]") nên không cắt trước dấu ngoặc. Tiếng Nhật, Trung không
+     * có dấu cách sau "。" nên cắt ngay sau dấu đó hoặc sau các ký hiệu nguồn đi kèm.
+     */
+    private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?…\\]])\\s++(?!\\[)|(?<!\\n)\\n++(?!\\s*\\[)"
+            + "|(?<=[。！？]|[。！？]\\[[^\\]]{1,9}]|[。！？]\\[[^\\]]{1,9}]\\[[^\\]]{1,9}])(?!\\s*\\[)");
     private static final int TITLE_CHARS = 100;
     /** Ký hiệu nguồn: [1], và cả dạng gộp [1, 2] hay [1-3] mà mô hình thỉnh thoảng viết. */
     private static final Pattern MARKER = Pattern
@@ -343,7 +347,7 @@ public class ChatService {
         var cited = SENTENCES.splitAsStream(answer).filter(s -> s.contains("[" + sourceNo + "]"))
                 .collect(Collectors.joining(" "));
         var withoutMarkers = MARKER.matcher(cited).replaceAll(" "); // số 1 trong [1] không phải từ cần tìm
-        return Excerpts.best(match.content(), question + "\n" + withoutMarkers, EXCERPT_CHARS);
+        return Excerpts.best(match.content(), question, withoutMarkers, EXCERPT_CHARS);
     }
 
     private Document requireReady(long userId, long documentId) {

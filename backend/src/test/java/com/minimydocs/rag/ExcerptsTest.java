@@ -81,6 +81,42 @@ class ExcerptsTest {
         assertThat(Excerpts.best("Quy định chung ở đây. ".repeat(30) + "Tiền cọc hai tháng.", nfd, 300)).contains("Tiền cọc");
     }
 
+    /** Câu dài quá 300 ký tự: câu hỏi khớp phần đầu câu, còn đáp án nằm ở cuối. */
+    @Test
+    void uuTienTuCuaCauTraLoi() {
+        var cau = "Trong trường hợp bên thuê muốn chấm dứt hợp đồng trước hạn thì bên thuê phải thông báo cho bên cho thuê bằng "
+                + "văn bản có chữ ký của người đại diện hợp pháp, gửi qua đường bưu điện hoặc trao tận tay, đồng thời phải "
+                + "thanh toán đủ các khoản còn nợ và bàn giao nhà nguyên trạng, và thời gian báo trước là 30 ngày.";
+        var doan = "Quy định chung ở đây. ".repeat(20) + cau + " Lời kết thúc.".repeat(40);
+        var hoi = "Bên thuê muốn chấm dứt hợp đồng trước hạn phải báo trước bao lâu?";
+        assertThat(Excerpts.best(doan, hoi, "Thời gian báo trước là 30 ngày.", 300)).contains("thời gian báo trước là 30 ngày");
+        // Diễn đạt lại cả câu: con số vẫn phải có mặt
+        assertThat(Excerpts.best(doan, hoi, "Bên thuê phải thông báo bằng văn bản trước 30 ngày.", 300)).contains("30 ngày");
+        assertThat(Excerpts.best(doan, hoi, "", 300)).startsWith("Trong trường hợp");
+    }
+
+    @Test
+    void cuoiDoanSauCauRatDaiVanCoNguCanh() {
+        var doan = "Đầu. " + "các bên thống nhất nội dung về việc sử dụng nhà ".repeat(30) + ". Cọc 6 triệu.";
+        var trich = Excerpts.best(doan, "cọc 6 triệu", 300);
+        assertThat(trich).endsWith("Cọc 6 triệu.");
+        assertThat(trich.length()).isBetween(150, 300);
+    }
+
+    @Test
+    void khongCatDoiSo() {
+        for (int k = 0; k < 30; k++) {
+            var doan = "x".repeat(k) + " chữ khác".repeat(10) + " đã lập 450.000 đồng kho báu" + " phần đuôi".repeat(60);
+            assertThat(Excerpts.best(doan, "000 đồng kho báu", 60)).doesNotStartWith(".000").doesNotStartWith("000");
+        }
+    }
+
+    @Test
+    void khongBatDauBangDauDongNgoac() {
+        var doan = "「家賃は毎月五日までに支払います。」".repeat(20) + "解約は書面で通知します。" + "水道料金は別です。".repeat(40);
+        assertThat(Excerpts.best(doan, "解約は書面", 60)).startsWith("解約");
+    }
+
     /** Mọi đầu vào: nguyên văn, không quá giới hạn, không xé cặp surrogate. */
     @Test
     void luonLaMotPhanCuaDoan() {

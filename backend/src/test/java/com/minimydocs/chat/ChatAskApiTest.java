@@ -135,6 +135,21 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(body(ask(a, "Late fee?")).path("citations").get(0).path("excerpt").asText()).startsWith("Bên B trả chậm");
     }
 
+    /** Tiếng Nhật không có dấu cách sau "。": câu của nguồn này không được lẫn sang nguồn kia. */
+    @Test
+    void cauTraLoiTiengNhatNhieuNguon() throws Exception {
+        var text = "家賃は毎月五日までに支払います。".repeat(25) + "解約する場合は三十日前までに書面で通知します。"
+                + "水道料金は別に計算します。".repeat(30) + "駐車場は一台です。" + "その他の規定。".repeat(50);
+        when(retrieval.retrieve(anyLong(), anyLong(), any()))
+                .thenReturn(List.of(new Match(1L, documentId, 2, text, 0.9), new Match(2L, documentId, 3, text, 0.8)));
+        geminiTra("解約する場合は三十日前までに書面で通知します。[1]駐車場は一台です。[2]", false, 1, 2);
+
+        var citations = body(ask(a, "Rules?")).path("citations");
+
+        assertThat(citations.get(0).path("excerpt").asText()).startsWith("解約する場合は");
+        assertThat(citations.get(1).path("excerpt").asText()).startsWith("駐車場は一台です。");
+    }
+
     @Test
     void traLoiKemNguonVaLuuLichSu() throws Exception {
         geminiTra("12 tháng [1], xem thêm [2] và [7].", false, 1, 2, 7, 1, 0);

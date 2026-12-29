@@ -18,9 +18,12 @@ public final class Excerpts {
     /** Dấu chấm sau số một, hai chữ số ("Điều 5. Sửa chữa") là đánh số, không phải hết câu. */
     private static final Pattern SENTENCE_END = Pattern.compile("[。！？]|[!?…](?=\\s)|(?<!\\s\\d{1,2})\\.(?=\\s)|\\n");
     /** Câu dài hơn mức này thì xét thêm các điểm bắt đầu giữa câu. */
-    private static final int STEP = 100;
-    /** Bắt đầu giữa câu chỉ đáng khi khớp nhiều hơn hẳn. */
-    private static final double MID_SENTENCE_GAIN = 1.25;
+    private static final int STEP = 25;
+    /** Bắt đầu giữa câu chỉ đáng khi khớp nhiều hơn rõ. */
+    private static final double MID_SENTENCE_GAIN = 1.1;
+
+    /** Câu trả lời quyết định, câu hỏi chỉ phân định khi gần bằng nhau. */
+    private static final double ANSWER_WEIGHT = 10;
 
     private Excerpts() {}
 
@@ -30,20 +33,30 @@ public final class Excerpts {
 
     /** Cửa sổ tối đa {@code max} ký tự chứa nhiều từ và cặp từ của {@code query} nhất; không khớp gì thì lấy phần đầu. */
     public static String best(String content, String query, int max) {
+        return best(content, query, "", max);
+    }
+
+    /** Như trên, nhưng từ của câu trả lời nặng hơn từ của câu hỏi: đoạn trích phải chứa đáp án chứ không chỉ nhắc lại câu hỏi. */
+    public static String best(String content, String question, String answer, int max) {
         if (content.codePointCount(0, content.length()) <= max) return content;
         var words = words(content);
-        var wanted = terms(words(Normalizer.normalize(query, Normalizer.Form.NFC)));
+        var asked = terms(words(Normalizer.normalize(question, Normalizer.Form.NFC)));
+        var answered = terms(words(Normalizer.normalize(answer, Normalizer.Form.NFC)));
         // Từ càng hiếm trong đoạn càng giúp định vị; "đồng", "bên" có ở khắp nơi thì gần như không tính
         Map<String, Integer> frequency = new HashMap<>();
         for (int i = 0; i < words.size(); i++) {
-            for (var term : termsAt(words, i)) if (wanted.contains(term)) frequency.merge(term, 1, Integer::sum);
+            for (var term : termsAt(words, i)) {
+                if (asked.contains(term) || answered.contains(term)) frequency.merge(term, 1, Integer::sum);
+            }
         }
+        Map<String, Double> weights = new HashMap<>();
+        frequency.forEach((term, count) -> weights.put(term, (answered.contains(term) ? ANSWER_WEIGHT : 1) / count));
         var starts = starts(content, words);
         Start best = null;
         double bestScore = 0;
         for (var start : starts) {
             if (!start.sentence()) continue;
-            double score = score(words, start, end(content, start.position(), max), frequency);
+            double score = score(words, start, end(content, start.position(), max), weights);
             // Bằng điểm thì lấy câu muộn hơn, tức sát chỗ cần tìm hơn
             if (score > 0 && score >= bestScore - 1e-9) {
                 best = start;
@@ -53,7 +66,7 @@ public final class Excerpts {
         double needed = bestScore * MID_SENTENCE_GAIN;
         for (var start : starts) {
             if (start.sentence()) continue;
-            double score = score(words, start, end(content, start.position(), max), frequency);
+            double score = score(words, start, end(content, start.position(), max), weights);
             if (score > needed + 1e-9) {
                 best = start;
                 needed = score;
@@ -63,19 +76,24 @@ public final class Excerpts {
         int from = best.position();
         if (end(content, from, max) == content.length()) {
             // Chạm cuối đoạn thì còn chỗ trống: thêm các câu đứng trước làm ngữ cảnh
-            from = starts.stream().filter(Start::sentence).mapToInt(Start::position)
-                    .filter(p -> end(content, p, max) == content.length()).findFirst().orElse(from);
-            from = Math.min(from, best.position());
+            from = Math.min(from, firstReachingEnd(content, starts, true, max));
+            // Câu đứng trước dài quá nên đoạn trích còn cụt: đành bắt đầu giữa câu đó
+            if (content.length() - from < max / 2) from = Math.min(from, firstReachingEnd(content, starts, false, max));
         }
         return content.substring(from, end(content, from, max)).stripTrailing();
     }
 
-    private static double score(List<Word> words, Start start, int to, Map<String, Integer> frequency) {
+    private static int firstReachingEnd(String content, List<Start> starts, boolean sentenceOnly, int max) {
+        return starts.stream().filter(s -> s.sentence() || !sentenceOnly).mapToInt(Start::position)
+                .filter(p -> end(content, p, max) == content.length()).findFirst().orElse(content.length());
+    }
+
+    private static double score(List<Word> words, Start start, int to, Map<String, Double> weights) {
         double score = 0;
         Set<String> seen = new HashSet<>();
         for (int i = start.word(); i < words.size() && words.get(i).end() <= to; i++) {
             for (var term : termsAt(words, i)) {
-                if (frequency.containsKey(term) && seen.add(term)) score += 1.0 / frequency.get(term);
+                if (weights.containsKey(term) && seen.add(term)) score += weights.get(term);
             }
         }
         return score;
@@ -95,7 +113,10 @@ public final class Excerpts {
             boolean sentence = i == 0 || SENTENCE_END.matcher(content).region(words.get(i - 1).end(), from)
                     .useTransparentBounds(true).find();
             if (sentence || from - last >= STEP) {
-                result.add(new Start(i, i == 0 ? 0 : withPrefix(content, from), sentence));
+                int position = i == 0 ? 0 : withPrefix(content, from);
+                // "450.000": không bắt đầu ở giữa một số
+                if (!sentence && position < from && Character.isDigit(content.codePointBefore(position))) continue;
+                result.add(new Start(i, position, sentence));
                 last = from;
             }
         }
@@ -110,7 +131,15 @@ public final class Excerpts {
                     || Character.getType(before) == Character.NON_SPACING_MARK || "。！？".indexOf(before) >= 0) break;
             from -= Character.charCount(before);
         }
+        // Dấu đóng ("」", ")") thuộc về câu trước
+        while (from < content.length() && isClosing(content.codePointAt(from))) {
+            from += Character.charCount(content.codePointAt(from));
+        }
         return from;
+    }
+
+    private static boolean isClosing(int c) {
+        return Character.getType(c) == Character.END_PUNCTUATION || Character.getType(c) == Character.FINAL_QUOTE_PUNCTUATION;
     }
 
     private static List<Word> words(String text) {
