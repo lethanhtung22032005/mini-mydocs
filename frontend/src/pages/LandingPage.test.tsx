@@ -1,0 +1,32 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { LandingPage } from './LandingPage'
+
+beforeEach(() => {
+  render(
+    <MemoryRouter>
+      <LandingPage />
+    </MemoryRouter>,
+  )
+})
+afterEach(cleanup)
+
+it('nút Tạm dừng làm đứng hiệu ứng, bấm lại thì chạy tiếp', () => {
+  const stage = document.querySelector('.scan')!
+  expect(stage.hasAttribute('data-paused')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }))
+  expect(stage.hasAttribute('data-paused')).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Chạy tiếp' }))
+  expect(stage.hasAttribute('data-paused')).toBe(false)
+})
+
+it('trình đọc màn hình bỏ qua các trang đang chạy, chỉ nghe một câu mô tả', () => {
+  expect(document.querySelector('.scan')!.getAttribute('aria-hidden')).toBe('true')
+  expect(screen.getByText(/Hình minh họa: trang PDF và Word đi qua một vạch quét/)).toBeTruthy()
+})
+
+it('nói rõ loại tệp nhận được và chưa đọc được ảnh', () => {
+  expect(screen.getByText(/PDF có lớp chữ, \.docx và \.doc/).textContent).toContain('20 MB')
+  expect(screen.getByText(/Chưa đọc được ảnh và PDF scan/)).toBeTruthy()
+})

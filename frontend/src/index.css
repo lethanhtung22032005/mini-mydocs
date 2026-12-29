@@ -79,3 +79,110 @@ progress::-moz-progress-bar {
   color: transparent;
   border-radius: 2px;
 }
+
+/* Trang giới thiệu: các trang giấy chạy qua một vạch đứng yên, bên trái vạch là chữ đã đọc */
+.scan {
+  --sheet: 300px;
+  --gap: 48px;
+  --round: calc(5 * (var(--sheet) + var(--gap)));
+  position: relative;
+  height: 540px;
+  overflow: hidden;
+  background: linear-gradient(90deg, white 50%, #e0e7ff 50%);
+}
+.scan-half {
+  position: absolute;
+  inset: 0;
+}
+.scan-read {
+  clip-path: inset(0 50% 0 0);
+}
+.scan-paper {
+  clip-path: inset(0 0 0 50%);
+}
+/* Lúc đứng yên, tờ đầu của lượt thứ hai nằm giữa vạch */
+.scan-track {
+  position: absolute;
+  top: 28px;
+  left: calc(50% - var(--round) - var(--sheet) / 2);
+  display: flex;
+  gap: var(--gap);
+  animation: scan 60s linear infinite;
+}
+.scan[data-paused] .scan-track {
+  animation-play-state: paused;
+}
+@keyframes scan {
+  to {
+    transform: translateX(calc(-1 * var(--round)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-track {
+    animation: none;
+  }
+}
+.scan-serif,
+.scan-sheet {
+  font-family: 'Times New Roman', Tinos, 'Liberation Serif', serif;
+}
+.scan-file {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-slate-600);
+}
+.scan-sheet {
+  position: relative;
+  width: var(--sheet);
+  height: 430px;
+  padding: 28px 26px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.scan-title {
+  margin-bottom: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+.scan-part {
+  margin-bottom: 14px;
+}
+.scan-page {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  left: 0;
+  text-align: center;
+}
+.scan-paper .scan-sheet {
+  background: white;
+  box-shadow: 0 10px 24px rgb(49 46 129 / 0.16);
+}
+/* Chữ giữ nguyên vị trí như trên giấy, chỉ mất tờ giấy và có thêm khối đoạn, số trang */
+.scan-read .scan-part {
+  background: #eef2ff;
+  box-shadow: 0 0 0 6px #eef2ff;
+  color: #312e81;
+}
+.scan-read .scan-title {
+  color: #312e81;
+}
+.scan-read .scan-page {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  font: 600 13px/1.5 var(--font-sans);
+  color: white;
+}
+.scan-line {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: var(--color-primary);
+  box-shadow: 0 0 18px 3px rgb(79 70 229 / 0.45);
+}
