@@ -2,6 +2,7 @@ import { isAxiosError } from 'axios'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, onSessionExpired, refreshAccessToken, setAccessToken } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { forgetChats } from '../documents/chatMemory'
 import { AuthContext, type Session, type User } from './context'
 
 const loadUser = async (): Promise<Session> => ({ status: 'signedIn', user: (await api.get<User>('/auth/me')).data })
@@ -66,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isAxiosError(error) || error.response?.status !== 401) throw error
     })
     signedOut.set()
+    forgetChats()
     setAccessToken(null)
     setSession({ status: 'anonymous', reason: 'signedOut' })
   }, [])

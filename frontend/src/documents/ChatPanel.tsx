@@ -1,5 +1,14 @@
 import { Bot, FileText, SendHorizontal, Square } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
 import { isAxiosError } from 'axios'
@@ -7,7 +16,7 @@ import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { postStream } from '../api/stream'
 import { ErrorState, Loading } from '../components/states'
-import { chosen } from './chatMemory'
+import { chosen, failed, partials, questions, stops, unsure } from './chatMemory'
 import type { Chat, Citation, Message } from './chatTypes'
 import { inFlight } from './inFlight'
 import { SessionBar } from './SessionBar'
@@ -15,13 +24,9 @@ import { SessionBar } from './SessionBar'
 const MAX = 1000
 const RECHECK_MS = 2500
 const asking = inFlight<Message>()
-const questions = new Map<number, string>() // câu đang chờ trả lời, theo tài liệu
-// Phần trả lời đã nhận, nút dừng và nơi đang nghe: cũng nằm ngoài component
-const partials = new Map<number, string>()
-const stops = new Map<number, AbortController>()
 const listeners = new Map<number, (text: string) => void>()
-// Dừng hoặc đứt dòng: máy chủ có thể đã lưu. Giữ câu hỏi và mã tin nhắn mới nhất lúc gửi để đối chiếu
-const unsure = new Map<number, { question: string; after: number }>()
+/** Cách đáy không quá mức này thì coi là đang theo dõi câu trả lời, chữ mới đến thì cuộn theo. */
+const NEAR_END = 40
 
 /** Phiên đang xem; chưa chọn hoặc phiên đã bị xóa thì lấy phiên dùng gần nhất. */
 async function loadChat(documentId: number): Promise<Chat> {
@@ -51,8 +56,6 @@ function wasSaved(documentId: number, chat: Chat) {
   }
   return found ? pending!.question : undefined
 }
-// Câu bị lỗi, giữ ngoài component để rời trang rồi quay lại vẫn còn
-const failed = new Map<number, { question: string; message: string }>()
 
 /** Ảnh và liên kết trong câu trả lời có thể do tài liệu cài vào để gửi dữ liệu ra ngoài: không hiển thị. */
 const SAFE = { disallowedElements: ['img', 'a'], unwrapDisallowed: true }
@@ -77,7 +80,11 @@ export function ChatPanel(props: Props) {
   const [waiting, setWaiting] = useState(() => (asking.get(documentId) ? questions.get(documentId) : undefined))
   const [failure, setFailure] = useState(() => failed.get(documentId))
   const [partial, setPartial] = useState(() => partials.get(documentId) ?? '')
+  const [answered, setAnswered] = useState(false) // cho trình đọc màn hình
   const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const following = useRef(true)
+  const draft = useRef('')
   const alive = useRef(true)
   const [switching, setSwitching] = useState(false)
   const removed = useRef(new Set<number>()) // phiên vừa xóa: lần đọc về muộn không được dựng lại
@@ -143,8 +150,13 @@ export function ChatPanel(props: Props) {
             return { ...c, messages: [...c.messages, mine, reply] }
           })
           setWaiting(undefined)
+          setAnswered(true)
         },
         () => {
+          // Bấm Dừng khi đang gõ câu khác: ô nhập không nhận lại được nên để ở nút Gửi lại
+          if (unsure.has(documentId) && !failed.has(documentId) && draft.current.trim()) {
+            failed.set(documentId, { question: asked, message: `Đã dừng câu “${asked}”.` })
+          }
           setFailure(failed.get(documentId))
           setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
           setWaiting(undefined)
@@ -168,7 +180,11 @@ export function ChatPanel(props: Props) {
   }, [documentId, follow])
 
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'nearest' })
+    draft.current = question
+  }, [question])
+
+  useEffect(() => {
+    if (following.current) end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [chat?.messages.length, waiting, partial])
 
   const count = chat?.messages.length
@@ -184,6 +200,8 @@ export function ChatPanel(props: Props) {
     failed.delete(documentId)
     unsure.delete(documentId)
     const after = Math.max(0, ...chat.messages.map((m) => m.messageId))
+    following.current = true
+    setAnswered(false)
     setFailure(undefined)
     setQuestion((draft) => (draft.trim() === asked ? '' : draft))
     setWaiting(asked)
@@ -200,6 +218,7 @@ export function ChatPanel(props: Props) {
     const request = asking.start(documentId, () =>
       postStream<Message>(url, { question: asked }, stop.signal, (delta) => show((received += delta)))
         .catch((e: unknown) => {
+          if (stops.get(documentId) !== stop) throw e // đã đăng xuất
           // tự bấm Dừng thì không phải lỗi
           if (!stop.signal.aborted) failed.set(documentId, { question: asked, message: errorMessage(e) })
           unsure.set(documentId, { question: asked, after })
@@ -220,6 +239,11 @@ export function ChatPanel(props: Props) {
   function send(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
     if (canSend) ask(text)
+  }
+
+  /** Nút Gửi và Dừng thay nhau nên focus sẽ rơi mất; bấm bằng bàn phím (detail 0) thì đưa về ô nhập. */
+  function refocus(event: MouseEvent) {
+    if (event.detail === 0) box.current?.focus()
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -265,7 +289,18 @@ export function ChatPanel(props: Props) {
           }}
         />
       )}
-      <div className={`space-y-4 overflow-y-auto ${fill ? 'min-h-0 flex-1 px-4 py-5 lg:px-6' : 'max-h-[55vh] py-1'}`}>
+      <p aria-live="polite" className="sr-only">
+        {answered && 'Đã có câu trả lời.'}
+      </p>
+      <div
+        role="log"
+        aria-label="Nội dung hỏi đáp"
+        aria-live="off" // chữ đến từng mẩu, đọc theo thì rối; có câu báo riêng khi xong
+        onScroll={({ currentTarget: log }) => {
+          following.current = log.scrollHeight - log.scrollTop - log.clientHeight <= NEAR_END
+        }}
+        className={`space-y-4 overflow-y-auto ${fill ? 'min-h-0 flex-1 px-4 py-5 lg:px-6' : 'max-h-[55vh] py-1'}`}
+      >
         {chat.messages.length === 0 && waiting === undefined && (
           <p className={`text-slate-500 ${fill ? 'py-16 text-center' : ''}`}>
             Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'tài liệu trong phạm vi của phiên'}.
@@ -315,6 +350,7 @@ export function ChatPanel(props: Props) {
       <form onSubmit={send} className={fill ? 'border-t border-slate-200 p-3 lg:p-4' : ''}>
         <div className="rounded-xl border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
           <textarea
+            ref={box}
             aria-label="Câu hỏi"
             rows={2}
             value={question}
@@ -338,7 +374,10 @@ export function ChatPanel(props: Props) {
                   disabled={!canSend}
                   className="btn-primary gap-1.5 px-3 py-1.5 text-sm disabled:cursor-not-allowed"
                   // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
-                  onClick={(e) => e.detail > 1 && e.preventDefault()}
+                  onClick={(e) => {
+                    if (e.detail > 1) e.preventDefault()
+                    refocus(e)
+                  }}
                 >
                   Gửi
                   <SendHorizontal className="size-4" aria-hidden />
@@ -350,7 +389,10 @@ export function ChatPanel(props: Props) {
                   type="button"
                   aria-label="Dừng"
                   className="btn-secondary gap-1.5 px-3 py-1.5 text-sm"
-                  onClick={(e) => e.detail < 2 && stops.get(documentId)?.abort()}
+                  onClick={(e) => {
+                    if (e.detail < 2) stops.get(documentId)?.abort()
+                    refocus(e)
+                  }}
                 >
                   <Square className="size-3.5" aria-hidden />
                   Dừng
