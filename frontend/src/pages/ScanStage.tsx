@@ -6,7 +6,7 @@ type Sheet = { file: string; page: number; title?: string; parts: [heading: stri
 const CONTRACT = 'Hợp đồng thuê nhà.docx'
 const DATABASE = 'Nhập môn cơ sở dữ liệu.pdf'
 
-/** Trích nguyên văn từ hai tài liệu mẫu trong deploy/demo, đúng số trang thật. Tờ đầu là tờ nằm dưới vạch khi mở trang. */
+/** Trích (có lược bớt) từ hai tài liệu mẫu trong deploy/demo, đúng số trang thật. Tờ đầu là tờ nằm dưới vạch khi mở trang. */
 const SHEETS: Sheet[] = [
   {
     file: CONTRACT,
@@ -75,8 +75,8 @@ const SHEETS: Sheet[] = [
   },
 ]
 
-// Ba lượt giống nhau: chạy hết một lượt thì quay về đầu mà không thấy chỗ nối
-const LOOP = [0, 1, 2].flatMap((round) =>
+// Các lượt giống nhau: chạy hết một lượt thì quay về đầu mà không thấy chỗ nối
+const LOOP = [0, 1, 2, 3].flatMap((round) =>
   SHEETS.map((sheet) => ({ ...sheet, key: `${round}-${sheet.file}-${sheet.page}` })),
 )
 

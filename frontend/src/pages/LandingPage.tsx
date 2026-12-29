@@ -6,10 +6,10 @@ import { ScanStage } from './ScanStage'
 const SOURCE_CODE = 'https://github.com/lethanhtung22032005/mini-mydocs'
 
 const FEATURES = [
-  ['Tóm tắt', 'Rút ý chính của cả tài liệu hoặc một khoảng trang, mỗi ý ghi rõ lấy từ trang nào.'],
+  ['Tóm tắt', 'Rút ý chính của cả tài liệu hoặc một khoảng trang, kèm số trang để mở lại đúng chỗ.'],
   ['Hỏi đáp có nguồn', 'Hỏi một tài liệu, một danh mục hoặc cả thư viện. Bấm vào nguồn để mở đúng trang.'],
   ['Tìm theo ý nghĩa', 'Gõ điều bạn nhớ mang máng, không cần đúng từng chữ trong tài liệu.'],
-  ['Wiki', 'Mỗi tài liệu thành một trang ghi chú có mục lục, tải về được dưới dạng Markdown.'],
+  ['Wiki', 'Mỗi tài liệu thành một trang ghi chú, có mục lục chung, tải về được dưới dạng Markdown.'],
 ] as const
 
 /** Trang chủ cho người chưa đăng nhập (FR-UI-06). */
@@ -106,7 +106,10 @@ export function LandingPage() {
       <footer className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-slate-600 sm:px-6 lg:grid-cols-[1fr_auto]">
         <div className="max-w-2xl space-y-1">
           <p>Nhận PDF có lớp chữ, .docx và .doc, mỗi tệp tối đa 20 MB và 300 trang. Chưa đọc được ảnh và PDF scan.</p>
-          <p>Chữ trong tài liệu và câu hỏi được gửi tới Google Gemini để tạo câu trả lời. Tệp gốc thì không.</p>
+          <p>
+            Chữ trong tài liệu được gửi tới Google Gemini ngay khi tài liệu được xử lý, và khi bạn tóm tắt, hỏi đáp, tìm
+            kiếm hoặc tạo wiki. Tệp gốc thì không.
+          </p>
         </div>
         <a href={SOURCE_CODE} target="_blank" rel="noreferrer" className="font-semibold text-primary">
           Mã nguồn trên GitHub

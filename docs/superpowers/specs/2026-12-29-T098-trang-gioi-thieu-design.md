@@ -27,6 +27,8 @@ trong vài giây: hỏi tài liệu của mình và biết câu trả lời nằ
 ## Hành vi
 - `/` khi chưa có phiên: hiện trang này. Đã đăng nhập: Dashboard như cũ.
 - Hết phiên, vừa tự đăng xuất, hoặc mở đường dẫn khác khi chưa đăng nhập: vẫn tới Đăng nhập như cũ (FR-UI-02).
+- Hết phiên từ trước rồi mới mở lại `/` (không còn biết là hết hạn): hiện trang này. Đường dẫn không tồn tại: về `/`, nên cũng hiện trang này.
+- Máy chủ không trả lời: `/` báo lỗi kết nối và nút Thử lại như các trang khác, vì chưa biết người mở có đang đăng nhập hay không.
 - Hiệu ứng làm bằng CSS, có nút Tạm dừng. Máy bật giảm chuyển động thì đứng yên ở khung hình thấy rõ cả hai bên.
 - Phần chuyển động ẩn với trình đọc màn hình, có một câu mô tả thay thế.
 - Dùng được ở 360px, không tràn ngang.

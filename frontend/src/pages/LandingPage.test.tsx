@@ -30,3 +30,11 @@ it('nói rõ loại tệp nhận được và chưa đọc được ảnh', () =
   expect(screen.getByText(/PDF có lớp chữ, \.docx và \.doc/).textContent).toContain('20 MB')
   expect(screen.getByText(/Chưa đọc được ảnh và PDF scan/)).toBeTruthy()
 })
+
+it('nói rõ chữ trong tài liệu được gửi tới Gemini ngay khi xử lý, không chỉ khi hỏi', () => {
+  expect(screen.getByText(/gửi tới Google Gemini/).textContent).toContain('ngay khi tài liệu được xử lý')
+})
+
+it('đủ bốn lượt trang giấy để màn hình siêu rộng không hở ở cuối vòng', () => {
+  expect(document.querySelectorAll('.scan-paper .scan-sheet').length).toBe(20)
+})
