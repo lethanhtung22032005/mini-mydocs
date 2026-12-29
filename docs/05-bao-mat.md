@@ -17,10 +17,14 @@
 - Spring Framework 6.2.19, Spring Security 6.5.11 và Spring Boot 3.5.16 là bản mới nhất của nhánh này trên Maven Central (29/12/2026); một số lỗ hổng mới chỉ có bản vá ở Spring 7 (xem mục dưới).
 
 ## Quét thư viện (29/12/2026)
-Quét 170 thư viện Java bằng OSV và frontend bằng `npm audit` (0 lỗ hổng).
+Quét 169 thư viện Java (compile, runtime) bằng OSV và frontend bằng `npm audit` (0 lỗ hổng). Quét lại sau khi nâng: các thư viện đã nâng không còn lỗ hổng nào trong OSV.
 
 - **Đã vá** bằng cách đặt phiên bản trong `backend/pom.xml`: Tomcat 10.1.63, Jackson 2.21.10, Log4j 2.25.6, commons-lang3 3.18.0, Guava 33.7.2-android.
-- **Chưa có bản vá cho Spring Boot 3.5**, chỉ có ở Spring 7 (Spring Boot 4): các lỗ hổng SSE của router function, `XsltView`, bộ nối Jetty, `EndpointRequest`, `ELRequestMatcher`. Rà mã nguồn thì app không dùng những phần này. Còn lại chưa phân tích kỹ mức ảnh hưởng: so sánh không cố định thời gian trong Spring Security, danh sách phình khi gán tham số, `EscapedErrors`, và hai lỗi treo của Reactor (`bufferTimeout`, `windowTimeout`).
+- **Chưa có bản vá công khai cho Spring Boot 3.5**, chỉ có ở Spring 7 (Spring Boot 4). Đã đối chiếu từng mục với mã nguồn, chưa thấy đường nào chạm tới app:
+  - SSE của router function và của view fragment, `XsltView`, bộ nối Jetty, `EndpointRequest`/`PathRequest`, `ELRequestMatcher`, `EscapedErrors`: app không dùng. Dòng chat dùng `SseEmitter`, chữ gửi đi được mã hóa JSON.
+  - Danh sách phình khi gán tham số: cần gán tham số request vào đối tượng. Mọi controller chỉ nhận từng tham số rời hoặc body JSON, không có `@ModelAttribute`. **Thêm endpoint kiểu đó thì phải xem lại mục này.**
+  - So sánh không cố định thời gian trong Spring Security: app chỉ dùng BCrypt và kiểm tra JWT, không dùng CSRF token, remember-me hay Basic.
+  - Hai lỗi treo của Reactor (`bufferTimeout`, `windowTimeout`): không có lời gọi nào trong app, cũng không có trong 168 thư viện còn lại.
 - `mcp-core` 0.18.3 đi kèm Spring AI: app không mở máy chủ MCP.
 
 Khi Spring AI và Spring Boot 4 đủ ổn định thì nên nâng cả hai. File PDF gửi về trình duyệt kèm `Content-Security-Policy: sandbox`.
