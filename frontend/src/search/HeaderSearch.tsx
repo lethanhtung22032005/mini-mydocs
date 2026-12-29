@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useT } from '../i18n/i18n'
 
 export const MAX_QUERY = 500
 
@@ -14,6 +15,7 @@ export function HeaderSearch() {
 }
 
 function Box({ initial }: { initial: string }) {
+  const t = useT()
   const [value, setValue] = useState(initial)
   const navigate = useNavigate()
   const submit = (event: FormEvent) => {
@@ -29,8 +31,8 @@ function Box({ initial }: { initial: string }) {
       />
       <input
         type="search"
-        aria-label="Tìm kiếm thông minh"
-        placeholder="Tìm theo nội dung tài liệu…"
+        aria-label={t('Tìm kiếm thông minh')}
+        placeholder={t('Tìm theo nội dung tài liệu…')}
         maxLength={MAX_QUERY}
         value={value}
         onChange={(e) => setValue(e.target.value)}

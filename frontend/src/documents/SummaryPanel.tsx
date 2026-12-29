@@ -1,24 +1,25 @@
 import { FileDown, Printer, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
-import { apiError, errorMessage } from '../api/errors'
+import { apiError, detailMessage, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
 import { downloadMarkdown, printSummary, removePrintSheet } from './exportSummary'
 import { inFlight } from './inFlight'
 import type { Summary } from './summaryTypes'
+import { locale, msg, translate, useT, type Message } from '../i18n/i18n'
 
 type Style = 'KEY_POINTS' | 'BRIEF' | 'DETAILED' | 'QUIZ'
 type Variant = { style: Style; pageFrom: number; pageTo: number }
 
-const STYLES: Record<Style, string> = {
-  KEY_POINTS: 'Ý chính',
-  BRIEF: 'Ngắn',
-  DETAILED: 'Chi tiết',
-  QUIZ: 'Câu hỏi ôn tập',
+const STYLES: Record<Style, Message> = {
+  KEY_POINTS: msg('Ý chính'),
+  BRIEF: msg('Ngắn'),
+  DETAILED: msg('Chi tiết'),
+  QUIZ: msg('Câu hỏi ôn tập'),
 }
 
 const label = ({ style, pageFrom, pageTo }: Variant) =>
-  STYLES[style] + (pageFrom ? ` · trang ${pageFrom}–${pageTo}` : '')
+  translate(STYLES[style]) + (pageFrom ? ` · ${translate('trang {pages}', { pages: `${pageFrom}–${pageTo}` })}` : '')
 
 const generating = inFlight<Summary, string>()
 
@@ -26,6 +27,7 @@ type Props = { documentId: number; title: string; onPage: (page: number) => void
 
 /** Chọn kiểu và khoảng trang (FR-SUM-08); mỗi lựa chọn là một bản lưu riêng. */
 export function SummaryPanel({ documentId, title, onPage }: Props) {
+  const t = useT()
   const [style, setStyle] = useState<Style>('KEY_POINTS')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -55,22 +57,22 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <select
-          aria-label="Kiểu tóm tắt"
+          aria-label={t('Kiểu tóm tắt')}
           value={style}
           onChange={(e) => setStyle(e.target.value as Style)}
           className="rounded-lg border border-slate-300 bg-surface px-2 py-1.5"
         >
           {Object.entries(STYLES).map(([value, name]) => (
             <option key={value} value={value}>
-              {name}
+              {t(name)}
             </option>
           ))}
         </select>
         <input
           type="number"
           min={1}
-          aria-label="Từ trang"
-          placeholder="Từ trang"
+          aria-label={t('Từ trang')}
+          placeholder={t('Từ trang')}
           className={page}
           value={from}
           onChange={(e) => setFrom(e.target.value)}
@@ -78,15 +80,15 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
         <input
           type="number"
           min={1}
-          aria-label="Đến trang"
-          placeholder="Đến trang"
+          aria-label={t('Đến trang')}
+          placeholder={t('Đến trang')}
           className={page}
           value={to}
           onChange={(e) => setTo(e.target.value)}
         />
       </div>
       {saved.length > 0 && (
-        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Bản đã lưu">
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label={t('Bản đã lưu')}>
           {saved.map((v) => (
             <li key={label(v)}>
               <button
@@ -115,7 +117,7 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
         />
       ) : (
         <p className="text-slate-500">
-          Nhập cả hai ô bằng số nguyên, trang đầu không lớn hơn trang cuối (bỏ trống là cả tài liệu).
+          {t('Nhập cả hai ô bằng số nguyên, trang đầu không lớn hơn trang cuối (bỏ trống là cả tài liệu).')}
         </p>
       )}
     </div>
@@ -130,6 +132,7 @@ function SummaryView({
   onPage,
   onSaved,
 }: Props & { variant: Variant; onSaved: () => void }) {
+  const t = useT()
   const { style, pageFrom, pageTo } = variant
   const key = `${documentId}:${style}:${pageFrom}:${pageTo}`
   const [summary, setSummary] = useState<Summary | null>() // undefined: đang tải, null: chưa có
@@ -167,7 +170,7 @@ function SummaryView({
           onSaved()
         },
         (e: unknown) => {
-          setError(apiError(e).details?.pageFrom ?? errorMessage(e)) // bản cũ, nếu có, vẫn giữ nguyên
+          setError(detailMessage(e, 'pageFrom')) // bản cũ, nếu có, vẫn giữ nguyên
           setBusy(false)
         },
       )
@@ -203,11 +206,11 @@ function SummaryView({
   return (
     <div className="space-y-3">
       {error && <p className="notice-error">{error}</p>}
-      {busy && <Loading label="Đang tóm tắt, tài liệu dài có thể mất vài phút…" />}
+      {busy && <Loading label={t('Đang tóm tắt, tài liệu dài có thể mất vài phút…')} />}
       {summary ? (
         <>
           <p className="leading-relaxed">{summary.overview}</p>
-          <h3 className="font-bold">{style === 'QUIZ' ? 'Câu hỏi' : 'Ý chính'}</h3>
+          <h3 className="font-bold">{style === 'QUIZ' ? t('Câu hỏi') : t('Ý chính')}</h3>
           <ul className="list-disc space-y-2 pl-5">
             {summary.keyPoints.map(({ point, pages, answer }, i) => (
               <li key={i}>
@@ -219,19 +222,20 @@ function SummaryView({
                     onClick={() => onPage(page)}
                     className="mr-1 cursor-pointer rounded bg-indigo-50 px-1.5 text-xs font-medium text-link"
                   >
-                    Trang {page}
+                    {' '}
+                    {t('Trang {page}', { page })}
                   </button>
                 ))}
                 {answer && (
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-link">Đáp án</summary>
+                    <summary className="cursor-pointer text-link">{t('Đáp án')}</summary>
                     <p className="mt-1">{answer}</p>
                   </details>
                 )}
               </li>
             ))}
           </ul>
-          <ul className="flex flex-wrap gap-1.5" aria-label="Từ khóa">
+          <ul className="flex flex-wrap gap-1.5" aria-label={t('Từ khóa')}>
             {summary.keywords.map((keyword, i) => (
               <li key={i} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
                 {keyword}
@@ -241,8 +245,8 @@ function SummaryView({
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ['Tải Markdown', FileDown, downloadMarkdown],
-                ['Xuất PDF', Printer, printSummary],
+                [t('Tải Markdown'), FileDown, downloadMarkdown],
+                [t('Xuất PDF'), Printer, printSummary],
               ] as const
             ).map(([name, Icon, save]) => (
               <button
@@ -256,20 +260,22 @@ function SummaryView({
               </button>
             ))}
           </div>
-          <p className="text-xs text-slate-500">Tạo lúc {new Date(summary.createdAt).toLocaleString('vi-VN')}</p>
+          <p className="text-xs text-slate-500">
+            {t('Tạo lúc {time}', { time: new Date(summary.createdAt).toLocaleString(locale()) })}
+          </p>
         </>
       ) : (
         !busy && (
           <p className="text-slate-500">
             {style === 'KEY_POINTS' && !pageFrom
-              ? 'Chưa có bản tóm tắt cho tài liệu này.'
-              : 'Chưa có bản tóm tắt cho kiểu và khoảng trang đang chọn.'}
+              ? t('Chưa có bản tóm tắt cho tài liệu này.')
+              : t('Chưa có bản tóm tắt cho kiểu và khoảng trang đang chọn.')}
           </p>
         )
       )}
       <button type="button" disabled={busy} onClick={generate} className="btn-primary gap-2">
         <Sparkles className="size-4" aria-hidden />
-        {summary ? 'Tạo lại' : 'Tạo tóm tắt'}
+        {summary ? t('Tạo lại') : t('Tạo tóm tắt')}
       </button>
     </div>
   )

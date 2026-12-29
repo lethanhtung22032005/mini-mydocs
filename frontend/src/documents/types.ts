@@ -1,3 +1,4 @@
+import { msg, type Message } from '../i18n/i18n'
 export type Status = 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED'
 
 export type Category = { id: number; name: string; color: string }
@@ -21,11 +22,11 @@ export type Doc = {
 
 export type DocPage = { items: Doc[]; page: number; size: number; totalItems: number; totalPages: number }
 
-export const STATUS_LABELS: Record<Status, string> = {
-  UPLOADED: 'Đã tải lên',
-  PROCESSING: 'Đang xử lý',
-  READY: 'Sẵn sàng',
-  FAILED: 'Lỗi',
+export const STATUS_LABELS: Record<Status, Message> = {
+  UPLOADED: msg('Đã tải lên'),
+  PROCESSING: msg('Đang xử lý'),
+  READY: msg('Sẵn sàng'),
+  FAILED: msg('Lỗi'),
 }
 
 export const formatSize = (bytes: number) =>

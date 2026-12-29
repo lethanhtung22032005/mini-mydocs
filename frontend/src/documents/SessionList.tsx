@@ -1,5 +1,6 @@
 import { FileText, Library, Plus } from 'lucide-react'
 import { groupByDay, scopeLabel, shortTime, type SessionInfo } from './chatSessions'
+import { useT } from '../i18n/i18n'
 
 type Props = {
   sessions: SessionInfo[]
@@ -11,16 +12,19 @@ type Props = {
 
 /** Cột trái trang AI Chat: nút tạo phiên và mọi phiên của người dùng (FR-CHAT-10). */
 export function SessionList({ sessions, titles, selected, onSelect, onNew }: Props) {
+  const t = useT()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-slate-200 p-3">
         <button type="button" className="btn-primary w-full gap-2" onClick={onNew}>
           <Plus className="size-4" aria-hidden />
-          Cuộc trò chuyện mới
+          {t('Cuộc trò chuyện mới')}
         </button>
       </div>
-      <nav aria-label="Phiên chat" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        {sessions.length === 0 && <p className="px-2 py-6 text-center text-sm text-slate-500">Chưa có phiên nào.</p>}
+      <nav aria-label={t('Phiên chat')} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {sessions.length === 0 && (
+          <p className="px-2 py-6 text-center text-sm text-slate-500">{t('Chưa có phiên nào.')}</p>
+        )}
         {groupByDay(sessions).map(([group, list]) => (
           <section key={group}>
             <h2 className="mb-1 px-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{group}</h2>
@@ -39,7 +43,7 @@ export function SessionList({ sessions, titles, selected, onSelect, onNew }: Pro
                       }`}
                     >
                       <span className={`block truncate text-sm font-medium ${active ? 'text-link' : ''}`}>
-                        {s.title ?? 'Phiên mới'}
+                        {s.title ?? t('Phiên mới')}
                       </span>
                       <span className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
                         <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5">

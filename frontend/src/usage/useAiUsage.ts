@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { locale } from '../i18n/i18n'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 
@@ -10,7 +11,7 @@ export type AiUsage = {
   days: UsageDay[]
 }
 
-export const number = (value: number) => value.toLocaleString('vi-VN')
+export const number = (value: number) => value.toLocaleString(locale())
 export const sum = (days: UsageDay[], value: (day: UsageDay) => number) =>
   days.reduce((total, day) => total + value(day), 0)
 

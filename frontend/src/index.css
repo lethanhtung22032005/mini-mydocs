@@ -57,7 +57,9 @@
   --color-emerald-300: light-dark(#5ee9b5, #226a58);
   --color-emerald-700: light-dark(#007a55, #6fdc93);
   --color-emerald-900: light-dark(#004f3b, #b6f5cb);
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Inter không có chữ Nhật: chọn sẵn font Nhật để máy không lấy nhầm font Trung cho chữ Hán */
+  --font-sans:
+    'Inter Variable', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Theo máy, trừ khi người dùng đã chọn. Bản in luôn sáng. */
@@ -78,6 +80,11 @@
 
 body {
   @apply bg-canvas font-sans text-slate-900;
+}
+
+/* Tiếng Nhật không có dấu cách: ngắt dòng theo cụm từ, trình duyệt chưa hỗ trợ thì ngắt như thường */
+:lang(ja) :is(h1, h2, h3, button) {
+  word-break: auto-phrase;
 }
 
 /* Thanh tiến độ: thay màu xanh lá/xám mặc định của trình duyệt */

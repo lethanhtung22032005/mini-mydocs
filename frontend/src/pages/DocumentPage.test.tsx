@@ -115,7 +115,7 @@ const open = (path = '/documents/3') =>
 const page = async (text: RegExp) => waitFor(() => expect(screen.getByTestId('page').textContent).toMatch(text))
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const jump = (value: string) => {
-  const input = screen.getByLabelText('Số trang')
+  const input = screen.getByLabelText('Trang đang xem')
   fireEvent.change(input, { target: { value } })
   fireEvent.submit(input.closest('form')!)
 }
@@ -176,7 +176,7 @@ describe('Chi tiết tài liệu', () => {
     expect((screen.getByRole('button', { name: 'Trang sau' }) as HTMLButtonElement).disabled).toBe(true)
     jump('99')
     await page(/trang 5 /)
-    expect((screen.getByLabelText('Số trang') as HTMLInputElement).value).toBe('5')
+    expect((screen.getByLabelText('Trang đang xem') as HTMLInputElement).value).toBe('5')
   })
 
   it('mở đúng trang theo ?page=n, ngoài phạm vi thì về trang 1', async () => {

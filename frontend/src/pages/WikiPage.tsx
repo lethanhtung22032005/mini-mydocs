@@ -7,6 +7,7 @@ import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { useTitle } from '../components/useTitle'
+import { locale, translate, useT } from '../i18n/i18n'
 
 type PageInfo = {
   slug: string
@@ -46,20 +47,26 @@ const COMPONENTS: Components = {
 function finishedNotice(status: Status) {
   if (status.stopped) {
     return {
-      text: 'AI đang bận hoặc đã hết lượt dùng nên wiki dừng giữa chừng. Các tài liệu còn lại sẽ được tạo ở lần cập nhật sau.',
+      text: translate(
+        'AI đang bận hoặc đã hết lượt dùng nên wiki dừng giữa chừng. Các tài liệu còn lại sẽ được tạo ở lần cập nhật sau.',
+      ),
       warn: true,
     }
   }
   if (status.failed > 0) {
-    return { text: `${status.failed} trang chưa tạo được, sẽ thử lại ở lần cập nhật sau.`, warn: true }
+    return {
+      text: translate('{n} trang chưa tạo được, sẽ thử lại ở lần cập nhật sau.', { n: status.failed }),
+      warn: true,
+    }
   }
-  return { text: 'Đã cập nhật wiki.', warn: false }
+  return { text: translate('Đã cập nhật wiki.'), warn: false }
 }
 
-const time = (iso: string) => new Date(iso).toLocaleString('vi-VN')
+const time = (iso: string) => new Date(iso).toLocaleString(locale())
 
 /** Wiki cá nhân do AI viết từ tài liệu (FR-WIKI-04). */
 export function WikiPage() {
+  const t = useT()
   const slug = useParams().slug ?? INDEX
   const toast = useToast()
   const [status, setStatus] = useState<Status>()
@@ -122,7 +129,7 @@ export function WikiPage() {
   }, [slug, version, hasPages])
 
   const shown = page?.slug === slug ? page : undefined
-  useTitle(shown && 'title' in shown ? `Wiki: ${shown.title}` : 'Wiki')
+  useTitle(shown && 'title' in shown ? `Wiki: ${shown.title}` : t('Wiki'))
 
   async function build() {
     setStarting(true)
@@ -158,17 +165,17 @@ export function WikiPage() {
   let body: ReactNode
   if (!hasPages) {
     body = (
-      <Empty title="Wiki chưa có trang nào">
-        <p>Bấm “Cập nhật wiki” để AI viết mỗi tài liệu sẵn sàng thành một trang, kèm mục lục.</p>
+      <Empty title={t('Wiki chưa có trang nào')}>
+        <p>{t('Bấm “Cập nhật wiki” để AI viết mỗi tài liệu sẵn sàng thành một trang, kèm mục lục.')}</p>
       </Empty>
     )
   } else if (!shown) {
     body = <Loading />
   } else if ('missing' in shown) {
     body = (
-      <Empty title="Không tìm thấy trang wiki này.">
+      <Empty title={t('Không tìm thấy trang wiki này.')}>
         <Link to="/wiki" className="font-medium text-link">
-          Về mục lục
+          {t('Về mục lục')}
         </Link>
       </Empty>
     )
@@ -180,14 +187,17 @@ export function WikiPage() {
         {shown.status === 'FAILED' && (
           <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Lần cập nhật gần nhất không tạo được trang này{shown.generatedAt ? '; đang hiện bản cũ' : ''}. Hãy cập nhật
-            wiki lại sau.
+            {shown.generatedAt
+              ? t('Lần cập nhật gần nhất không tạo được trang này; đang hiện bản cũ. Hãy cập nhật wiki lại sau.')
+              : t('Lần cập nhật gần nhất không tạo được trang này. Hãy cập nhật wiki lại sau.')}
           </p>
         )}
         <Markdown disallowedElements={['img']} unwrapDisallowed components={COMPONENTS}>
           {shown.content}
         </Markdown>
-        {shown.generatedAt && <p className="pt-2 text-xs text-slate-500">Tạo lúc {time(shown.generatedAt)}</p>}
+        {shown.generatedAt && (
+          <p className="pt-2 text-xs text-slate-500">{t('Tạo lúc {time}', { time: time(shown.generatedAt) })}</p>
+        )}
       </article>
     )
   }
@@ -198,11 +208,15 @@ export function WikiPage() {
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold text-slate-900">
             <BookOpenText className="size-6 text-wiki" aria-hidden />
-            Wiki
+            {t('Wiki')}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {status.updatedAt ? `Cập nhật lần cuối ${time(status.updatedAt)}` : 'Chưa cập nhật lần nào'}
-            {status.pendingDocuments > 0 && !running && ` · ${status.pendingDocuments} tài liệu chưa có trong wiki`}
+            {status.updatedAt
+              ? t('Cập nhật lần cuối {time}', { time: time(status.updatedAt) })
+              : t('Chưa cập nhật lần nào')}
+            {status.pendingDocuments > 0 &&
+              !running &&
+              ` · ${t('{n} tài liệu chưa có trong wiki', { n: status.pendingDocuments })}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -216,13 +230,13 @@ export function WikiPage() {
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
             ) : (
               <RefreshCw className="size-4" aria-hidden />
-            )}
-            Cập nhật wiki
+            )}{' '}
+            {t('Cập nhật wiki')}
           </button>
           {hasPages && (
             <button type="button" className="btn-secondary gap-2" onClick={() => void exportZip()}>
               <Download className="size-4" aria-hidden />
-              Tải .zip
+              {t('Tải .zip')}
             </button>
           )}
         </div>
@@ -231,9 +245,7 @@ export function WikiPage() {
       <div role="status" aria-live="polite">
         {running && (
           <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-slate-700">
-            <p>
-              Đang cập nhật {status.done}/{status.total} tài liệu…
-            </p>
+            <p>{t('Đang cập nhật {done}/{total} tài liệu…', { done: status.done, total: status.total })}</p>
             <div className="mt-2 h-1.5 overflow-hidden rounded bg-indigo-100">
               <div
                 className="h-full bg-primary transition-all"
@@ -258,7 +270,7 @@ export function WikiPage() {
       <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
         {hasPages && (
           <nav
-            aria-label="Trang wiki"
+            aria-label={t('Trang wiki')}
             className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface p-2 lg:max-h-[70vh]"
           >
             <ul className="space-y-0.5">
@@ -277,7 +289,10 @@ export function WikiPage() {
                   >
                     <span className="min-w-0 flex-1 truncate">{p.title}</span>
                     {p.status === 'FAILED' && (
-                      <TriangleAlert className="size-4 shrink-0 text-amber-600" aria-label="Lần tạo gần nhất bị lỗi" />
+                      <TriangleAlert
+                        className="size-4 shrink-0 text-amber-600"
+                        aria-label={t('Lần tạo gần nhất bị lỗi')}
+                      />
                     )}
                   </NavLink>
                 </li>

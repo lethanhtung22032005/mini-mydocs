@@ -5,19 +5,21 @@ import { apiError, errorMessage } from '../api/errors'
 import { isWeak, PASSWORD_RULE, WEAK_PASSWORD } from '../auth/password'
 import { Field } from '../components/Field'
 import { AuthShell } from './AuthShell'
+import { translate, useT } from '../i18n/i18n'
 
 type Errors = Partial<Record<'fullName' | 'email' | 'password' | 'form', string>>
 
 /** Cùng luật với máy chủ (FR-AUTH-01); máy chủ vẫn là nơi quyết định. */
 function validate(fullName: string, email: string, password: string): Errors {
   const errors: Errors = {}
-  if (!fullName.trim()) errors.fullName = 'Vui lòng nhập họ tên'
-  if (!/^\S+@\S+$/.test(email.trim())) errors.email = 'Email không hợp lệ'
-  if (isWeak(password)) errors.password = WEAK_PASSWORD
+  if (!fullName.trim()) errors.fullName = translate('Vui lòng nhập họ tên')
+  if (!/^\S+@\S+$/.test(email.trim())) errors.email = translate('Email không hợp lệ')
+  if (isWeak(password)) errors.password = translate(WEAK_PASSWORD)
   return errors
 }
 
 export function RegisterPage() {
+  const t = useT()
   const navigate = useNavigate()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -41,7 +43,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthShell title="Đăng ký" subtitle="Tạo tài khoản để bắt đầu quản lý kho tài liệu của bạn.">
+    <AuthShell title={t('Đăng ký')} subtitle={t('Tạo tài khoản để bắt đầu quản lý kho tài liệu của bạn.')}>
       {errors.form && (
         <p role="alert" className="notice-error">
           {errors.form}
@@ -49,7 +51,7 @@ export function RegisterPage() {
       )}
       <form onSubmit={submit} noValidate className="space-y-4">
         <Field
-          label="Họ tên"
+          label={t('Họ tên')}
           autoComplete="name"
           maxLength={100}
           value={fullName}
@@ -57,7 +59,7 @@ export function RegisterPage() {
           error={errors.fullName}
         />
         <Field
-          label="Email"
+          label={t('Email')}
           type="email"
           autoComplete="email"
           value={email}
@@ -65,22 +67,22 @@ export function RegisterPage() {
           error={errors.email}
         />
         <Field
-          label="Mật khẩu"
+          label={t('Mật khẩu')}
           type="password"
           autoComplete="new-password"
-          hint={PASSWORD_RULE}
+          hint={t(PASSWORD_RULE)}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
         />
         <button type="submit" disabled={busy} className="btn-primary w-full">
-          Đăng ký
+          {t('Đăng ký')}
         </button>
       </form>
       <p className="mt-4 border-t border-slate-200 pt-4 text-center">
-        Đã có tài khoản?{' '}
+        {t('Đã có tài khoản?')}{' '}
         <Link to="/login" className="font-semibold text-link">
-          Đăng nhập
+          {t('Đăng nhập')}
         </Link>
       </p>
     </AuthShell>

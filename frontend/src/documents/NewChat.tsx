@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api/client'
-import { apiError, errorMessage } from '../api/errors'
+import { detailMessage, errorMessage } from '../api/errors'
 import type { Chat } from './chatTypes'
 import type { Doc } from './types'
+import { useT } from '../i18n/i18n'
 
 type Category = { id: number; name: string }
 type Mode = 'one' | 'many' | 'library'
@@ -21,6 +22,7 @@ export function NewChat({
   readyTotal?: number
   onCreated: (sessionId: number) => void
 }) {
+  const t = useT()
   const [mode, setMode] = useState<Mode>('one')
   const [documentId, setDocumentId] = useState('')
   const [byCategory, setByCategory] = useState(false)
@@ -65,7 +67,7 @@ export function NewChat({
           : await api.post<Chat>('/chat/sessions', body)
       onCreated(data.sessionId)
     } catch (e) {
-      setError(apiError(e).details?.documentIds ?? errorMessage(e))
+      setError(detailMessage(e, 'documentIds'))
       setBusy(false)
     }
   }
@@ -73,15 +75,15 @@ export function NewChat({
   return (
     <form onSubmit={start} className="mx-auto w-full max-w-xl space-y-5 p-4 text-sm lg:p-8">
       <div>
-        <h2 className="text-lg font-semibold">Cuộc trò chuyện mới</h2>
-        <p className="mt-1 text-slate-500">Chọn phạm vi tài liệu mà AI được dùng để trả lời.</p>
+        <h2 className="text-lg font-semibold">{t('Cuộc trò chuyện mới')}</h2>
+        <p className="mt-1 text-slate-500">{t('Chọn phạm vi tài liệu mà AI được dùng để trả lời.')}</p>
       </div>
-      <div role="group" aria-label="Phạm vi hỏi" className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+      <div role="group" aria-label={t('Phạm vi hỏi')} className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
         {(
           [
-            ['one', 'Một tài liệu'],
-            ['many', 'Nhiều tài liệu'],
-            ['library', 'Toàn bộ thư viện'],
+            ['one', t('Một tài liệu')],
+            ['many', t('Nhiều tài liệu')],
+            ['library', t('Toàn bộ thư viện')],
           ] as const
         ).map(([value, name]) => (
           <button
@@ -102,15 +104,17 @@ export function NewChat({
       </div>
       {mode === 'library' ? (
         <p className="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-slate-700">
-          AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({readyTotal} tài liệu), kể cả tài liệu tải lên sau khi
-          tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.
+          {t(
+            'AI tìm câu trả lời trong mọi tài liệu sẵn sàng của bạn ({n} tài liệu), kể cả tài liệu tải lên sau khi tạo phiên. Mỗi nguồn ghi rõ tên tài liệu và trang.',
+            { n: readyTotal },
+          )}
         </p>
       ) : mode === 'one' ? (
         <label className="block font-medium">
-          Tài liệu
+          {t('Tài liệu')}
           <select value={documentId} onChange={(e) => setDocumentId(e.target.value)} className={field}>
             <option value="" disabled>
-              Chọn tài liệu để hỏi
+              {t('Chọn tài liệu để hỏi')}
             </option>
             {documents.map((d) => (
               <option key={d.id} value={d.id}>
@@ -123,8 +127,8 @@ export function NewChat({
         <>
           <div className="flex gap-4">
             {[
-              ['Chọn tài liệu', false],
-              ['Theo danh mục', true],
+              [t('Chọn tài liệu'), false],
+              [t('Theo danh mục'), true],
             ].map(([name, value]) => (
               <label key={String(name)} className="flex items-center gap-1.5">
                 <input type="radio" checked={byCategory === value} onChange={() => setByCategory(Boolean(value))} />
@@ -134,9 +138,9 @@ export function NewChat({
           </div>
           {byCategory ? (
             <label className="block font-medium">
-              Danh mục
+              {t('Danh mục')}
               <select value={category} onChange={(e) => setCategory(e.target.value)} className={field}>
-                <option value="">Chọn danh mục</option>
+                <option value="">{t('Chọn danh mục')}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -147,7 +151,7 @@ export function NewChat({
           ) : (
             <fieldset>
               <legend className="font-medium">
-                Tài liệu ({picked.length}/{MAX_DOCUMENTS})
+                {t('Tài liệu')} ({picked.length}/{MAX_DOCUMENTS})
               </legend>
               <div className="mt-1 max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
                 {documents.map((d) => (
@@ -170,7 +174,7 @@ export function NewChat({
       )}
       {error && <p className="notice-error">{error}</p>}
       <button type="submit" className="btn-primary w-full" disabled={!ready || busy}>
-        Bắt đầu hỏi
+        {t('Bắt đầu hỏi')}
       </button>
     </form>
   )

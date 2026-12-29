@@ -1,56 +1,72 @@
 import { useState } from 'react'
 import { ErrorState, Loading } from '../components/states'
 import { number, sum, useAiUsage, type UsageDay } from './useAiUsage'
+import { locale, msg, useT } from '../i18n/i18n'
 
 const turns = (day: UsageDay) => day.chat + day.summary + day.wiki
 const tokens = (day: UsageDay) => day.tokens
 /** Từ trên xuống dưới cột; chú giải đọc theo chiều ngược lại. */
 const PARTS = [
-  ['wiki', 'Trang wiki', 'bg-wiki'],
-  ['summary', 'Tóm tắt', 'bg-sum'],
-  ['chat', 'Câu hỏi', 'bg-chat'],
+  ['wiki', msg('Trang wiki'), 'bg-wiki'],
+  ['summary', msg('Tóm tắt'), 'bg-sum'],
+  ['chat', msg('Câu hỏi'), 'bg-chat'],
 ] as const
 /** Cắt chuỗi thay vì dùng Date: ngày đã theo giờ Việt Nam, không đổi theo múi giờ của máy. */
-const short = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
+const short = (date: string) => {
+  const [month, day] = [date.slice(5, 7), date.slice(8, 10)]
+  return locale() === 'vi-VN' ? `${day}/${month}` : `${month}/${day}`
+}
 
 /** Biểu đồ sử dụng AI 30 ngày (FR-DSH-06). Hai thang đo khác nhau nên là hai biểu đồ. */
 export function AiUsageCharts() {
+  const t = useT()
   const { usage, error, retry } = useAiUsage()
   const days = usage?.days ?? []
   const used = days.filter((d) => turns(d) > 0 || d.tokens > 0)
   return (
     <section className="rounded-lg border border-slate-200 bg-surface p-4">
-      <h2 className="mb-3 font-bold">Sử dụng AI (30 ngày)</h2>
+      <h2 className="mb-3 font-bold">{t('Sử dụng AI (30 ngày)')}</h2>
       {error ? (
         <ErrorState message={error} onRetry={retry} />
       ) : !usage ? (
         <Loading />
       ) : used.length === 0 ? (
-        <p className="text-sm text-slate-500">Chưa dùng AI trong 30 ngày qua.</p>
+        <p className="text-sm text-slate-500">{t('Chưa dùng AI trong 30 ngày qua.')}</p>
       ) : (
         <>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <Columns
               stacked
-              title="Lượt dùng AI"
+              title={t('Lượt dùng AI')}
               days={days}
               value={turns}
-              detail={(d) => `${d.chat} câu hỏi, ${d.summary} tóm tắt, ${d.wiki} trang wiki`}
+              detail={(d) =>
+                t('{chat} câu hỏi, {summary} tóm tắt, {wiki} trang wiki', {
+                  chat: d.chat,
+                  summary: d.summary,
+                  wiki: d.wiki,
+                })
+              }
             />
-            <Columns title="Token ước tính" days={days} value={tokens} detail={(d) => `${number(d.tokens)} token`} />
+            <Columns
+              title={t('Token ước tính')}
+              days={days}
+              value={tokens}
+              detail={(d) => t('{n} token', { n: number(d.tokens) })}
+            />
           </div>
           {used.some((d) => turns(d) === 0) && (
             <p className="mt-4 text-sm text-slate-500">
-              Số lượt chỉ được đếm từ khi ứng dụng có hạn mức AI theo ngày, nên ngày cũ hơn chỉ có token.
+              {t('Số lượt chỉ được đếm từ khi ứng dụng có hạn mức AI theo ngày, nên ngày cũ hơn chỉ có token.')}
             </p>
           )}
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-link">Xem bảng số liệu</summary>
+            <summary className="cursor-pointer font-medium text-link">{t('Xem bảng số liệu')}</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-right tabular-nums">
                 <thead className="text-slate-500">
                   <tr>
-                    {['Ngày', 'Câu hỏi', 'Tóm tắt', 'Trang wiki', 'Token'].map((name) => (
+                    {[t('Ngày'), t('Câu hỏi'), t('Tóm tắt'), t('Trang wiki'), t('Token')].map((name) => (
                       <th key={name} scope="col" className="px-2 py-1 font-medium first:text-left">
                         {name}
                       </th>
@@ -98,18 +114,21 @@ type ColumnsProps = {
 }
 
 function Columns({ stacked = false, title, days, value, detail }: ColumnsProps) {
+  const t = useT()
   const [active, setActive] = useState<number>()
   const peak = days.reduce((best, day) => (value(day) > value(best) ? day : best))
   const top = axisTop(value(peak))
   const total = number(sum(days, value))
   const summary =
-    value(peak) > 0 ? `tổng ${total}, cao nhất ${number(value(peak))} vào ${short(peak.date)}` : 'chưa có số liệu'
+    value(peak) > 0
+      ? t('tổng {total}, cao nhất {peak} vào {date}', { total, peak: number(value(peak)), date: short(peak.date) })
+      : t('chưa có số liệu')
   const shown = active === undefined ? undefined : days[active]
 
   return (
     <div>
       <h3 className="mb-3 text-sm text-slate-500">
-        {title} · tổng <span className="font-medium text-slate-900">{total}</span>
+        {title} · {t('tổng')} <span className="font-medium text-slate-900">{total}</span>
       </h3>
       <div className="flex gap-2 text-xs text-slate-500">
         <div className="flex h-36 flex-col justify-between text-right tabular-nums" aria-hidden>
@@ -122,7 +141,7 @@ function Columns({ stacked = false, title, days, value, detail }: ColumnsProps) 
         <div className="min-w-0 flex-1">
           <div
             role="img"
-            aria-label={`${title} 30 ngày: ${summary}`}
+            aria-label={t('{title} 30 ngày: {summary}', { title, summary })}
             // chạm thì nhấc tay cũng là "rời": giữ chú thích để còn đọc được
             onPointerLeave={(e) => e.pointerType !== 'touch' && setActive(undefined)}
             className="relative my-1.5 h-33"
@@ -175,11 +194,11 @@ function Columns({ stacked = false, title, days, value, detail }: ColumnsProps) 
             ))}
           </div>
           {stacked && (
-            <ul aria-label="Chú giải" className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <ul aria-label={t('Chú giải')} className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {PARTS.toReversed().map(([part, label, color]) => (
                 <li key={part} className="flex items-center gap-1.5">
                   <span className={`size-2.5 rounded-sm ${color}`} aria-hidden />
-                  {label}
+                  {t(label)}
                 </li>
               ))}
             </ul>

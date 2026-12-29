@@ -8,6 +8,7 @@ import { Field } from '../components/Field'
 import { ErrorState, Loading } from '../components/states'
 import { categoryColor } from '../documents/categoryColor'
 import { useToast } from '../components/toast'
+import { msg, useT } from '../i18n/i18n'
 
 type Category = { id: number; name: string; color: string; documentCount: number }
 type List = { items: Category[]; uncategorizedCount: number }
@@ -15,19 +16,20 @@ type Action = { kind: 'create' } | { kind: 'edit' | 'delete'; category: Category
 
 /** Bảng 10 màu của FR-CAT-01. */
 const COLORS = [
-  ['#4F46E5', 'Chàm'],
-  ['#2563EB', 'Xanh dương'],
-  ['#0891B2', 'Xanh lơ'],
-  ['#059669', 'Xanh lá'],
-  ['#65A30D', 'Xanh mạ'],
-  ['#CA8A04', 'Vàng'],
-  ['#EA580C', 'Cam'],
-  ['#DC2626', 'Đỏ'],
-  ['#DB2777', 'Hồng'],
-  ['#64748B', 'Xám'],
-]
+  ['#4F46E5', msg('Chàm')],
+  ['#2563EB', msg('Xanh dương')],
+  ['#0891B2', msg('Xanh lơ')],
+  ['#059669', msg('Xanh lá')],
+  ['#65A30D', msg('Xanh mạ')],
+  ['#CA8A04', msg('Vàng')],
+  ['#EA580C', msg('Cam')],
+  ['#DC2626', msg('Đỏ')],
+  ['#DB2777', msg('Hồng')],
+  ['#64748B', msg('Xám')],
+] as const
 
 export function CategoriesPage() {
+  const t = useT()
   const [data, setData] = useState<List>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -66,12 +68,12 @@ export function CategoriesPage() {
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Danh mục</h1>
-          <p className="text-slate-600">Sắp xếp tài liệu theo nhóm, tối đa 50 danh mục.</p>
+          <h1 className="text-2xl font-bold">{t('Danh mục')}</h1>
+          <p className="text-slate-600">{t('Sắp xếp tài liệu theo nhóm, tối đa 50 danh mục.')}</p>
         </div>
         <button type="button" className="btn-primary gap-2" onClick={() => setAction({ kind: 'create' })}>
           <Plus className="size-4" aria-hidden />
-          Thêm danh mục
+          {t('Thêm danh mục')}
         </button>
       </div>
 
@@ -88,12 +90,12 @@ export function CategoriesPage() {
                 <span className="min-w-0 flex-1 font-semibold break-words">{category.name}</span>
               </Link>
               <div className="mt-2 flex items-center justify-between text-sm text-slate-600">
-                <span>{category.documentCount} tài liệu</span>
+                <span>{t('{n} tài liệu', { n: category.documentCount })}</span>
                 <span>
                   <button
                     type="button"
-                    aria-label={`Sửa danh mục ${category.name}`}
-                    title="Sửa"
+                    aria-label={t('Sửa danh mục {name}', { name: category.name })}
+                    title={t('Sửa')}
                     className="cursor-pointer rounded p-2 hover:bg-slate-100"
                     onClick={() => setAction({ kind: 'edit', category })}
                   >
@@ -101,8 +103,8 @@ export function CategoriesPage() {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Xóa danh mục ${category.name}`}
-                    title="Xóa"
+                    aria-label={t('Xóa danh mục {name}', { name: category.name })}
+                    title={t('Xóa')}
                     className="cursor-pointer rounded p-2 hover:bg-slate-100"
                     onClick={() => setAction({ kind: 'delete', category })}
                   >
@@ -115,9 +117,9 @@ export function CategoriesPage() {
           <li className="rounded-lg border border-dashed border-slate-300 bg-surface p-4">
             <Link to="/documents?categoryId=none" className="flex items-center gap-3">
               <Folder className="size-6 text-slate-400" aria-hidden />
-              <span className="font-semibold">Chưa phân loại</span>
+              <span className="font-semibold">{t('Chưa phân loại')}</span>
             </Link>
-            <p className="mt-2 py-2 text-sm text-slate-600">{data.uncategorizedCount} tài liệu</p>
+            <p className="mt-2 py-2 text-sm text-slate-600">{t('{n} tài liệu', { n: data.uncategorizedCount })}</p>
           </li>
         </ul>
       )}
@@ -141,22 +143,23 @@ type DialogProps = {
 }
 
 function CategoryDialog({ action, run, onClose }: DialogProps) {
+  const t = useT()
   const editing = action.kind === 'create' ? undefined : action.category
   const [name, setName] = useState(editing?.name ?? '')
-  const [color, setColor] = useState(editing?.color ?? COLORS[0][0])
+  const [color, setColor] = useState<string>(editing?.color ?? COLORS[0][0])
   const [error, setError] = useState('')
 
   if (action.kind === 'delete') {
     const { id, name, documentCount } = action.category
     return (
       <Dialog
-        title="Xóa danh mục?"
-        confirmLabel="Xóa danh mục"
+        title={t('Xóa danh mục?')}
+        confirmLabel={t('Xóa danh mục')}
         onClose={onClose}
-        onConfirm={() => run(() => api.delete(`/categories/${id}`), 'Đã xóa danh mục.')}
+        onConfirm={() => run(() => api.delete(`/categories/${id}`), t('Đã xóa danh mục.'))}
       >
         <p className="break-words">
-          Xóa “{name}”. {documentCount} tài liệu sẽ chuyển về “Chưa phân loại”, không bị xóa.
+          {t('Xóa “{name}”. {n} tài liệu sẽ chuyển về “Chưa phân loại”, không bị xóa.', { name, n: documentCount })}
         </p>
       </Dialog>
     )
@@ -164,28 +167,34 @@ function CategoryDialog({ action, run, onClose }: DialogProps) {
 
   return (
     <Dialog
-      title={editing ? 'Sửa danh mục' : 'Thêm danh mục'}
-      confirmLabel="Lưu"
+      title={editing ? t('Sửa danh mục') : t('Thêm danh mục')}
+      confirmLabel={t('Lưu')}
       onClose={onClose}
       onConfirm={async () => {
-        if (!name.trim()) return setError('Vui lòng nhập tên danh mục')
+        if (!name.trim()) return setError(t('Vui lòng nhập tên danh mục'))
         const body = { name: name.trim(), color }
         await (editing
-          ? run(() => api.put(`/categories/${editing.id}`, body), 'Đã lưu danh mục.')
-          : run(() => api.post('/categories', body), 'Đã tạo danh mục.'))
+          ? run(() => api.put(`/categories/${editing.id}`, body), t('Đã lưu danh mục.'))
+          : run(() => api.post('/categories', body), t('Đã tạo danh mục.')))
       }}
     >
-      <Field label="Tên danh mục" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} error={error} />
+      <Field
+        label={t('Tên danh mục')}
+        value={name}
+        maxLength={50}
+        onChange={(e) => setName(e.target.value)}
+        error={error}
+      />
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Màu</legend>
+        <legend className="mb-1 text-sm font-medium">{t('Màu')}</legend>
         <div className="flex flex-wrap gap-2">
           {COLORS.map(([value, label]) => (
-            <label key={value} title={label} className="cursor-pointer">
+            <label key={value} title={t(label)} className="cursor-pointer">
               <input
                 type="radio"
                 name="color"
                 value={value}
-                aria-label={label}
+                aria-label={t(label)}
                 checked={color.toUpperCase() === value}
                 onChange={() => setColor(value)}
                 className="peer sr-only"

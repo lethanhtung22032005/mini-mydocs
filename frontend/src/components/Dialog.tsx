@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useT } from '../i18n/i18n'
 
 type Props = {
   title: string
@@ -20,6 +21,7 @@ function keepFocusInside(event: ReactKeyboardEvent<HTMLFormElement>) {
 }
 
 export function Dialog({ title, confirmLabel, onConfirm, onClose, children }: Props) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export function Dialog({ title, confirmLabel, onConfirm, onClose, children }: Pr
             onClick={onClose}
             className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2"
           >
-            Hủy
+            {t('Hủy')}
           </button>
           <button type="submit" disabled={busy} autoFocus className="btn-primary">
             {confirmLabel}

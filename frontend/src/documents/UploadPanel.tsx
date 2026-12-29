@@ -2,10 +2,12 @@ import { FileUp } from 'lucide-react'
 import { useEffect, useState, type DragEvent } from 'react'
 import type { Category } from './types'
 import { useUploads } from './uploads'
+import { useT } from '../i18n/i18n'
 
 const MAX_FILES = 10
 
 export function UploadPanel({ categories }: { categories: Category[] }) {
+  const t = useT()
   const { items, add, retryDuplicate, remove } = useUploads()
   const [categoryId, setCategoryId] = useState('')
   const [notice, setNotice] = useState('')
@@ -27,7 +29,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
   function choose(files: FileList | null) {
     const list = Array.from(files ?? [])
     if (!list.length) return
-    if (list.length > MAX_FILES) return setNotice(`Mỗi lần chỉ tải tối đa ${MAX_FILES} file.`)
+    if (list.length > MAX_FILES) return setNotice(t('Mỗi lần chỉ tải tối đa {n} file.', { n: MAX_FILES }))
     setNotice('')
     add(list, categoryId)
   }
@@ -39,7 +41,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
   }
 
   return (
-    <section aria-label="Tải lên" className="mb-4">
+    <section aria-label={t('Tải lên')} className="mb-4">
       <div
         data-testid="drop-zone"
         onDragOver={(e) => {
@@ -51,14 +53,14 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
         className={`flex flex-wrap items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm ${dragging ? 'border-primary bg-indigo-50' : 'border-slate-300 bg-surface'}`}
       >
         <FileUp className="size-6 text-link" aria-hidden />
-        <p>Kéo thả PDF hoặc Word vào đây, tối đa {MAX_FILES} file, mỗi file ≤ 20 MB</p>
+        <p>{t('Kéo thả PDF hoặc Word vào đây, tối đa {n} file, mỗi file ≤ 20 MB', { n: MAX_FILES })}</p>
         <select
-          aria-label="Danh mục cho file tải lên"
+          aria-label={t('Danh mục cho file tải lên')}
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
           className="rounded-lg border border-slate-300 bg-surface px-2 py-2"
         >
-          <option value="">Chưa phân loại</option>
+          <option value="">{t('Chưa phân loại')}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -66,10 +68,10 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
           ))}
         </select>
         <label className="btn-primary focus-within:ring-2">
-          Chọn file
+          {t('Chọn file')}
           <input
             type="file"
-            aria-label="Chọn file PDF hoặc Word"
+            aria-label={t('Chọn file PDF hoặc Word')}
             accept=".pdf,.docx,.doc,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             multiple
             className="sr-only"
@@ -90,11 +92,15 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
           {items.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
               <span className="min-w-0 flex-1 break-all">{item.file.name}</span>
-              {item.state === 'waiting' && <span className="text-slate-500">Đang chờ tải</span>}
+              {item.state === 'waiting' && <span className="text-slate-500">{t('Đang chờ tải')}</span>}
               {item.state === 'uploading' && (
-                <progress max={100} value={item.progress} aria-label={`Tiến trình ${item.file.name}`} />
+                <progress
+                  max={100}
+                  value={item.progress}
+                  aria-label={t('Tiến trình {name}', { name: item.file.name })}
+                />
               )}
-              {item.state === 'done' && <span className="text-emerald-700">Đã tải lên</span>}
+              {item.state === 'done' && <span className="text-emerald-700">{t('Đã tải lên')}</span>}
               {item.message && <span className="text-red-700">{item.message}</span>}
               {item.state === 'duplicate' && (
                 <button
@@ -102,12 +108,12 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
                   onClick={() => retryDuplicate(item)}
                   className="cursor-pointer font-semibold text-link"
                 >
-                  Vẫn tải lên
+                  {t('Vẫn tải lên')}
                 </button>
               )}
               {(item.state === 'duplicate' || item.state === 'failed') && (
                 <button type="button" onClick={() => remove(item.id)} className="cursor-pointer text-slate-500">
-                  {item.state === 'duplicate' ? 'Hủy' : 'Bỏ'}
+                  {item.state === 'duplicate' ? t('Hủy') : t('Bỏ')}
                 </button>
               )}
             </li>

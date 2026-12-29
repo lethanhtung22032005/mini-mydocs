@@ -14,23 +14,26 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
 import { Avatar } from './Avatar'
+import { LanguageSwitch } from '../i18n/LanguageSwitch'
 import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTitle } from './useTitle'
 import { HeaderSearch } from '../search/HeaderSearch'
 import { UploadProvider } from '../documents/UploadProvider'
+import { msg, useT } from '../i18n/i18n'
 
 export const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, tone: 'bg-indigo-50 text-link' },
-  { to: '/documents', label: 'Tài liệu của tôi', icon: FileText, tone: 'bg-docs-soft text-docs' },
-  { to: '/chat', label: 'AI Chat', icon: MessageSquare, tone: 'bg-chat-soft text-chat' },
-  { to: '/wiki', label: 'Wiki', icon: BookOpenText, tone: 'bg-wiki-soft text-wiki' },
-  { to: '/categories', label: 'Danh mục', icon: Folder, tone: 'bg-cats-soft text-cats' },
-  { to: '/settings', label: 'Cài đặt', icon: Settings, tone: 'bg-slate-100 text-slate-700' },
+  { to: '/', label: msg('Dashboard'), icon: LayoutDashboard, tone: 'bg-indigo-50 text-link' },
+  { to: '/documents', label: msg('Tài liệu của tôi'), icon: FileText, tone: 'bg-docs-soft text-docs' },
+  { to: '/chat', label: msg('AI Chat'), icon: MessageSquare, tone: 'bg-chat-soft text-chat' },
+  { to: '/wiki', label: msg('Wiki'), icon: BookOpenText, tone: 'bg-wiki-soft text-wiki' },
+  { to: '/categories', label: msg('Danh mục'), icon: Folder, tone: 'bg-cats-soft text-cats' },
+  { to: '/settings', label: msg('Cài đặt'), icon: Settings, tone: 'bg-slate-100 text-slate-700' },
 ]
 
 const item = 'flex w-full items-center gap-3 rounded-lg px-2 py-1.5'
 
 export function Layout() {
+  const t = useT()
   const { session, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
@@ -42,7 +45,8 @@ export function Layout() {
     })
   }
   const { pathname } = useLocation()
-  useTitle(NAV.find((n) => n.to === pathname)?.label)
+  const page = NAV.find((n) => n.to === pathname)
+  useTitle(page && t(page.label))
 
   useEffect(() => {
     if (!open) return
@@ -57,7 +61,7 @@ export function Layout() {
       <div className="min-h-screen lg:flex">
         {/* Màn hình nhỏ: sidebar thu thành menu (US-28.2) */}
         <nav
-          aria-label="Menu chính"
+          aria-label={t('Menu chính')}
           className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-64 flex-col border-r border-slate-200 bg-surface p-3 lg:sticky lg:top-0 lg:flex lg:h-screen`}
         >
           <p className="flex items-center gap-3 p-3 pl-12 text-xl font-bold text-link lg:pl-3">
@@ -77,17 +81,20 @@ export function Layout() {
                   <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tone}`}>
                     <Icon className="size-4.5" aria-hidden />
                   </span>
-                  {label}
+                  {t(label)}
                 </NavLink>
               </li>
             ))}
           </ul>
-          <ThemeSwitch className="mb-2 ml-2 sm:hidden" />
+          <div className="mb-2 ml-2 flex flex-wrap gap-2 lg:hidden">
+            <LanguageSwitch />
+            <ThemeSwitch />
+          </div>
           <button type="button" onClick={signOut} className={`${item} text-slate-600 hover:bg-slate-50`}>
             <span className="grid size-8 place-items-center">
               <LogOut className="size-4.5" aria-hidden />
             </span>
-            Đăng xuất
+            {t('Đăng xuất')}
           </button>
         </nav>
         {open && (
@@ -97,7 +104,7 @@ export function Layout() {
           <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-4 py-3">
             <button
               type="button"
-              aria-label={open ? 'Đóng menu' : 'Mở menu'}
+              aria-label={open ? t('Đóng menu') : t('Mở menu')}
               aria-expanded={open}
               onClick={() => setOpen(!open)}
               className="z-30 p-1 lg:invisible"
@@ -105,7 +112,8 @@ export function Layout() {
               {open ? <X /> : <Menu />}
             </button>
             <HeaderSearch />
-            <ThemeSwitch className="hidden sm:flex" />
+            <LanguageSwitch className="hidden lg:flex" />
+            <ThemeSwitch className="hidden lg:flex" />
             <p className="flex min-w-0 shrink-0 items-center gap-3 font-medium">
               <span className="hidden max-w-48 truncate sm:block">{name}</span>
               {session.status === 'signedIn' && <Avatar user={session.user} />}
@@ -114,7 +122,7 @@ export function Layout() {
           <main className="p-4 lg:p-8">
             {logoutFailed && (
               <p role="alert" className="notice-error">
-                Chưa đăng xuất được, vui lòng kiểm tra kết nối rồi thử lại.
+                {t('Chưa đăng xuất được, vui lòng kiểm tra kết nối rồi thử lại.')}
               </p>
             )}
             <Outlet />

@@ -14,7 +14,7 @@ it('nhập số trang khi chưa biết tổng số trang thì không nhảy đi 
   api.defaults.adapter = adapter
   const onPage = vi.fn()
   render(<PdfViewer documentId={1} page={2} onPage={onPage} />)
-  const input = await screen.findByLabelText('Số trang')
+  const input = await screen.findByLabelText('Trang đang xem')
   fireEvent.change(input, { target: { value: '3' } })
   fireEvent.submit(input.closest('form')!)
   expect(onPage).not.toHaveBeenCalled()

@@ -6,15 +6,17 @@ import { Empty, ErrorState, Loading } from '../components/states'
 import { useTitle } from '../components/useTitle'
 import { highlight } from '../search/highlight'
 import type { SourceState } from '../documents/types'
+import { useT } from '../i18n/i18n'
 
 type Hit = { documentId: number; title: string; pageNumber: number; snippet: string; score: number }
 type State = { q: string; hits: Hit[] } | { q: string; error: string }
 
 export function SearchPage() {
+  const t = useT()
   const q = (useSearchParams()[0].get('q') ?? '').trim()
   const [state, setState] = useState<State>()
   const [version, setVersion] = useState(0)
-  useTitle(q ? `Tìm: ${q}` : 'Tìm kiếm')
+  useTitle(q ? t('Tìm: {q}', { q }) : t('Tìm kiếm'))
 
   useEffect(() => {
     if (!q) return
@@ -43,11 +45,11 @@ export function SearchPage() {
 
   return (
     <>
-      <h1 className="mb-4 text-2xl font-bold">Tìm kiếm thông minh</h1>
+      <h1 className="mb-4 text-2xl font-bold">{t('Tìm kiếm thông minh')}</h1>
       {!q ? (
-        <Empty title="Nhập nội dung cần tìm vào ô tìm kiếm phía trên" />
+        <Empty title={t('Nhập nội dung cần tìm vào ô tìm kiếm phía trên')} />
       ) : !shown ? (
-        <Loading label="Đang tìm…" />
+        <Loading label={t('Đang tìm…')} />
       ) : 'error' in shown ? (
         <ErrorState
           message={shown.error}
@@ -57,8 +59,8 @@ export function SearchPage() {
           }}
         />
       ) : groups.length === 0 ? (
-        <Empty title="Không tìm thấy đoạn nào liên quan">
-          <p>Thử diễn đạt khác, hoặc kiểm tra tài liệu đã xử lý xong (trạng thái Sẵn sàng) chưa.</p>
+        <Empty title={t('Không tìm thấy đoạn nào liên quan')}>
+          <p>{t('Thử diễn đạt khác, hoặc kiểm tra tài liệu đã xử lý xong (trạng thái Sẵn sàng) chưa.')}</p>
         </Empty>
       ) : (
         <ul className="space-y-4">
@@ -81,7 +83,9 @@ export function SearchPage() {
                       state={{ excerpt: hit.snippet } satisfies SourceState}
                       className="block rounded p-2 hover:bg-slate-50"
                     >
-                      <span className="mr-2 text-xs font-medium text-slate-500">Trang {hit.pageNumber}</span>
+                      <span className="mr-2 text-xs font-medium text-slate-500">
+                        {t('Trang {page}', { page: hit.pageNumber })}
+                      </span>
                       <span className="text-sm text-slate-700">{highlight(hit.snippet, q)}</span>
                     </Link>
                   </li>

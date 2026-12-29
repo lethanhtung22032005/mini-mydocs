@@ -39,6 +39,7 @@ Mỗi module gồm controller, service, repository, entity, dto.
 - Prompt nằm trong lớp gọi model tương ứng ở `ai/` (`SummaryGenerator`, `AnswerGenerator`, `WikiGenerator`). Model, k, ngưỡng, kích thước chunk nằm trong `application.yml`.
 - Secret chỉ qua biến môi trường. Log không chứa nội dung tài liệu, câu hỏi hay token.
 - Comment và thông báo người dùng bằng tiếng Việt; tên class, biến bằng tiếng Anh.
+- Thông báo gửi tới người dùng được frontend dịch theo đúng từng chữ (`frontend/src/i18n/messages.ts`): sửa hoặc thêm câu thì sửa cả ở đó.
 
 ## Git
 - Nhánh `feature/T0xx-mo-ta`, gộp vào `main` qua PR tự review.

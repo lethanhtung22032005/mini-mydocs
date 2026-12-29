@@ -1,7 +1,9 @@
 import { Star } from 'lucide-react'
+import { useT } from '../i18n/i18n'
 
 export function FavoriteButton({ favorite, onClick }: { favorite: boolean; onClick: () => void }) {
-  const label = favorite ? 'Bỏ yêu thích' : 'Đánh dấu yêu thích'
+  const t = useT()
+  const label = favorite ? t('Bỏ yêu thích') : t('Đánh dấu yêu thích')
   return (
     <button
       type="button"
