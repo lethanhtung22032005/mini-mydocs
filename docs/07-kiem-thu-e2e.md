@@ -28,7 +28,7 @@ Tóm tắt và hỏi đáp: xem `06-danh-gia-rag.md`.
 | Trang "Không tìm thấy tài liệu" giữ tiêu đề tab của trang trước | Đã sửa |
 
 ## Cần xem thêm
-Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập trên cùng tab thì B được đưa tới đường dẫn tài liệu của A (chỉ thấy "Không tìm thấy", không lộ dữ liệu). Chưa tái hiện riêng.
+Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập trên cùng tab thì B được đưa tới đường dẫn tài liệu của A (chỉ thấy "Không tìm thấy", không lộ dữ liệu). **Đã sửa 29/12/2026:** trang được tải lại sau khi đăng xuất thì quên mất là vừa tự đăng xuất; có test ở `App.test.tsx`.
 
 ---
 
@@ -37,7 +37,7 @@ Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập tr�
 | Phần | Kết quả |
 |---|---|
 | Test backend (MySQL thật qua Testcontainers, LibreOffice thật) | 475/475, không bỏ qua test nào |
-| Test frontend, lint, build | 184/184, sạch |
+| Test frontend, lint, build | 186/186, sạch |
 | Postman trên máy chủ thật | 49 request, 51 kiểm tra, 0 lỗi (chạy trước lần sửa đoạn trích cuối) |
 | Checklist E2E trên Chromium: 14 luồng, gồm hai tài khoản, tag, yêu thích | Đạt |
 | 8 trang ở màn hình 360px không tràn ngang | Đạt |

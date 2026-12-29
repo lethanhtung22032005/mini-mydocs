@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -33,6 +33,7 @@ beforeEach(() => {
   session = false
   overrides = {}
   setAccessToken(null)
+  sessionStorage.clear()
   api.defaults.adapter = adapter
 })
 afterEach(cleanup)
@@ -115,6 +116,35 @@ describe('phiên đăng nhập', () => {
     press('Đăng xuất')
     await signIn()
     await heading('Dashboard')
+  })
+
+  it('đăng xuất rồi tải lại đúng trang cũ (bấm quay lại) thì người sau vẫn không bị đưa tới đó', async () => {
+    session = true
+    const first = open('/documents')
+    await heading('Tài liệu của tôi')
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+    session = false
+    first.unmount()
+    const second = open('/documents')
+    await signIn()
+    await heading('Dashboard')
+    // Đã đăng nhập lại thì lần hết phiên sau vẫn nhớ trang định vào như thường
+    second.unmount()
+    open('/documents')
+    await signIn()
+    await heading('Tài liệu của tôi')
+  })
+
+  it('yêu cầu cũ trả 401 sau khi đăng xuất không biến thành "phiên hết hạn"', async () => {
+    session = true
+    open('/documents')
+    await heading('Tài liệu của tôi')
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+    session = false
+    await act(() => api.get('/documents', { adapter: adapterExpired }).catch(() => {}))
+    expect(screen.queryByText('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.')).toBeNull()
   })
 
   it('phiên hết hạn giữa chừng thì về đăng nhập kèm thông báo', async () => {
