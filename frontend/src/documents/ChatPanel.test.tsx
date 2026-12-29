@@ -403,7 +403,7 @@ describe('Hỏi đáp AI', () => {
       ]
       other = {
         9: [message(1, 'USER', 'Ở phiên một')],
-        8: [message(2, 'USER', 'a'), message(3, 'USER', 'Ở phiên hai')],
+        8: [message(2, 'USER', 'Ở phiên hai')], // cùng số tin với phiên một
       }
       open()
       await screen.findByText('Ở phiên một')

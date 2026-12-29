@@ -186,7 +186,7 @@ export function ChatPanel(props: Props) {
 
   useEffect(() => {
     if (following.current) end.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [chat?.messages.length, waiting, partial])
+  }, [chat?.sessionId, chat?.messages.length, waiting, partial])
 
   const count = chat?.messages.length
   useEffect(() => {

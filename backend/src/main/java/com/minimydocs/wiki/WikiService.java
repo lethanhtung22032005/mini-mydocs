@@ -8,6 +8,7 @@ import com.minimydocs.ai.WikiGenerator;
 import com.minimydocs.auth.UserRepository;
 import com.minimydocs.common.ApiException;
 import com.minimydocs.common.ErrorCode;
+import com.minimydocs.common.GlobalExceptionHandler;
 import com.minimydocs.common.OwnershipService;
 import com.minimydocs.document.Document;
 import com.minimydocs.document.DocumentChunkRepository;
@@ -203,7 +204,7 @@ public class WikiService {
             saveIndex(userId);
             writeFiles(userId);
         } catch (RuntimeException e) {
-            log.error("Cập nhật wiki của người dùng {} lỗi: {}", userId, e.getClass().getName(), e);
+            log.error("Cập nhật wiki của người dùng {} lỗi: {}", userId, GlobalExceptionHandler.describe(e));
         } finally {
             progress.finishedAt = Instant.now();
             finished.put(userId, progress);

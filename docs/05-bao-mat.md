@@ -3,7 +3,7 @@
 | Hạng mục | Kết quả | Cách kiểm |
 |---|---|---|
 | Chỉ chủ sở hữu truy cập được tài nguyên (khác người trả 404) | Đạt | `OwnershipService`; test HTTP chéo người dùng cho tài liệu, file, danh mục, tóm tắt, chat, xử lý lại, ảnh đại diện |
-| Upload chỉ nhận PDF | Đạt | Kiểm cả đuôi `.pdf` và 4 byte đầu `%PDF`, giới hạn 20 MB |
+| Upload chỉ nhận PDF và Word (`.docx`, `.doc`) | Đạt | Kiểm cả đuôi file và 4 byte đầu (`FileKind`), giới hạn 20 MB; Word xem mục cuối |
 | Không lộ đường dẫn file | Đạt | DTO không có `storagePath`, SHA-256 |
 | CORS | Đạt | Không bật CORS; frontend gọi cùng origin qua proxy |
 | Không có secret trong repo, kể cả lịch sử | Đạt | Không commit `.env`; không có chuỗi dạng API key Google; `JWT_SECRET` không có trong lịch sử |
