@@ -88,6 +88,7 @@ public class DocumentController {
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .cacheControl(CacheControl.noStore().cachePrivate())
+                .header("Content-Security-Policy", "sandbox")
                 .body(file.resource());
     }
 }
