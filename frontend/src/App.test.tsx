@@ -57,6 +57,32 @@ async function signIn() {
   press('Đăng nhập')
 }
 
+const INTRO = 'Hỏi tài liệu của bạn. Biết câu trả lời nằm ở trang nào.'
+
+describe('trang giới thiệu', () => {
+  it('người mới vào trang chủ thấy phần giới thiệu, có lối sang đăng ký', async () => {
+    open('/')
+    await heading(INTRO)
+    fireEvent.click(screen.getByRole('link', { name: 'Đăng ký' }))
+    await heading('Đăng ký')
+  })
+
+  it('đăng nhập từ trang giới thiệu thì vào Dashboard', async () => {
+    open('/')
+    await heading(INTRO)
+    fireEvent.click(screen.getByRole('link', { name: 'Đăng nhập' }))
+    await signIn()
+    await heading('Dashboard')
+  })
+
+  it('không nháy trang giới thiệu khi còn đang khôi phục phiên', async () => {
+    session = true
+    open('/')
+    expect(screen.queryByRole('heading', { level: 1, name: INTRO })).toBeNull()
+    await heading('Dashboard')
+  })
+})
+
 describe('phiên đăng nhập', () => {
   it('chưa có phiên thì chuyển về đăng nhập, đăng nhập xong quay lại trang định vào', async () => {
     open('/documents')
@@ -165,7 +191,7 @@ describe('phiên đăng nhập', () => {
       throw new DOMException('chặn', 'SecurityError')
     })
     try {
-      open('/')
+      open('/login')
       await signIn()
       await heading('Dashboard')
       press('Đăng xuất')

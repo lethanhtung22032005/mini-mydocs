@@ -7,6 +7,7 @@ import { ErrorState, Loading } from './components/states'
 import { ToastProvider } from './components/ToastProvider'
 import { CategoriesPage } from './pages/CategoriesPage'
 import { DocumentsPage } from './pages/DocumentsPage'
+import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
@@ -33,13 +34,17 @@ const PAGES: Record<string, ReactElement> = {
   '/wiki': <WikiPage />,
 }
 
-/** Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02). */
+/**
+ * Cần đăng nhập: chưa có phiên thì sang /login và nhớ trang định vào (FR-UI-02).
+ * Riêng người mới vào trang chủ thì xem trang giới thiệu (FR-UI-06); hết phiên hay vừa đăng xuất vẫn sang /login.
+ */
 function Protected() {
   const { session, retry } = useAuth()
   const location = useLocation()
   if (session.status === 'loading') return <Loading />
   if (session.status === 'error') return <ErrorState message={session.message} onRetry={retry} />
   if (session.status === 'anonymous') {
+    if (location.pathname === '/' && !session.reason) return <LandingPage />
     // Tự đăng xuất thì không nhớ trang: người đăng nhập kế tiếp có thể là người khác
     const state = session.reason === 'signedOut' ? null : { from: location.pathname + location.search }
     return <Navigate to="/login" replace state={state} />
