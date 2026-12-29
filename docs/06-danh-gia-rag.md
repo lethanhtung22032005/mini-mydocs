@@ -19,7 +19,7 @@ Hai câu sai:
 - Một câu hỏi tiếng Việt về đoạn văn chỉ có tiếng Nhật bị trả "không tìm thấy"; chưa xác định do truy xuất hay do model.
 
 ## Tóm tắt
-Cả 3 tài liệu tạo được tóm tắt đúng cấu trúc; đối chiếu nhanh số trang của các ý chính với chữ trong PDF thì khớp. T040 yêu cầu 5 tài liệu nên **chưa xong**.
+Cả 3 tài liệu tạo được tóm tắt đúng cấu trúc; đối chiếu nhanh số trang của các ý chính với chữ trong PDF thì khớp. Hai tài liệu còn lại của T040 được đánh giá ngày 29/12/2026, xem mục cuối trang.
 
 ## Lưu ý vận hành
 `gemini-3.8-flash` (model mặc định) ở gói miễn phí chỉ cho **20 lượt/ngày**; vượt quá là mọi tóm tắt, hỏi đáp báo "AI đang bận". Muốn dùng thử nhiều thì đổi `GEMINI_CHAT_MODEL` sang bản flash-lite hoặc bật thanh toán.
@@ -54,3 +54,26 @@ là 1 câu, trang đúng lấy từ kết quả tuần 12 nên hơi thiên về 
 
 Hai câu sai vẫn như tuần 12. Câu "kỳ nghỉ đông" nay đã rõ nguyên nhân: đoạn đúng nhất chỉ đạt cosine 0,546, ngay dưới
 ngưỡng 0,55. Không hạ ngưỡng, vì câu ngoài tài liệu ("học phí khóa học") đã đạt tới 0,574.
+
+---
+
+# Đánh giá tóm tắt trên hai tài liệu còn lại (T040) – 29/12/2026
+
+Chạy qua API trên ứng dụng thật, chat model `gemini-3.5-flash-lite`, kiểu `KEY_POINTS`, cả tài liệu. Đọc từng ý chính rồi
+đối chiếu với chữ của các trang được trích.
+
+| Tài liệu | Ngôn ngữ AI | Thời gian | Số ý | Ý đúng nội dung và đúng trang | Đúng ngôn ngữ |
+|---|---|---|---|---|---|
+| Slide Toán rời rạc, chương tối ưu (44 trang, tiếng Việt) | Tiếng Việt | 12,8 giây | 8 | 8/8 | Có |
+| Đặc tả giao thức PTMP (15 trang, tiếng Anh) | Tiếng Việt | 3,2 giây | 10 | 10/10 | Có |
+| Đặc tả giao thức PTMP (15 trang, tiếng Anh) | Tiếng Anh | 2,8 giây | 8 | 8/8 | Có |
+
+Tài liệu 44 trang là tài liệu đầu tiên vượt 30 trang nên đi qua bước chia nhóm 15 trang rồi gộp; số trang sau khi gộp vẫn đúng.
+Không thấy ý nào bịa.
+
+Hạn chế:
+- Ý chính của slide thiên về liệt kê chủ đề ("Trình bày bài toán…") hơn là nêu nội dung, ví dụ không nói cách tính cận.
+- Bản tiếng Việt của PTMP bỏ sót mục 3.10 (giao tiếp giữa các ExApp, trang 15); bản tiếng Anh chỉ nhắc tới trong phần tổng quan.
+- Mỗi bản chỉ tạo một lần và do AI đối chiếu với chữ trong PDF, chưa có người đọc lại, chưa đo độ ổn định giữa các lần tạo.
+
+Đủ 5 tài liệu, giữ nguyên prompt.
