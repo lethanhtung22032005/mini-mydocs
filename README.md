@@ -147,3 +147,7 @@ Máy chủ dev chuyển tiếp `/api` tới `http://localhost:8080`; đổi bằ
 cd backend
 mvn test
 ```
+
+## Giấy phép
+
+[MIT](LICENSE)
