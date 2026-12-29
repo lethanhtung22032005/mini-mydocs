@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { chosen, forgetChats } from './chatMemory'
@@ -146,6 +146,19 @@ describe('Hỏi đáp AI', () => {
     open({})
     const link = await screen.findByRole('link', { name: '[1] Hợp đồng – trang 2' })
     expect(link.getAttribute('href')).toBe('/documents/3?page=2')
+  })
+
+  it('liên kết nguồn mang theo đoạn trích để trang tài liệu tô sáng', async () => {
+    const Where = () => <output aria-label="kèm theo">{JSON.stringify(useLocation().state)}</output>
+    history = [cited]
+    render(
+      <MemoryRouter>
+        <ChatPanel documentId={3} />
+        <Where />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('link', { name: '[1] Hợp đồng – trang 2' }))
+    expect(screen.getByLabelText('kèm theo').textContent).toBe('{"excerpt":"Thời hạn thuê 12 tháng"}')
   })
 
   it('gửi bằng nút hoặc Enter, hiện câu hỏi ngay trong lúc chờ', async () => {

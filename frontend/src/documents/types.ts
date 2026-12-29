@@ -30,3 +30,12 @@ export const STATUS_LABELS: Record<Status, string> = {
 
 export const formatSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+/** Tổng dung lượng, tính theo MB; ít quá thì hiện KB, kẻo có tệp rồi mà vẫn ghi "0 MB". */
+export const megabytes = (bytes: number) => {
+  const rounded = Number((bytes / 1024 / 1024).toFixed(1))
+  return bytes > 0 && rounded === 0 ? formatSize(bytes) : `${rounded} MB`
+}
+
+/** Dữ liệu kèm theo liên kết tới trang tài liệu: đoạn cần tô sáng ở trang `?page=`. */
+export type SourceState = { excerpt: string }

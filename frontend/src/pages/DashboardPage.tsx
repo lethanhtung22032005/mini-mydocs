@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
-import { STATUS_LABELS, type Doc } from '../documents/types'
+import { megabytes, STATUS_LABELS, type Doc } from '../documents/types'
 import { AiUsageCharts } from '../usage/AiUsageCharts'
 
 type Dashboard = {
@@ -20,7 +20,6 @@ type Dashboard = {
 }
 
 const card = 'rounded-lg border border-slate-200 bg-white p-4'
-const megabytes = (bytes: number) => `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
 
 export function DashboardPage() {
   const [data, setData] = useState<Dashboard>()

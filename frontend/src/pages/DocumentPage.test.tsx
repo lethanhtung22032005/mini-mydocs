@@ -28,10 +28,17 @@ vi.mock('../documents/pdf', () => ({
     width?: number
     scale: number
     onLoadSuccess?: (p: { originalWidth: number }) => void
+    customTextRenderer?: (item: { str: string }) => string
   }) => {
     const { onLoadSuccess } = props
     useEffect(() => onLoadSuccess?.({ originalWidth: pdf.originalWidth }), [onLoadSuccess])
-    return <div data-testid="page">{`trang ${props.pageNumber} rộng ${props.width} tỉ lệ ${props.scale}`}</div>
+    const text = props.customTextRenderer?.({ str: 'Thời hạn thuê 12 tháng' })
+    return (
+      <div data-testid="page">
+        {`trang ${props.pageNumber} rộng ${props.width} tỉ lệ ${props.scale}`}
+        {text && <span data-testid="text" dangerouslySetInnerHTML={{ __html: text }} />}
+      </div>
+    )
   },
 }))
 
@@ -268,6 +275,21 @@ describe('Chi tiết tài liệu', () => {
     press('Vừa chiều rộng')
     press('Thu nhỏ')
     await page(/tỉ lệ 1\.25$/)
+  })
+
+  it('mở từ nguồn ở AI Chat hay kết quả tìm kiếm thì tô sáng đoạn trích ở đúng trang', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          { pathname: '/documents/3', search: '?page=2', state: { excerpt: '…Thời hạn thuê 12 tháng…' } },
+        ]}
+      >
+        <App />
+      </MemoryRouter>,
+    )
+    expect((await screen.findByTestId('text')).innerHTML).toBe('<mark>Thời hạn thuê 12 tháng</mark>')
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+    await waitFor(() => expect(screen.queryByTestId('text')).toBeNull())
   })
 
   it('tài liệu sẵn sàng có tóm tắt, bấm số trang thì viewer nhảy tới', async () => {

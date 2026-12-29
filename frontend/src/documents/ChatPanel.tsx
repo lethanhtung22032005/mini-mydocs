@@ -20,6 +20,7 @@ import { chosen, failed, partials, questions, stops, unsure } from './chatMemory
 import type { Chat, Citation, Message } from './chatTypes'
 import { inFlight } from './inFlight'
 import { SessionBar } from './SessionBar'
+import type { SourceState } from './types'
 
 const MAX = 1000
 const RECHECK_MS = 2500
@@ -504,7 +505,12 @@ function Source({ citation, onPage }: { citation: Citation; onPage?: (page: numb
           {content}
         </button>
       ) : (
-        <Link to={`/documents/${documentId}?page=${page}`} aria-label={label} className={style}>
+        <Link
+          to={`/documents/${documentId}?page=${page}`}
+          state={{ excerpt } satisfies SourceState}
+          aria-label={label}
+          className={style}
+        >
           {content}
         </Link>
       )}
