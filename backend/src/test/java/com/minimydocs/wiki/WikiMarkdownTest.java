@@ -121,4 +121,45 @@ class WikiMarkdownTest {
                 .contains("2 pages").doesNotContain("trang", "chưa");
         assertThat(WikiMarkdown.index(List.of(), Links.FILE, AiLanguage.JA)).doesNotContain("Wiki chưa");
     }
+
+    @Test
+    void boUrlKhongNuotChuNhatDungLien() {
+        assertThat(WikiMarkdown.clean("公式サイト（https://example.com/a?b=1）を参照。賃料は500万ドン（trang 3）。"))
+                .isEqualTo("公式サイト（）を参照。賃料は500万ドン（trang 3）。");
+        assertThat(WikiMarkdown.clean("問い合わせはwww.example.comへ。敷金（trang 2）。")).contains("敷金（trang 2）")
+                .doesNotContain("example");
+    }
+
+    @Test
+    void soTrangSauNgoacVuongKhongThanhLienKet() {
+        for (var links : Links.values()) {
+            assertThat(WikiMarkdown.page("A", 1L, 5, WikiMarkdown.clean("## X\n[甲]（3ページ）と[乙]（trang 2）"), links,
+                    AiLanguage.JA)).contains("[甲] (", "[乙] (").doesNotContain("[甲](", "[乙](");
+        }
+    }
+
+    @Test
+    void cacDangGhiSoTrangTiengNhat() {
+        var dangs = java.util.Map.of("（trang 3〜5）", "(3–5ページ)", "（3～5ページ）", "(3–5ページ)", "（3ページ、5ページ）", "(3, 5ページ)",
+                "（trang 3、trang 5）", "(3, 5ページ)", "（trang 3，5）", "(3, 5ページ)", "（trang 3・5）", "(3, 5ページ)", "（第3ページ）",
+                "(3ページ)", "（ページ3）", "(3ページ)", "（3頁）", "(3ページ)", "（３ページ）", "(3ページ)");
+        dangs.forEach((viet, ra) -> assertThat(WikiMarkdown.page("A", 1L, 9, "x" + viet, Links.FILE, AiLanguage.JA))
+                .as(viet).contains("\nx" + ra + "\n"));
+    }
+
+    @Test
+    void doDaiTaiLieuKhacKhongBiCoiLaSoTrang() {
+        assertThat(WikiMarkdown.page("A", 1L, 50, "付録（120ページ）あり", Links.APP, AiLanguage.JA)).contains("付録（120ページ）あり");
+        assertThat(WikiMarkdown.page("A", 1L, 50, "Sách (12ページ) x", Links.APP, AiLanguage.VI)).contains("Sách (12ページ) x");
+        assertThat(WikiMarkdown.page("A", 1L, 5, "敷金 (trang 99)。", Links.APP, AiLanguage.JA)).contains("敷金。");
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(10)
+    void chuoiRatDaiKhongTranStackVaKhongCham() {
+        var numbers = "1,".repeat(20_000) + "1";
+        assertThat(WikiMarkdown.page("A", 1L, 5, "(trang " + numbers + ") (" + numbers + ")", Links.APP, AiLanguage.JA))
+                .contains("1,1");
+        assertThat(WikiMarkdown.clean("a" + " ".repeat(200_000) + "b")).isEqualTo("a b");
+    }
 }

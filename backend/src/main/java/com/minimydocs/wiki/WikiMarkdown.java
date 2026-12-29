@@ -37,7 +37,7 @@ public final class WikiMarkdown {
     private static final Pattern REFERENCE_LINK = Pattern.compile("(?m)^\\s*\\[[^\\]]+\\]:\\s*\\S+.*$");
     private static final Pattern AUTOLINK = Pattern.compile("<((?:https?|ftp|mailto|file):[^>\\s]*)>",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern URL = Pattern.compile("(?i)(?:\\b(?:https?|ftp|file):|\\bwww\\.|(?<![\\w/])//)\\S+");
+    private static final Pattern URL = Pattern.compile("(?i)(?:\\b(?:https?|ftp|file):|\\bwww\\.|(?<![\\w/])//)[!-~]+");
     /** Còn sót "](" (ngoặc lồng, entity trong đích) thì tách ra để không còn là cú pháp liên kết/ảnh. */
     private static final Pattern LINK_OPEN = Pattern.compile("\\]\\s*\\(");
     private static final Pattern REFERENCE = Pattern.compile("\\]\\s*:");
@@ -45,12 +45,20 @@ public final class WikiMarkdown {
     private static final Pattern SCRIPT = Pattern.compile("(?is)<(script|style)\\b.*?</\\1\\s*>");
     private static final Pattern TAG = Pattern.compile("</?[a-zA-Z][^<>]*>");
     private static final Pattern H1 = Pattern.compile("(?m)^#[ \\t]+");
-    private static final String PAGE_LIST = "\\d{1,6}(?:\\s*[–-]\\s*\\d{1,6})?(?:\\s*[,、]\\s*\\d{1,6}(?:\\s*[–-]\\s*\\d{1,6})?)*";
-    /** "(trang 3)" như prompt yêu cầu; khi viết tiếng Nhật mô hình hay đổi thành "（trang 3）" hoặc "（3ページ）". */
-    private static final Pattern PAGE_REF = Pattern.compile("[(（]\\s*(?:(?i:trang|tr\\.|pages?|p\\.)\\s*(" + PAGE_LIST
-            + ")|(" + PAGE_LIST + ")\\s*ページ)\\s*[)）]");
+    private static final String NUMBER = "\\p{Nd}{1,6}(?:\\s*[–\\-〜～~]\\s*\\p{Nd}{1,6})?";
+    private static final String PAGE_WORD = "(?i:trang|tr\\.|pages?|p\\.|ページ)";
+    /**
+     * Nhóm 1: "(trang 3)" như prompt yêu cầu, kể cả trong ngoặc toàn góc. Nhóm 2: "（3ページ）" mô hình tự đổi khi viết
+     * tiếng Nhật; dạng này cũng có thể là độ dài của tài liệu khác. Giới hạn số mục để không tràn stack.
+     */
+    private static final Pattern PAGE_REF = Pattern.compile("[(（]\\s*(?:" + PAGE_WORD + "\\s*(" + NUMBER
+            + "(?:\\s*[,、，・]\\s*(?:" + PAGE_WORD + "\\s*)?" + NUMBER + "){0,50})|第?(" + NUMBER
+            + "(?:\\s*(?:ページ|頁)?\\s*[,、，・]\\s*第?" + NUMBER + "){0,50})\\s*(?:ページ|頁))\\s*[)）]");
     /** Số trang tối đa 300 (SRS), giới hạn chữ số để không tràn int. */
-    private static final Pattern RANGE = Pattern.compile("(\\d{1,6})(?:\\s*[–-]\\s*(\\d{1,6}))?");
+    private static final Pattern RANGE = Pattern
+            .compile("(\\p{Nd}{1,6})(?:\\s*[–\\-〜～~]\\s*(\\p{Nd}{1,6}))?");
+    /** Dấu cách thừa trước dấu câu, còn lại sau khi bỏ số trang; lookbehind để không chậm với chuỗi cách rất dài. */
+    private static final Pattern SPACE_BEFORE_MARK = Pattern.compile("(?<![ \\t])[ \\t]++(?=[.,;:!?。、])");
     private static final Pattern MARKDOWN_SPECIAL = Pattern.compile("([\\\\`*_\\[\\]<>#|~])");
 
     private WikiMarkdown() {}
@@ -70,7 +78,9 @@ public final class WikiMarkdown {
     /** Làm sạch phần thân mô hình viết: bỏ khung ```, ảnh, liên kết, HTML; tiêu đề cấp 1 hạ xuống cấp 2. */
     public static String clean(String raw) {
         if (raw == null) return "";
-        var text = FENCE_END.matcher(FENCE_START.matcher(raw.strip()).replaceFirst("")).replaceFirst("");
+        // gộp dấu cách trước: vài mẫu bên dưới chậm theo bình phương với chuỗi cách rất dài
+        var text = raw.strip().replaceAll("[ \\t]{2,}", " ");
+        text = FENCE_END.matcher(FENCE_START.matcher(text).replaceFirst("")).replaceFirst("");
         text = SCRIPT.matcher(text).replaceAll("");
         text = IMAGE.matcher(text).replaceAll("$1");
         text = LINK.matcher(text).replaceAll("$1");
@@ -84,7 +94,7 @@ public final class WikiMarkdown {
         text = REFERENCE.matcher(text).replaceAll("] -");
         text = REFERENCE_USE.matcher(text).replaceAll("] [");
         text = H1.matcher(text).replaceAll("## ");
-        return text.replaceAll("[ \\t]+(?=[.,;:!?。、])", "").replaceAll("[ \\t]{2,}", " ").strip();
+        return SPACE_BEFORE_MARK.matcher(text).replaceAll("").replaceAll("[ \\t]{2,}", " ").strip();
     }
 
     /** Một trang của tài liệu: tiêu đề, nguồn, phần thân với số trang thành liên kết, liên kết về mục lục. */
@@ -112,9 +122,9 @@ public final class WikiMarkdown {
                 } + "](" + target(INDEX_SLUG, links) + ")\n";
     }
 
-    /** Trang mục lục, xếp theo tên (thứ tự chữ của ngôn ngữ AI), mỗi trang một dòng kèm câu mở đầu. */
+    /** Trang mục lục, xếp theo tên (thứ tự tiếng Việt, chữ Nhật đứng sau), mỗi trang một dòng kèm câu mở đầu. */
     public static String index(List<Entry> entries, Links links, AiLanguage language) {
-        var collator = Collator.getInstance(Locale.forLanguageTag(language.code()));
+        var collator = Collator.getInstance(Locale.forLanguageTag("vi"));
         var sorted = new ArrayList<>(entries);
         sorted.sort(Comparator.comparing(Entry::title, collator));
         var lines = sorted.stream().map(e -> {
@@ -161,8 +171,10 @@ public final class WikiMarkdown {
         var out = new StringBuilder();
         var m = PAGE_REF.matcher(body);
         while (m.find()) {
+            boolean japaneseForm = m.group(1) == null;
+            if (japaneseForm && language != AiLanguage.JA) continue; // không phải trích dẫn: giữ nguyên
             var parts = new ArrayList<String>();
-            var r = RANGE.matcher(m.group(1) == null ? m.group(2) : m.group(1));
+            var r = RANGE.matcher(japaneseForm ? m.group(2) : m.group(1));
             while (r.find()) {
                 int from = Integer.parseInt(r.group(1));
                 int to = r.group(2) == null ? from : Integer.parseInt(r.group(2));
@@ -171,15 +183,18 @@ public final class WikiMarkdown {
                 parts.add(links == Links.APP ? "[" + label + "](/documents/" + documentId + "?page=" + from + ")"
                         : label);
             }
+            if (japaneseForm && parts.isEmpty()) continue;
             var replacement = parts.isEmpty() ? "" : switch (language) {
                 case VI -> "(trang " + String.join(", ", parts) + ")";
                 case EN -> "(p. " + String.join(", ", parts) + ")";
                 case JA -> "(" + String.join(", ", parts) + "ページ)";
             };
+            // "[甲]（…）" đổi sang ngoặc thường sẽ thành cú pháp liên kết
+            if (!replacement.isEmpty() && m.start() > 0 && body.charAt(m.start() - 1) == ']') replacement = " " + replacement;
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(out);
-        return out.toString().replaceAll("[ \\t]+(?=[.,;:!?。、])", "");
+        return SPACE_BEFORE_MARK.matcher(out).replaceAll("");
     }
 
     /** Đoạn văn đầu tiên không phải tiêu đề, bỏ số trang, tối đa {@value #MAX_BLURB} ký tự. */
@@ -187,8 +202,8 @@ public final class WikiMarkdown {
         for (var line : body.split("\\R")) {
             var text = line.strip();
             if (text.isEmpty() || text.startsWith("#")) continue;
-            text = PAGE_REF.matcher(text.replaceFirst("^[-*+]\\s+", "")).replaceAll("")
-                    .replaceAll("[ \\t]+(?=[.,;:!?。、])", "").replaceAll("\\s{2,}", " ").strip();
+            text = PAGE_REF.matcher(text.replaceFirst("^[-*+]\\s+", "")).replaceAll("");
+            text = SPACE_BEFORE_MARK.matcher(text).replaceAll("").replaceAll("\\s{2,}", " ").strip();
             if (text.codePointCount(0, text.length()) > MAX_BLURB) {
                 text = text.substring(0, text.offsetByCodePoints(0, MAX_BLURB)).strip() + "…";
             }
