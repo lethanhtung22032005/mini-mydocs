@@ -124,4 +124,16 @@ describe('Tìm kiếm thông minh', () => {
     await screen.findByRole('heading', { name: 'Biên bản' })
     await waitFor(() => expect(requests).toHaveLength(2))
   })
+
+  it('mở kết quả thì mang theo đoạn trích để tô sáng trong PDF', async () => {
+    const State = () => <output aria-label="kèm theo">{JSON.stringify(useLocation().state)}</output>
+    render(
+      <MemoryRouter initialEntries={['/search?q=nh%C3%A0']}>
+        <App />
+        <State />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('link', { name: /Trang 5/ }))
+    expect(screen.getByLabelText('kèm theo').textContent).toBe('{"excerpt":"Chấm dứt hợp đồng sớm"}')
+  })
 })

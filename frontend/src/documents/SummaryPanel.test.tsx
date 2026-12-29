@@ -145,6 +145,24 @@ describe('Tóm tắt AI', () => {
     expect(asked).toHaveLength(before)
   })
 
+  it('số trang lẻ thì chưa đọc và chưa tạo được', async () => {
+    open()
+    await screen.findByRole('button', { name: 'Tạo tóm tắt' })
+    fireEvent.change(screen.getByLabelText('Từ trang'), { target: { value: '1.5' } })
+    fireEvent.change(screen.getByLabelText('Đến trang'), { target: { value: '3' } })
+    expect(screen.getByText(/số nguyên/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tạo tóm tắt' })).toBeNull()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('chọn khoảng trang chưa có bản thì nói rõ là khoảng đang chọn', async () => {
+    open()
+    await screen.findByText('Chưa có bản tóm tắt cho tài liệu này.')
+    fireEvent.change(screen.getByLabelText('Từ trang'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Đến trang'), { target: { value: '3' } })
+    await screen.findByText('Chưa có bản tóm tắt cho kiểu và khoảng trang đang chọn.')
+  })
+
   it('mở lại bản đã lưu từ danh sách', async () => {
     saved = [{ style: 'BRIEF', pageFrom: 3, pageTo: 4, createdAt: '2026-12-17T01:00:00Z' }]
     open()

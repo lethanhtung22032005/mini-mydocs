@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, setAccessToken } from './api/client'
 import App from './App'
+import { stops } from './documents/chatMemory'
 
 type Reply = { status: number; data?: unknown }
 let calls: string[]
@@ -97,6 +98,17 @@ describe('phiên đăng nhập', () => {
     press('Đăng xuất')
     await heading('Đăng nhập')
     expect(calls).toContain('POST /auth/logout')
+  })
+
+  it('đăng xuất thì hủy câu hỏi AI đang chạy', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    const running = new AbortController()
+    stops.set(5, running)
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+    expect(running.signal.aborted).toBe(true)
   })
 
   it('đăng xuất không thành công thì vẫn ở trong phiên và báo lỗi', async () => {

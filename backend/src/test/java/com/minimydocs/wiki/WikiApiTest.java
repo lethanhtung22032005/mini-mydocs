@@ -31,10 +31,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -399,5 +402,17 @@ class WikiApiTest extends MySqlTest {
             release.countDown();
         }
         waitIdle(a);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void loiLucCapNhatThiLogKhongKemThongBaoCuaNgoaiLe(CapturedOutput output) throws Exception {
+        document(a, "Một.pdf");
+        when(generator.model()).thenThrow(new IllegalStateException("noi-dung-rieng-tu"));
+
+        buildAndWait(a);
+
+        assertThat(output).contains("Cập nhật wiki của người dùng " + userA + " lỗi")
+                .contains("WikiService.run").doesNotContain("noi-dung-rieng-tu");
     }
 }

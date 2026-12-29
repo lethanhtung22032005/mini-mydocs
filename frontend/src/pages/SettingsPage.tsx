@@ -7,6 +7,7 @@ import { Field } from '../components/Field'
 import { ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { AiQuotaCard } from '../usage/AiQuotaCard'
+import { megabytes } from '../documents/types'
 
 type Profile = {
   email: string
@@ -18,7 +19,6 @@ type Profile = {
 
 const MAX_AVATAR = 2 * 1024 * 1024
 const card = 'rounded-lg border border-slate-200 bg-white p-5'
-const megabytes = (bytes: number) => `${Number((bytes / 1024 / 1024).toFixed(1))} MB`
 
 export function SettingsPage() {
   const [profile, setProfile] = useState<Profile>()

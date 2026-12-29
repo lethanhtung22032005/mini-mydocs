@@ -37,6 +37,15 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     return () => controller.abort()
   }, [])
 
+  // Đóng hay tải lại trang lúc này là mất file đang chờ
+  const busy = items.some((i) => i.state === 'waiting' || i.state === 'uploading')
+  useEffect(() => {
+    if (!busy) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [busy])
+
   const change = (id: number, patch: Partial<UploadItem>) =>
     setItems((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)))
 

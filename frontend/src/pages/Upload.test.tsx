@@ -90,6 +90,24 @@ describe('tải lên', () => {
     await waitFor(() => expect(lists).toBeGreaterThan(before))
   })
 
+  it('đang tải mà đóng trang thì trình duyệt hỏi lại, tải xong thì thôi', async () => {
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    let release = () => {}
+    holds['a.pdf'] = new Promise((resolve) => (release = resolve))
+    await open()
+    expect(leaving()).toBe(false)
+    choose(pdf('a.pdf'))
+    await waitFor(() => expect(uploads).toHaveLength(1))
+    expect(leaving()).toBe(true)
+    release()
+    await within(await line('a.pdf')).findByText('Đã tải lên')
+    expect(leaving()).toBe(false)
+  })
+
   it('kéo thả cũng tải lên', async () => {
     await open()
     fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { types: ['Files'], files: [pdf('keo.pdf')] } })

@@ -85,6 +85,9 @@ class DocumentFileApiTest extends MySqlTest {
         assertThat(response.getHeader("Content-Disposition")).startsWith("inline").contains("filename*=UTF-8''");
         assertThat(response.getHeader("Accept-Ranges")).isEqualTo("bytes");
         assertThat(response.getHeader("Cache-Control")).contains("private");
+        // File của người dùng mở thẳng trên trình duyệt thì không được chạy script với quyền của trang
+        assertThat(response.getHeader("Content-Security-Policy")).isEqualTo("sandbox");
+        assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
     }
 
     @Test

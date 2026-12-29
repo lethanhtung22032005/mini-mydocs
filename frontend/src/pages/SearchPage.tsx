@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { useTitle } from '../components/useTitle'
 import { highlight } from '../search/highlight'
+import type { SourceState } from '../documents/types'
 
 type Hit = { documentId: number; title: string; pageNumber: number; snippet: string; score: number }
 type State = { q: string; hits: Hit[] } | { q: string; error: string }
@@ -66,6 +67,7 @@ export function SearchPage() {
               <h2 className="font-semibold">
                 <Link
                   to={`/documents/${group.id}?page=${group.hits[0].pageNumber}`}
+                  state={{ excerpt: group.hits[0].snippet } satisfies SourceState}
                   className="text-primary hover:underline"
                 >
                   {group.title}
@@ -76,6 +78,7 @@ export function SearchPage() {
                   <li key={hit.pageNumber + hit.snippet}>
                     <Link
                       to={`/documents/${hit.documentId}?page=${hit.pageNumber}`}
+                      state={{ excerpt: hit.snippet } satisfies SourceState}
                       className="block rounded p-2 hover:bg-slate-50"
                     >
                       <span className="mr-2 text-xs font-medium text-slate-500">Trang {hit.pageNumber}</span>

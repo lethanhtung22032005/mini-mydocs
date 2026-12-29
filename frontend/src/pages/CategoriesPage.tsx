@@ -91,7 +91,7 @@ export function CategoriesPage() {
                 <span>
                   <button
                     type="button"
-                    aria-label="Sửa"
+                    aria-label={`Sửa danh mục ${category.name}`}
                     title="Sửa"
                     className="cursor-pointer rounded p-2 hover:bg-slate-100"
                     onClick={() => setAction({ kind: 'edit', category })}
@@ -100,7 +100,7 @@ export function CategoriesPage() {
                   </button>
                   <button
                     type="button"
-                    aria-label="Xóa"
+                    aria-label={`Xóa danh mục ${category.name}`}
                     title="Xóa"
                     className="cursor-pointer rounded p-2 hover:bg-slate-100"
                     onClick={() => setAction({ kind: 'delete', category })}

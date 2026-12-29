@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { chosen } from './chatMemory'
+import { chosen, forgetChats } from './chatMemory'
 import { ChatPanel } from './ChatPanel'
 
 let posts: { url: string; question: string }[]
@@ -63,10 +63,12 @@ let calls: string[]
 let gate: Promise<void> | undefined
 
 let partial = ''
+let signals: AbortSignal[]
 const event = (name: string, data: unknown) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`
 
 /** Máy chủ giả của dòng trả lời: gửi `partial` trước, chờ `hold`, rồi gửi done hoặc error. */
 const streaming = async (url: string, init: RequestInit) => {
+  signals.push(init.signal!)
   posts.push({ url, question: JSON.parse(init.body as string).question })
   const encoder = new TextEncoder()
   return new Response(
@@ -85,6 +87,7 @@ const streaming = async (url: string, init: RequestInit) => {
 
 beforeEach(() => {
   posts = []
+  signals = []
   history = []
   chosen.clear()
   sessions = [{ sessionId: 9, documentId: 3, title: null }]
@@ -99,6 +102,7 @@ beforeEach(() => {
   api.defaults.adapter = adapter
 })
 afterEach(() => {
+  forgetChats()
   cleanup()
   vi.unstubAllGlobals()
 })
@@ -142,6 +146,19 @@ describe('Hỏi đáp AI', () => {
     open({})
     const link = await screen.findByRole('link', { name: '[1] Hợp đồng – trang 2' })
     expect(link.getAttribute('href')).toBe('/documents/3?page=2')
+  })
+
+  it('liên kết nguồn mang theo đoạn trích để trang tài liệu tô sáng', async () => {
+    const Where = () => <output aria-label="kèm theo">{JSON.stringify(useLocation().state)}</output>
+    history = [cited]
+    render(
+      <MemoryRouter>
+        <ChatPanel documentId={3} />
+        <Where />
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('link', { name: '[1] Hợp đồng – trang 2' }))
+    expect(screen.getByLabelText('kèm theo').textContent).toBe('{"excerpt":"Thời hạn thuê 12 tháng"}')
   })
 
   it('gửi bằng nút hoặc Enter, hiện câu hỏi ngay trong lúc chờ', async () => {
@@ -297,6 +314,173 @@ describe('Hỏi đáp AI', () => {
     fireEvent.click(again, { detail: 2 })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toHaveLength(1)
+  })
+
+  it('dừng khi đang gõ câu khác: giữ câu đang gõ, câu vừa dừng gửi lại được', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    type('Câu khác')
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Gửi lại' }))
+    await waitFor(() => expect(posts.map((p) => p.question)).toEqual(['Thời hạn?', 'Thời hạn?']))
+    expect(box().value).toBe('Câu khác')
+  })
+
+  it('đăng xuất thì hủy câu đang trả lời và không giữ lại gì cho người sau', async () => {
+    hold = new Promise(() => {})
+    partial = 'Một nửa'
+    const first = open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await screen.findByText('Một nửa')
+    first.unmount()
+    forgetChats()
+    expect(signals[0].aborted).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    open()
+    await ready()
+    expect(box().value).toBe('')
+    expect(screen.queryByText('Một nửa')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Dừng' })).toBeNull()
+  })
+
+  it('đang cuộn lên đọc thì chữ mới không kéo xuống; gửi câu mới thì xuống cuối', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      history = [message(1, 'USER', 'Cũ'), cited]
+      let release = () => {}
+      hold = new Promise((resolve) => (release = resolve))
+      open()
+      await ready()
+      const log = screen.getByRole('log')
+      Object.defineProperties(log, { scrollHeight: { value: 1000 }, clientHeight: { value: 300 } })
+      log.scrollTop = 100
+      fireEvent.scroll(log)
+      type('Thời hạn?')
+      scroll.mockClear()
+      send()
+      expect(scroll).toHaveBeenCalled()
+      log.scrollTop = 100
+      fireEvent.scroll(log)
+      scroll.mockClear()
+      answer = { ...cited, messageId: 5 }
+      release()
+      await waitFor(() => expect(screen.getAllByText('12 tháng')).toHaveLength(2))
+      expect(scroll).not.toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('bấm Gửi hay Dừng bằng bàn phím thì con trỏ về ô nhập, không rơi mất', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    screen.getByRole('button', { name: 'Gửi' }).focus()
+    send() // detail = 0 như khi nhấn Enter trên nút
+    expect(document.activeElement).toBe(box())
+    const stop = screen.getByRole('button', { name: 'Dừng' })
+    stop.focus()
+    fireEvent.click(stop)
+    await screen.findByRole('button', { name: 'Gửi' })
+    expect(document.activeElement).toBe(box())
+  })
+
+  it('cuộn lên ở phiên này rồi mở phiên khác thì phiên mới vẫn xuống cuối', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      sessions = [
+        { sessionId: 9, documentId: 3, title: 'Một' },
+        { sessionId: 8, documentId: 3, title: 'Hai' },
+      ]
+      other = {
+        9: [message(1, 'USER', 'Ở phiên một')],
+        8: [message(2, 'USER', 'Ở phiên hai')], // cùng số tin với phiên một
+      }
+      open()
+      await screen.findByText('Ở phiên một')
+      const log = screen.getByRole('log')
+      Object.defineProperties(log, { scrollHeight: { value: 1000 }, clientHeight: { value: 300 } })
+      log.scrollTop = 100
+      fireEvent.scroll(log)
+      scroll.mockClear()
+      await screen.findByRole('option', { name: 'Hai' })
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: '8' } })
+      await screen.findByText('Ở phiên hai')
+      expect(scroll).toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('giữ phím Enter trên nút Dừng không gửi lại câu vừa dừng', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    fireEvent.keyDown(box(), { key: 'Enter', repeat: true })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(posts).toHaveLength(1)
+  })
+
+  it('ô nhập chỉ có khoảng trắng lúc dừng thì vẫn trả lại câu hỏi', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    type('  ')
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+  })
+
+  it('bản nháp ở lần mở trước không làm câu vừa dừng hiện hai nơi', async () => {
+    hold = new Promise(() => {})
+    const first = open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    type('nháp cũ')
+    first.unmount()
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
+  })
+
+  it('bấm Gửi lại bằng bàn phím thì con trỏ về ô nhập', async () => {
+    failure = { data: { message: 'AI đang bận.' } }
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    const again = await screen.findByRole('button', { name: 'Gửi lại' })
+    again.focus()
+    fireEvent.click(again)
+    expect(document.activeElement).toBe(box())
+  })
+
+  it('báo cho trình đọc màn hình khi có câu trả lời', async () => {
+    open()
+    await ready()
+    expect(screen.queryByText('Đã có câu trả lời.')).toBeNull()
+    type('Thời hạn?')
+    send()
+    expect((await screen.findByText('Đã có câu trả lời.')).getAttribute('aria-live')).toBe('polite')
   })
 
   const saved = [message(11, 'USER', 'Thời hạn?'), { ...cited, messageId: 12 }]

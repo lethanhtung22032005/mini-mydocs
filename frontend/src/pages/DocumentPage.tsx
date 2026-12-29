@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios'
 import { ArrowLeft, Download } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
 import { Empty, ErrorState, Loading } from '../components/states'
@@ -10,7 +10,7 @@ import { useTitle } from '../components/useTitle'
 import { AiTabs } from '../documents/AiTabs'
 import { PdfViewer, type SourceHighlight } from '../documents/PdfViewer'
 import { FavoriteButton } from '../documents/FavoriteButton'
-import { formatSize, STATUS_LABELS, type Doc } from '../documents/types'
+import { formatSize, STATUS_LABELS, type Doc, type SourceState } from '../documents/types'
 
 const back = (
   <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-primary">
@@ -33,9 +33,14 @@ function Detail({ id }: { id: number }) {
   const [doc, setDoc] = useState<Doc>()
   const [error, setError] = useState<{ missing: boolean; message: string }>()
   const [version, setVersion] = useState(0)
-  const [source, setSource] = useState<SourceHighlight>()
   const [retry, setRetry] = useState(0)
   const [params, setParams] = useSearchParams()
+  const page = Math.trunc(Number(params.get('page'))) || 1
+  // Mở từ nguồn ở AI Chat hoặc kết quả tìm kiếm: tô sáng đoạn trích, bỏ dấu "…" cho biết chữ bị cắt
+  const state = useLocation().state as Partial<SourceState> | null
+  const [source, setSource] = useState<SourceHighlight | undefined>(() =>
+    typeof state?.excerpt === 'string' ? { page, text: state.excerpt.replace(/^…|…$/g, '') } : undefined,
+  )
   const toast = useToast()
   useTitle(doc?.title ?? 'Tài liệu') // không để sót tiêu đề của trang trước
   const viewer = useRef<HTMLDivElement>(null)
@@ -63,7 +68,6 @@ function Detail({ id }: { id: number }) {
     return () => clearTimeout(timer)
   }, [doc, retry, error?.missing])
 
-  const page = Math.trunc(Number(params.get('page'))) || 1
   const goTo = useCallback(
     (next: number) =>
       setParams(

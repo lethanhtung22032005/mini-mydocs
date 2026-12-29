@@ -46,7 +46,8 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
   }, [documentId, savedVersion])
 
   const whole = !from && !to
-  const valid = whole || (Number(from) >= 1 && Number(from) <= Number(to))
+  const integers = Number.isInteger(Number(from)) && Number.isInteger(Number(to))
+  const valid = whole || (integers && Number(from) >= 1 && Number(from) <= Number(to))
   const variant: Variant = { style, pageFrom: Number(from), pageTo: Number(to) }
   const page = 'w-24 rounded-lg border border-slate-300 px-2 py-1.5'
 
@@ -113,7 +114,9 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
           onSaved={refresh}
         />
       ) : (
-        <p className="text-slate-500">Nhập cả hai ô, trang đầu không lớn hơn trang cuối (bỏ trống là cả tài liệu).</p>
+        <p className="text-slate-500">
+          Nhập cả hai ô bằng số nguyên, trang đầu không lớn hơn trang cuối (bỏ trống là cả tài liệu).
+        </p>
       )}
     </div>
   )
@@ -256,7 +259,13 @@ function SummaryView({
           <p className="text-xs text-slate-500">Tạo lúc {new Date(summary.createdAt).toLocaleString('vi-VN')}</p>
         </>
       ) : (
-        !busy && <p className="text-slate-500">Chưa có bản tóm tắt cho tài liệu này.</p>
+        !busy && (
+          <p className="text-slate-500">
+            {style === 'KEY_POINTS' && !pageFrom
+              ? 'Chưa có bản tóm tắt cho tài liệu này.'
+              : 'Chưa có bản tóm tắt cho kiểu và khoảng trang đang chọn.'}
+          </p>
+        )
       )}
       <button type="button" disabled={busy} onClick={generate} className="btn-primary gap-2">
         <Sparkles className="size-4" aria-hidden />
