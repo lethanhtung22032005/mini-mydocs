@@ -375,7 +375,7 @@ export const MESSAGES = {
 
   // Trang tài liệu và trình xem PDF
   'Về Tài liệu của tôi': ['Back to My documents', 'マイドキュメントに戻る'],
-  'Tài liệu': ['Document', 'ドキュメント'],
+  'Tài liệu': ['Documents', 'ドキュメント'],
   'Không tìm thấy tài liệu.': ['Document not found.', 'ドキュメントが見つかりません。'],
   'Đang chuyển file Word sang PDF để xem…': [
     'Converting the Word file to PDF for viewing…',
@@ -395,7 +395,7 @@ export const MESSAGES = {
   ],
   'Trang đang xem': ['Current page', '表示中のページ'],
   'Thu nhỏ': ['Zoom out', '縮小'],
-  Vừa: ['Fit', '全体表示'],
+  Vừa: ['Fit', '幅に合わせる'],
   'Phóng to': ['Zoom in', '拡大'],
   'Vừa chiều rộng': ['Fit width', '幅に合わせる'],
   'Không mở được file PDF này.': ['This PDF can’t be opened.', 'このPDFを開けません。'],
@@ -591,6 +591,7 @@ export const MESSAGES = {
     '「Wikiを更新」を押すと、AIが準備完了の各ドキュメントを1ページにまとめ、目次も作成します。',
   ],
   'Không tìm thấy trang wiki này.': ['This wiki page was not found.', 'このWikiページは見つかりません。'],
+  'Mục lục wiki': ['Wiki index', 'Wiki目次'],
   'Về mục lục': ['Back to index', '目次に戻る'],
   'Đã cập nhật wiki.': ['Wiki updated.', 'Wikiを更新しました。'],
   'AI đang bận hoặc đã hết lượt dùng nên wiki dừng giữa chừng. Các tài liệu còn lại sẽ được tạo ở lần cập nhật sau.': [

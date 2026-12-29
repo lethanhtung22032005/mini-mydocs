@@ -14,7 +14,7 @@ const PARTS = [
 /** Cắt chuỗi thay vì dùng Date: ngày đã theo giờ Việt Nam, không đổi theo múi giờ của máy. */
 const short = (date: string) => {
   const [month, day] = [date.slice(5, 7), date.slice(8, 10)]
-  return locale() === 'vi-VN' ? `${day}/${month}` : `${month}/${day}`
+  return locale() === 'ja-JP' ? `${month}/${day}` : `${day}/${month}`
 }
 
 /** Biểu đồ sử dụng AI 30 ngày (FR-DSH-06). Hai thang đo khác nhau nên là hai biểu đồ. */

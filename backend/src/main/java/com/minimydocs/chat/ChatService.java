@@ -1,5 +1,6 @@
 package com.minimydocs.chat;
 
+import com.minimydocs.ai.AiLanguage;
 import com.minimydocs.ai.AiOperation;
 import com.minimydocs.ai.AiQuota;
 import com.minimydocs.ai.AiUnavailableException;
@@ -295,11 +296,14 @@ public class ChatService {
     }
 
     private static String notFoundText(String language, boolean library) {
-        if ("en".equals(language)) {
-            return library ? "This information was not found in your library."
+        return switch (AiLanguage.of(language)) {
+            case VI -> library ? "Không tìm thấy thông tin này trong thư viện."
+                    : "Không tìm thấy thông tin này trong tài liệu.";
+            case EN -> library ? "This information was not found in your library."
                     : "This information was not found in the document.";
-        }
-        return library ? "Không tìm thấy thông tin này trong thư viện." : "Không tìm thấy thông tin này trong tài liệu.";
+            case JA -> library ? "ライブラリ内にこの情報は見つかりませんでした。"
+                    : "ドキュメント内にこの情報は見つかりませんでした。";
+        };
     }
 
     private ChatDtos.Message save(long userId, long sessionId, String question, String text, List<Integer> sources,

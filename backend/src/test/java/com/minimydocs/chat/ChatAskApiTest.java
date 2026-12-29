@@ -221,6 +221,10 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(message.path("citations")).isEmpty();
         assertThat(messageCount()).isEqualTo(2);
         verify(generator, never()).answer(any(), any(), any(), any());
+
+        jdbc.update("update users set ai_language = 'ja' where id = ?", a.id());
+        assertThat(body(ask(a, "Bao lâu?")).path("answer").asText())
+                .isEqualTo("ドキュメント内にこの情報は見つかりませんでした。");
     }
 
     @Test

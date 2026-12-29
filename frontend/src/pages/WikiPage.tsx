@@ -129,7 +129,7 @@ export function WikiPage() {
   }, [slug, version, hasPages])
 
   const shown = page?.slug === slug ? page : undefined
-  useTitle(shown && 'title' in shown ? `Wiki: ${shown.title}` : t('Wiki'))
+  useTitle(shown && 'title' in shown ? `Wiki: ${slug === INDEX ? t('Mục lục wiki') : shown.title}` : t('Wiki'))
 
   async function build() {
     setStarting(true)
@@ -287,7 +287,7 @@ export function WikiPage() {
                       }`
                     }
                   >
-                    <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{p.slug === INDEX ? t('Mục lục wiki') : p.title}</span>
                     {p.status === 'FAILED' && (
                       <TriangleAlert
                         className="size-4 shrink-0 text-amber-600"

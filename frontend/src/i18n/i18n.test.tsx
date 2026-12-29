@@ -3,6 +3,11 @@ import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 import errorCodes from '../../../backend/src/main/java/com/minimydocs/common/ErrorCode.java?raw'
 import processingErrors from '../../../backend/src/main/java/com/minimydocs/processing/ProcessingError.java?raw'
+import chatDtos from '../../../backend/src/main/java/com/minimydocs/chat/ChatDtos.java?raw'
+import summaryService from '../../../backend/src/main/java/com/minimydocs/ai/SummaryService.java?raw'
+import authService from '../../../backend/src/main/java/com/minimydocs/auth/AuthService.java?raw'
+import profileService from '../../../backend/src/main/java/com/minimydocs/auth/ProfileService.java?raw'
+import validation from '../../../backend/src/main/resources/ValidationMessages.properties?raw'
 import { detect, msg, setLang, translate, useT } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MESSAGES } from './messages'
@@ -80,6 +85,21 @@ describe('thông báo từ máy chủ', () => {
       Array.from((errorCodes + processingErrors).matchAll(/^ {4}[A-Z_]+\((HttpStatus|")/gm)).length,
     )
     expect(all.filter((message) => !Object.hasOwn(MESSAGES, message))).toEqual([])
+  })
+
+  it.each([
+    [chatDtos, 'Danh mục đã xóa'],
+    [chatDtos, 'Danh mục: '],
+    [chatDtos, 'Toàn bộ thư viện'],
+    [summaryService, 'Các trang này không có chữ để tóm tắt'],
+    [summaryService, 'Khoảng trang phải nằm trong 1–'],
+    [authService, 'Mật khẩu quá dài, tối đa 72 byte'],
+    [profileService, 'Mật khẩu quá dài, tối đa 72 byte'],
+    [profileService, 'Mật khẩu hiện tại không đúng'],
+    [validation, 'Mật khẩu phải có cả chữ và số'],
+  ])('câu riêng lẻ khớp từng chữ với máy chủ (%#)', (source, message) => {
+    expect(source.includes(`"${message}"`) || source.includes(`=${message}`)).toBe(true)
+    expect(Object.keys(MESSAGES).some((key) => key === message || key.startsWith(`${message}{`))).toBe(true)
   })
 
   it('câu có số thì dịch cả câu; câu lạ thì giữ nguyên', () => {

@@ -68,7 +68,7 @@ public class SummaryGenerator {
 
     /**
      * @param sections đoạn văn theo thứ tự trang (một trang có thể nhiều đoạn)
-     * @param language "vi" hoặc "en" theo Settings
+     * @param language "vi", "en" hoặc "ja" theo Settings
      * @param style kiểu tóm tắt
      * @throws AiUnavailableException thiếu key, Gemini lỗi hoặc trả sai cấu trúc hai lần
      */
@@ -122,7 +122,7 @@ public class SummaryGenerator {
                 Viết bằng %s, dù tài liệu viết bằng ngôn ngữ nào.
                 %s Tài liệu quá ngắn thì ít hơn.
                 Trường answer chỉ dùng cho câu hỏi ôn tập, kiểu khác bỏ trống.
-                """.formatted("en".equals(language) ? "tiếng Anh" : "tiếng Việt", style.instruction())
+                """.formatted(AiLanguage.of(language).promptName(), style.instruction())
                 + converter.getFormat();
     }
 

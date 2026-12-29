@@ -1,5 +1,6 @@
 package com.minimydocs.wiki;
 
+import com.minimydocs.ai.AiLanguage;
 import com.minimydocs.ai.AiOperation;
 import com.minimydocs.ai.AiQuota;
 import com.minimydocs.ai.AiUnavailableException;
@@ -59,7 +60,6 @@ public class WikiService {
     private static final int STOP_AFTER_FAILURES = 2;
     private static final String QUOTA = "AI_QUOTA_EXCEEDED";
     private static final Pattern SLUG = Pattern.compile("[a-z0-9-]{1,100}");
-    private static final String INDEX_TITLE = "Mục lục wiki";
 
     /** Tiến độ của lần cập nhật; các trường đổi trong luồng nền, đọc ở luồng HTTP. */
     private static final class Progress {
@@ -132,10 +132,11 @@ public class WikiService {
         var all = pages.findByUserIdOrderById(userId);
         var index = all.stream().filter(p -> p.getDocument() == null).findFirst();
         var infos = new ArrayList<WikiDtos.PageInfo>();
-        index.ifPresent(p -> infos.add(info(p)));
+        var language = language(userId);
+        index.ifPresent(p -> infos.add(info(p, language)));
         all.stream().filter(p -> p.getDocument() != null)
                 .sorted((x, y) -> x.getDocument().getTitle().compareToIgnoreCase(y.getDocument().getTitle()))
-                .forEach(p -> infos.add(info(p)));
+                .forEach(p -> infos.add(info(p, language)));
         return new WikiDtos.Status(active, progress == null ? 0 : progress.total, progress == null ? 0 : progress.done,
                 progress == null ? 0 : progress.failed, progress != null && progress.stopped,
                 progress == null ? null : progress.startedAt, progress == null ? null : progress.finishedAt,
@@ -147,16 +148,17 @@ public class WikiService {
         if (WikiMarkdown.INDEX_SLUG.equals(slug)) {
             var index = pages.findByUserIdAndDocumentIsNull(userId)
                     .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+            var language = language(userId);
             // dựng lại từ các trang hiện có: tài liệu bị xóa thì biến khỏi mục lục ngay
-            var content = WikiMarkdown.index(entries(pages.findByUserIdOrderById(userId)), Links.APP);
-            return new WikiDtos.Page(slug, INDEX_TITLE, null, index.getStatus(), index.getGeneratedAt(), content);
+            var content = WikiMarkdown.index(entries(pages.findByUserIdOrderById(userId)), Links.APP, language);
+            return new WikiDtos.Page(slug, WikiMarkdown.indexTitle(language), null, index.getStatus(), index.getGeneratedAt(), content);
         }
         var page = pages.findByUserIdAndSlug(userId, slug)
                 .filter(p -> p.getDocument() != null)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         var document = page.getDocument();
         return new WikiDtos.Page(slug, document.getTitle(), document.getId(), page.getStatus(), page.getGeneratedAt(),
-                compose(page, Links.APP));
+                compose(page, Links.APP, language(userId)));
     }
 
     /** Toàn bộ wiki dạng zip, liên kết giữa các file .md (FR-WIKI-03). */
@@ -297,14 +299,15 @@ public class WikiService {
         transaction.executeWithoutResult(status -> {
             var user = users.findByIdForUpdate(userId).orElse(null);
             if (user == null) return;
+            var language = AiLanguage.of(user.getAiLanguage());
             var index = pages.findByUserIdAndDocumentIsNull(userId).orElseGet(() -> {
                 var created = new WikiPage();
                 created.setUser(user);
                 created.setSlug(WikiMarkdown.INDEX_SLUG);
-                created.setTitle(INDEX_TITLE);
+                created.setTitle(WikiMarkdown.indexTitle(language));
                 return created;
             });
-            index.setBody(WikiMarkdown.index(entries(pages.findByUserIdOrderById(userId)), Links.FILE));
+            index.setBody(WikiMarkdown.index(entries(pages.findByUserIdOrderById(userId)), Links.FILE, language));
             index.setStatus(WikiStatus.READY);
             index.setGeneratedAt(Instant.now());
             pages.saveAndFlush(index);
@@ -347,10 +350,15 @@ public class WikiService {
         var all = pages.findByUserIdOrderById(userId);
         var result = new LinkedHashMap<String, String>();
         if (all.isEmpty()) return result;
-        result.put(WikiMarkdown.INDEX_SLUG + ".md", WikiMarkdown.index(entries(all), Links.FILE));
+        var language = language(userId);
+        result.put(WikiMarkdown.INDEX_SLUG + ".md", WikiMarkdown.index(entries(all), Links.FILE, language));
         all.stream().filter(p -> p.getDocument() != null)
-                .forEach(p -> result.put(p.getSlug() + ".md", compose(p, Links.FILE)));
+                .forEach(p -> result.put(p.getSlug() + ".md", compose(p, Links.FILE, language)));
         return result;
+    }
+
+    private AiLanguage language(long userId) {
+        return AiLanguage.of(users.findById(userId).map(u -> u.getAiLanguage()).orElse(null));
     }
 
     private static List<Entry> entries(List<WikiPage> all) {
@@ -359,20 +367,23 @@ public class WikiService {
                 .toList();
     }
 
-    private static String compose(WikiPage page, Links links) {
+    /** Khung trang theo ngôn ngữ của phần thân; trang chưa có thân thì theo Settings. */
+    private static String compose(WikiPage page, Links links, AiLanguage current) {
         var document = page.getDocument();
-        return WikiMarkdown.page(document.getTitle(), document.getId(), document.getPageCount(), page.getBody(), links);
+        var language = page.getBody() == null ? current : AiLanguage.of(page.getLanguage());
+        return WikiMarkdown.page(document.getTitle(), document.getId(), document.getPageCount(), page.getBody(), links,
+                language);
     }
 
-    private static WikiDtos.PageInfo info(WikiPage p) {
+    private static WikiDtos.PageInfo info(WikiPage p, AiLanguage language) {
         var document = p.getDocument();
-        return new WikiDtos.PageInfo(p.getSlug(), document == null ? INDEX_TITLE : document.getTitle(),
+        return new WikiDtos.PageInfo(p.getSlug(), document == null ? WikiMarkdown.indexTitle(language) : document.getTitle(),
                 document == null ? null : document.getId(), p.getStatus(), p.getGeneratedAt(), p.getBody() != null);
     }
 
     /** Tài liệu sẵn sàng cần sinh (lại): chưa có trang, trang lỗi, đã xử lý lại, đổi ngôn ngữ hoặc đổi prompt. */
     private List<Document> pending(long userId, List<WikiPage> all) {
-        var language = users.findById(userId).map(u -> u.getAiLanguage()).orElse("vi");
+        var language = language(userId).code();
         var byDocument = all.stream().filter(p -> p.getDocument() != null)
                 .collect(Collectors.toMap(p -> p.getDocument().getId(), Function.identity()));
         return documents.findByUserIdAndStatusOrderById(userId, DocumentStatus.READY).stream()

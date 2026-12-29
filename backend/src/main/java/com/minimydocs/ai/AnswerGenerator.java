@@ -208,7 +208,7 @@ public class AnswerGenerator {
                 Mỗi câu chứa dữ kiện gắn ký hiệu nguồn [n] đúng với đoạn đã dùng. Không tự đặt số trang hay tên tài liệu.
                 Nếu các đoạn mâu thuẫn, nêu cả hai và trích cả hai nguồn.
                 Trả lời bằng %s, ngắn gọn, dùng gạch đầu dòng khi liệt kê.
-                """.formatted("en".equals(language) ? "tiếng Anh" : "tiếng Việt");
+                """.formatted(AiLanguage.of(language).promptName());
     }
 
     private static String streamSystem(String language) {

@@ -2,6 +2,7 @@ package com.minimydocs.wiki;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.minimydocs.ai.AiLanguage;
 import com.minimydocs.wiki.WikiMarkdown.Entry;
 import com.minimydocs.wiki.WikiMarkdown.Links;
 import java.util.List;
@@ -38,7 +39,7 @@ class WikiMarkdownTest {
     void soTrangThanhLienKetTrongAppVaBoSoTrangKhongTonTai() {
         var body = "## Tổng quan\nGiá thuê 5 triệu (trang 3). Đặt cọc (trang 2, 99). Phụ lục (Trang 4–5). Sai (trang 0).";
 
-        var app = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.APP);
+        var app = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.APP, AiLanguage.VI);
 
         assertThat(app).startsWith("# Hợp đồng\n");
         assertThat(app).contains("[Hợp đồng](/documents/12)");
@@ -48,14 +49,14 @@ class WikiMarkdownTest {
         assertThat(app).doesNotContain("99", "(trang 0)");
         assertThat(app).contains("](/wiki/" + WikiMarkdown.INDEX_SLUG + ")");
 
-        var file = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.FILE);
+        var file = WikiMarkdown.page("Hợp đồng", 12L, 5, body, Links.FILE, AiLanguage.VI);
         assertThat(file).contains("(trang 3)").contains("(trang 2)").doesNotContain("/documents/", "99");
         assertThat(file).contains("](" + WikiMarkdown.INDEX_SLUG + ".md)");
     }
 
     @Test
     void soTrangQuaDaiKhongLamHongTrang() {
-        var app = WikiMarkdown.page("A", 1L, 5, "## X\nMã (trang 99999999999) và (trang 2–99999999999).", Links.APP);
+        var app = WikiMarkdown.page("A", 1L, 5, "## X\nMã (trang 99999999999) và (trang 2–99999999999).", Links.APP, AiLanguage.VI);
         assertThat(app).contains("## X").doesNotContain("/documents/1?page=9");
     }
 
@@ -78,7 +79,7 @@ class WikiMarkdownTest {
 
     @Test
     void tieuDeCoKyTuMarkdownDuocThoat() {
-        var app = WikiMarkdown.page("[a](http://x) *b*", 1L, 1, "## X\ny", Links.APP);
+        var app = WikiMarkdown.page("[a](http://x) *b*", 1L, 1, "## X\ny", Links.APP, AiLanguage.VI);
         assertThat(app).doesNotContainPattern("(?<!\\\\)\\]\\(http").contains("\\[a\\]");
     }
 
@@ -88,13 +89,36 @@ class WikiMarkdownTest {
                 new Entry("Bảng giá", "bang-gia-2", "## Tổng quan\nBảng giá dịch vụ năm 2026 (trang 1).\n## Khác\nz"),
                 new Entry("Ảnh hợp đồng", "anh-hop-dong-3", null));
 
-        var app = WikiMarkdown.index(entries, Links.APP);
-        var file = WikiMarkdown.index(entries, Links.FILE);
+        var app = WikiMarkdown.index(entries, Links.APP, AiLanguage.VI);
+        var file = WikiMarkdown.index(entries, Links.FILE, AiLanguage.VI);
 
         assertThat(app).startsWith("# ").contains("[Bảng giá](/wiki/bang-gia-2)")
                 .contains("Bảng giá dịch vụ năm 2026").doesNotContain("(trang 1)");
         assertThat(app).contains("[Ảnh hợp đồng](/wiki/anh-hop-dong-3)").contains("chưa tạo được");
         assertThat(app.indexOf("Ảnh hợp đồng")).isLessThan(app.indexOf("Bảng giá"));
         assertThat(file).contains("[Bảng giá](bang-gia-2.md)");
+    }
+
+    @Test
+    void khungTrangTheoNgonNguAi() {
+        var body = "## 概要\n賃料は500万ドン（trang 3）。敷金（2、99ページ）。(trang 4–5)";
+        var ja = WikiMarkdown.page("A", 12L, 5, body, Links.APP, AiLanguage.JA);
+        assertThat(ja).contains("([3](/documents/12?page=3)ページ)", "([2](/documents/12?page=2)ページ)",
+                "([4–5](/documents/12?page=4)ページ)", "元のドキュメント", "5ページ", "目次").doesNotContain("trang", "99");
+
+        var en = WikiMarkdown.page("A", 12L, 5, "## Overview\nRent (trang 3).", Links.FILE, AiLanguage.EN);
+        assertThat(en).contains("Rent (p. 3).", "> Source document: A · 5 pages", "Index").doesNotContain("trang");
+        assertThat(WikiMarkdown.page("A", 1L, 1, "x", Links.FILE, AiLanguage.EN)).contains("· 1 page\n");
+        assertThat(WikiMarkdown.page("A", 1L, 1, null, Links.FILE, AiLanguage.JA)).doesNotContain("Cập nhật");
+    }
+
+    @Test
+    void mucLucTheoNgonNguAi() {
+        var entries = List.of(new Entry("A", "a-1", "## 概要\n要点（3ページ）です。"), new Entry("B", "b-2", null));
+        assertThat(WikiMarkdown.index(entries, Links.FILE, AiLanguage.JA)).startsWith("# Wiki目次\n")
+                .contains("2ページ", "要点です。").doesNotContain("trang", "chưa");
+        assertThat(WikiMarkdown.index(entries, Links.FILE, AiLanguage.EN)).startsWith("# Wiki index\n")
+                .contains("2 pages").doesNotContain("trang", "chưa");
+        assertThat(WikiMarkdown.index(List.of(), Links.FILE, AiLanguage.JA)).doesNotContain("Wiki chưa");
     }
 }

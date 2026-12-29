@@ -58,7 +58,7 @@ public class WikiGenerator {
 
     /**
      * @param sections chữ theo trang, đã bỏ phần chồng lấn giữa các đoạn
-     * @param language "vi" hoặc "en" theo Settings
+     * @param language "vi", "en" hoặc "ja" theo Settings
      * @return phần thân Markdown đã làm sạch (không có tiêu đề cấp 1 và liên kết)
      * @throws AiUnavailableException thiếu key, Gemini lỗi hoặc trả sai hai lần
      */
@@ -121,13 +121,16 @@ public class WikiGenerator {
                 Viết bằng %s, dù tài liệu viết bằng ngôn ngữ nào.
                 Sau mỗi thông tin, ghi số trang nguồn theo nhãn [Trang n] đúng dạng (trang n) hoặc (trang n, m) hoặc (trang n–m); luôn dùng chữ "trang".
                 Không chèn liên kết, ảnh hay HTML.
-                """.formatted("en".equals(language) ? "tiếng Anh" : "tiếng Việt");
+                """.formatted(AiLanguage.of(language).promptName());
     }
 
     /** Tên ba mục theo ngôn ngữ: tổng quan, khái niệm chính, chi tiết đáng nhớ. */
     private static List<String> headings(String language) {
-        return "en".equals(language) ? List.of("Overview", "Key concepts", "Notable details")
-                : List.of("Tổng quan", "Khái niệm chính", "Chi tiết đáng nhớ");
+        return switch (AiLanguage.of(language)) {
+            case VI -> List.of("Tổng quan", "Khái niệm chính", "Chi tiết đáng nhớ");
+            case EN -> List.of("Overview", "Key concepts", "Notable details");
+            case JA -> List.of("概要", "主な概念", "注目すべき詳細");
+        };
     }
 
     private static String pageSystem(String language) {

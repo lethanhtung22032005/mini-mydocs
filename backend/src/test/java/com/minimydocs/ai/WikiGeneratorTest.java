@@ -82,6 +82,11 @@ class WikiGeneratorTest {
         answers("## Overview\nText.");
         generator("k", 100_000).write(pages(1), "en");
         assertThat(prompts.getFirst()).contains("tiếng Anh");
+
+        prompts.clear();
+        answers("## 概要 — 段落\nA");
+        assertThat(generator("k", 100_000).write(pages(1), "ja")).isEqualTo("## 概要\nA");
+        assertThat(prompts.getFirst()).contains("tiếng Nhật", "## 概要\n## 主な概念\n## 注目すべき詳細");
     }
 
     @Test

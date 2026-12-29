@@ -107,11 +107,11 @@ describe('Cài đặt', () => {
   it('lưu họ tên, ngôn ngữ và ảnh; header đổi theo', async () => {
     await open()
     type('Họ tên', 'Bình')
-    type('Ngôn ngữ AI', 'en')
+    type('Ngôn ngữ AI', 'ja')
     chooseAvatar(image('a.png', 'image/png', 1024 * 1024))
     press('Lưu')
     await screen.findByText('Đã lưu hồ sơ.')
-    expect(sent('PUT /profile')[0].data).toEqual({ fullName: 'Bình', aiLanguage: 'en' })
+    expect(sent('PUT /profile')[0].data).toEqual({ fullName: 'Bình', aiLanguage: 'ja' })
     expect((sent('POST /profile/avatar')[0].data as FormData).get('file')).toBeTruthy()
     const header = screen.getByRole('banner')
     await within(header).findByText('Bình')

@@ -312,12 +312,12 @@ export function DocumentsPage() {
                   </td>
                   <td className="px-3 py-1 xl:whitespace-nowrap">{formatSize(doc.sizeBytes)}</td>
                   <td className="px-3 py-1">
-                    <span className={`rounded-full px-2 py-1 xl:whitespace-nowrap ${STATUS_STYLES[doc.status]}`}>
+                    <span className={`rounded-full px-2 py-1 whitespace-nowrap ${STATUS_STYLES[doc.status]}`}>
                       {t(STATUS_LABELS[doc.status])}
                     </span>
                   </td>
                   <td className="px-3 py-1 text-slate-600">{new Date(doc.createdAt).toLocaleDateString(locale())}</td>
-                  <td className="w-full px-2 py-1 xl:whitespace-nowrap md:w-auto">
+                  <td className="w-full px-2 py-1 whitespace-nowrap md:w-auto">
                     <IconButton label={t('Đổi tên')} icon={Pencil} onClick={() => setAction({ kind: 'rename', doc })} />
                     <IconButton
                       label={t('Đổi danh mục')}

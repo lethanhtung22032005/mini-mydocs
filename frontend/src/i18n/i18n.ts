@@ -12,7 +12,7 @@ export type Params = Record<string, string | number>
 export type Translate = (message: Key | Message, params?: Params) => string
 
 const KEY = 'mini-mydocs-lang'
-const LOCALES = { vi: 'vi-VN', en: 'en-US', ja: 'ja-JP' }
+const LOCALES = { vi: 'vi-VN', en: 'en-GB', ja: 'ja-JP' }
 const valid = (value: string | null): value is Lang => value !== null && Object.hasOwn(LANGS, value)
 
 /** Lựa chọn đã nhớ, rồi đến ngôn ngữ trình duyệt, rồi tiếng Việt. */

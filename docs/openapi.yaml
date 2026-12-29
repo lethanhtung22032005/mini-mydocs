@@ -82,7 +82,7 @@ paths:
               type: object
               properties:
                 fullName: { type: string, maxLength: 100 }
-                aiLanguage: { type: string, enum: [vi, en] }
+                aiLanguage: { type: string, enum: [vi, en, ja] }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } }
   /profile/password:
@@ -645,7 +645,7 @@ components:
         - { $ref: "#/components/schemas/User" }
         - type: object
           properties:
-            aiLanguage: { type: string, enum: [vi, en] }
+            aiLanguage: { type: string, enum: [vi, en, ja] }
             usedBytes: { type: integer }
             quotaBytes: { type: integer }
     Category:

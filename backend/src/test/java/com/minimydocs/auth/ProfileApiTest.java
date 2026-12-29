@@ -146,6 +146,8 @@ class ProfileApiTest extends MySqlTest {
 
         var onlyName = as(s, jsonRequest(put("/api/profile"), Map.of("fullName", "Chi")));
         assertThat(body(onlyName).path("aiLanguage").asText()).isEqualTo("en");
+        assertThat(body(as(s, jsonRequest(put("/api/profile"), Map.of("aiLanguage", "ja")))).path("aiLanguage").asText())
+                .isEqualTo("ja");
         assertThat(body(as(s, jsonRequest(put("/api/profile"), Map.of()))).path("fullName").asText()).isEqualTo("Chi");
     }
 

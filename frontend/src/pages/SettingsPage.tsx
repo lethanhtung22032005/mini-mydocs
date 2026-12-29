@@ -138,6 +138,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         >
           <option value="vi">{LANGS.vi}</option>
           <option value="en">{LANGS.en}</option>
+          <option value="ja">{LANGS.ja}</option>
         </select>
       </label>
       <button type="submit" disabled={busy} className="btn-primary">

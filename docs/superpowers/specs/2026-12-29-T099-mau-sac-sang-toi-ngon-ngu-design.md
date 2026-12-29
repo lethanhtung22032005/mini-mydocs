@@ -24,7 +24,7 @@
 ## T100: giao diện ba thứ tiếng
 
 - Chọn ở header, trang giới thiệu, trang đăng nhập. Lần đầu theo ngôn ngữ trình duyệt, không khớp thì tiếng Việt.
-- Lỗi từ máy chủ dịch ở frontend bằng cách tra đúng câu tiếng Việt máy chủ gửi về (`serverText`), không đổi API; câu lạ thì hiện nguyên văn. Tên tài liệu, danh mục và nội dung của người dùng không dịch.
+- Lỗi từ máy chủ dịch ở frontend bằng cách tra đúng câu tiếng Việt máy chủ gửi về (`serverText`), không đổi API; câu lạ thì hiện nguyên văn. Tên tài liệu, danh mục và nội dung của người dùng không dịch. Khung trang wiki (tài liệu gốc, mục lục, số trang) theo ngôn ngữ AI như phần thân, vì được ghi cả vào file .md.
 
 ## T101: AI trả lời bằng tiếng Nhật
 

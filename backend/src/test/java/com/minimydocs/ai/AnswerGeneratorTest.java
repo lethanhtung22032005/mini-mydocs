@@ -62,6 +62,13 @@ class AnswerGeneratorTest {
     }
 
     @Test
+    void traLoiBangTiengNhat() {
+        answers("{\"answer\":\"12か月 [1]\",\"usedSources\":[1],\"notFound\":false}");
+        generator("k").answer("期間は？", List.of("Thời hạn 12 tháng"), List.of(), "ja");
+        assertThat(prompts.getFirst()).contains("tiếng Nhật");
+    }
+
+    @Test
     void jsonSaiThuLaiMotLanVaKhongCoKeyThiKhongGoi() {
         assertThatThrownBy(() -> generator("").answer("q", List.of("x"), List.of(), "vi"))
                 .isInstanceOf(AiUnavailableException.class);

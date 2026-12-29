@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { setLang } from '../i18n/i18n'
 import { api } from '../api/client'
 import App from '../App'
 
@@ -107,12 +108,22 @@ beforeEach(() => {
   }
   api.defaults.adapter = adapter
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  setLang('vi')
+})
 
 function Where() {
   const { pathname, search } = useLocation()
   return <output aria-label="địa chỉ">{pathname + search}</output>
 }
+
+it('tên trang mục lục theo ngôn ngữ giao diện, không theo máy chủ', async () => {
+  setLang('en')
+  open('/wiki')
+  expect(await screen.findByRole('link', { name: 'Wiki index' })).toBeTruthy()
+  await waitFor(() => expect(document.title).toContain('Wiki index'))
+})
 
 const open = (url: string) =>
   render(
