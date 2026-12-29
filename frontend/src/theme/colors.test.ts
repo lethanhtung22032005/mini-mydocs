@@ -55,3 +55,13 @@ it('chữ trắng trên nền màu chính và phần đầu trang giới thiệu
   for (const name of ['primary', 'primary-hover', 'hero'])
     for (const c of colors.get(name)!) expect(contrast('#ffffff', c)).toBeGreaterThanOrEqual(4.5)
 })
+
+it('chữ không dùng slate-400 (chỉ đạt 2,6:1 ở chế độ sáng), màu này chỉ dành cho icon', () => {
+  const sources = import.meta.glob<string>('../**/*.tsx', { query: '?raw', import: 'default', eager: true })
+  const wrong = Object.entries(sources).flatMap(([file, code]) =>
+    file.includes('.test.')
+      ? []
+      : [...code.matchAll(/<([\w.]+)[^<>]*text-slate-400/g)].filter(([, tag]) => /^[a-z]/.test(tag)).map(() => file),
+  )
+  expect(wrong).toEqual([])
+})

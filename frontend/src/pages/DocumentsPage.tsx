@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { categoryColor } from '../documents/categoryColor'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { Empty, ErrorState, Loading } from '../components/states'
@@ -365,7 +366,7 @@ function CategoryBadge({ category }: { category: Category | null }) {
   if (!category) return <span className="text-slate-500">Chưa phân loại</span>
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2.5 rounded-full" style={{ background: category.color }} />
+      <span aria-hidden className="bg-category size-2.5 rounded-full" style={categoryColor(category.color)} />
       {category.name}
     </span>
   )

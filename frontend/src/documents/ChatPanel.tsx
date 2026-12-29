@@ -366,10 +366,10 @@ export function ChatPanel(props: Props) {
             className="block max-h-48 w-full resize-none rounded-xl px-3 pt-2.5 focus:outline-none"
           />
           <div className="flex items-center gap-3 px-3 pb-2">
-            <span className={`text-xs tabular-nums ${question.length > MAX ? 'text-red-700' : 'text-slate-400'}`}>
+            <span className={`text-xs tabular-nums ${question.length > MAX ? 'text-red-700' : 'text-slate-500'}`}>
               {question.length}/{MAX}
             </span>
-            <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-400 sm:block">
+            <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-500 sm:block">
               AI có thể sai, hãy kiểm tra nguồn.
             </span>
             <span className="ml-auto">

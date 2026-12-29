@@ -55,6 +55,19 @@ it('đổi ở tab khác thì tab này đổi theo', () => {
   expect(checked()).toBe('Tối')
 })
 
+it('đổi ở tab khác khi trang này chưa hiện nút (đang tải phiên) vẫn được nhận', () => {
+  fireEvent(window, new StorageEvent('storage', { key: 'mini-mydocs-theme', newValue: 'dark' }))
+  render(<ThemeSwitch />)
+  expect(checked()).toBe('Tối')
+})
+
+it('tab khác xóa hết dữ liệu trang thì về theo máy', () => {
+  render(<ThemeSwitch />)
+  fireEvent.click(screen.getByRole('radio', { name: 'Tối' }))
+  fireEvent(window, new StorageEvent('storage', { key: null, newValue: null }))
+  expect(checked()).toBe('Theo máy')
+})
+
 it('trình duyệt chặn lưu trữ thì vẫn đổi được cho lần xem này', () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('chặn')

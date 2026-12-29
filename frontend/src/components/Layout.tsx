@@ -107,7 +107,7 @@ export function Layout() {
             <HeaderSearch />
             <ThemeSwitch className="hidden sm:flex" />
             <p className="flex min-w-0 shrink-0 items-center gap-3 font-medium">
-              <span className="truncate">{name}</span>
+              <span className="hidden max-w-48 truncate sm:block">{name}</span>
               {session.status === 'signedIn' && <Avatar user={session.user} />}
             </p>
           </header>

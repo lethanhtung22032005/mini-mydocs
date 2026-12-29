@@ -102,6 +102,14 @@ progress::-moz-progress-bar {
   @apply inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-surface px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60;
 }
 
+/* Màu người dùng đặt cho danh mục (biến --category): ở chế độ tối pha thêm trắng để không chìm vào nền */
+@utility bg-category {
+  background-color: light-dark(var(--category), color-mix(in oklab, var(--category) 70%, white));
+}
+@utility text-category {
+  color: light-dark(var(--category), color-mix(in oklab, var(--category) 70%, white));
+}
+
 @utility notice-error {
   @apply mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-red-800;
 }

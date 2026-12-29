@@ -6,6 +6,7 @@ import { errorMessage } from '../api/errors'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { ErrorState, Loading } from '../components/states'
+import { categoryColor } from '../documents/categoryColor'
 import { useToast } from '../components/toast'
 
 type Category = { id: number; name: string; color: string; documentCount: number }
@@ -83,7 +84,7 @@ export function CategoriesPage() {
           {data.items.map((category) => (
             <li key={category.id} className="rounded-lg border border-slate-200 bg-surface p-4">
               <Link to={`/documents?categoryId=${category.id}`} className="flex items-center gap-3">
-                <Folder className="size-6 shrink-0" style={{ color: category.color }} aria-hidden />
+                <Folder className="text-category size-6 shrink-0" style={categoryColor(category.color)} aria-hidden />
                 <span className="min-w-0 flex-1 font-semibold break-words">{category.name}</span>
               </Link>
               <div className="mt-2 flex items-center justify-between text-sm text-slate-600">
@@ -192,7 +193,7 @@ function CategoryDialog({ action, run, onClose }: DialogProps) {
               <span
                 aria-hidden
                 style={{ background: value }}
-                className="block size-8 rounded-full ring-offset-2 peer-checked:ring-2 peer-checked:ring-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-primary"
+                className="block size-8 rounded-full ring-offset-2 ring-offset-surface peer-checked:ring-2 peer-checked:ring-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-primary"
               />
             </label>
           ))}

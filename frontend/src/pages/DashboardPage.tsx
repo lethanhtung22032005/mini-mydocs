@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { categoryColor } from '../documents/categoryColor'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { megabytes, STATUS_LABELS, type Doc } from '../documents/types'
 import { AiUsageCharts } from '../usage/AiUsageCharts'
@@ -108,14 +109,18 @@ function Overview({ data }: { data: Dashboard }) {
             {data.byCategory.map((c) => (
               <li key={c.categoryId ?? 'none'} title={`${c.name}: ${c.count} tài liệu`}>
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
+                  <span
+                    className="bg-category size-2.5 shrink-0 rounded-full"
+                    style={categoryColor(c.color)}
+                    aria-hidden
+                  />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
                   <span className="font-medium">{c.count}</span>
                 </div>
-                <div className="h-2" aria-hidden>
+                <div className="h-2 rounded-r bg-slate-100" aria-hidden>
                   <div
-                    className="h-full rounded-r"
-                    style={{ background: c.color, width: `${(c.count / most) * 100}%` }}
+                    className="bg-category h-full rounded-r"
+                    style={{ ...categoryColor(c.color), width: `${(c.count / most) * 100}%` }}
                   />
                 </div>
               </li>

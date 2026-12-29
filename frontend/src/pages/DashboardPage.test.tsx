@@ -157,6 +157,9 @@ describe('Dashboard', () => {
       ['summary', '20'],
     ])
     expect(parts(29)).toEqual([['chat', '5']])
+    // mỗi phần thấy được ít nhất 2px dù ngày khác cao gấp nhiều lần
+    const column = turns.querySelector<HTMLElement>('[data-day]:nth-child(29) > div')!
+    expect(column.style.minHeight).toBe('4px')
     const legend = screen.getByRole('list', { name: 'Chú giải' })
     expect(
       within(legend)

@@ -139,9 +139,13 @@ function Columns({ stacked = false, title, days, value, detail }: ColumnsProps) 
                   className={`flex min-w-0 flex-1 items-end px-px ${i === active ? 'bg-slate-100' : ''}`}
                 >
                   <div
-                    className={`flex w-full flex-col gap-px overflow-hidden rounded-t ${stacked ? '' : 'bg-primary'}`}
+                    className={`flex w-full flex-col overflow-hidden rounded-t ${stacked ? '' : 'bg-primary'}`}
                     // ngày có dùng thì luôn thấy được cột, dù rất nhỏ so với ngày cao nhất
-                    style={{ height: `${(value(day) / top) * 100}%`, minHeight: value(day) > 0 ? 2 : 0 }}
+                    style={{
+                      height: `${(value(day) / top) * 100}%`,
+                      minHeight:
+                        2 * (stacked ? PARTS.filter(([part]) => day[part] > 0).length : Number(value(day) > 0)),
+                    }}
                   >
                     {stacked &&
                       PARTS.filter(([part]) => day[part] > 0).map(([part, , color]) => (

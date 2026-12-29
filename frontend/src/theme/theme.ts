@@ -31,12 +31,13 @@ function onStorage(event: StorageEvent) {
   if (event.key === KEY || event.key === null) apply(valid(event.newValue))
 }
 
+// Gắn một lần cho cả ứng dụng: lúc đang tải phiên chưa có nút đổi giao diện nhưng vẫn phải nhận
+window.addEventListener('storage', onStorage)
+
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) window.addEventListener('storage', onStorage)
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
-    if (listeners.size === 0) window.removeEventListener('storage', onStorage)
   }
 }
 

@@ -25,7 +25,7 @@ export function ThemeSwitch({ onColor = false, className = '' }: { onColor?: boo
         <label
           key={value}
           title={label}
-          className={`grid size-8 cursor-pointer place-items-center rounded-full has-focus-visible:outline-2 ${on}`}
+          className={`grid size-8 cursor-pointer place-items-center rounded-full has-checked:ring-1 has-checked:ring-current has-focus-visible:outline-2 forced-colors:has-checked:bg-[Highlight] ${on}`}
         >
           <input
             type="radio"
