@@ -155,11 +155,11 @@ export function ChatPanel(props: Props) {
         },
         () => {
           // Bấm Dừng khi đang gõ câu khác: ô nhập không nhận lại được nên để ở nút Gửi lại
-          if (unsure.has(documentId) && !failed.has(documentId) && draft.current.trim()) {
+          if (alive.current && unsure.has(documentId) && !failed.has(documentId) && draft.current.trim()) {
             failed.set(documentId, { question: asked, message: `Đã dừng câu “${asked}”.` })
           }
           setFailure(failed.get(documentId))
-          setQuestion((draft) => draft || asked) // trả lại câu hỏi, không đè câu đang gõ dở
+          setQuestion((draft) => (draft.trim() ? draft : asked)) // trả lại câu hỏi, không đè câu đang gõ dở
           setWaiting(undefined)
           recheck()
         },
@@ -235,6 +235,7 @@ export function ChatPanel(props: Props) {
     failed.delete(documentId)
     unsure.delete(documentId)
     setFailure(undefined)
+    following.current = true // phiên mới mở ở tin mới nhất
   }
 
   function send(event: FormEvent | KeyboardEvent) {
@@ -249,6 +250,7 @@ export function ChatPanel(props: Props) {
 
   function keyDown(event: KeyboardEvent) {
     // Đang gõ tiếng Việt bằng bộ gõ thì Enter chỉ là chọn chữ
+    if (event.key === 'Enter' && event.repeat && !event.shiftKey) return event.preventDefault() // giữ phím: không gửi thêm
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) send(event)
   }
 
@@ -342,7 +344,10 @@ export function ChatPanel(props: Props) {
             type="button"
             className="cursor-pointer font-medium underline disabled:opacity-50"
             disabled={switching}
-            onClick={() => ask(failure.question)}
+            onClick={(e) => {
+              ask(failure.question)
+              refocus(e)
+            }}
           >
             Gửi lại
           </button>

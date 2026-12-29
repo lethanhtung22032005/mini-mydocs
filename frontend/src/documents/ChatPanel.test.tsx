@@ -393,6 +393,87 @@ describe('Hỏi đáp AI', () => {
     expect(document.activeElement).toBe(box())
   })
 
+  it('cuộn lên ở phiên này rồi mở phiên khác thì phiên mới vẫn xuống cuối', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      sessions = [
+        { sessionId: 9, documentId: 3, title: 'Một' },
+        { sessionId: 8, documentId: 3, title: 'Hai' },
+      ]
+      other = {
+        9: [message(1, 'USER', 'Ở phiên một')],
+        8: [message(2, 'USER', 'a'), message(3, 'USER', 'Ở phiên hai')],
+      }
+      open()
+      await screen.findByText('Ở phiên một')
+      const log = screen.getByRole('log')
+      Object.defineProperties(log, { scrollHeight: { value: 1000 }, clientHeight: { value: 300 } })
+      log.scrollTop = 100
+      fireEvent.scroll(log)
+      scroll.mockClear()
+      await screen.findByRole('option', { name: 'Hai' })
+      fireEvent.change(screen.getByRole('combobox'), { target: { value: '8' } })
+      await screen.findByText('Ở phiên hai')
+      expect(scroll).toHaveBeenCalled()
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('giữ phím Enter trên nút Dừng không gửi lại câu vừa dừng', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    fireEvent.keyDown(box(), { key: 'Enter', repeat: true })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(posts).toHaveLength(1)
+  })
+
+  it('ô nhập chỉ có khoảng trắng lúc dừng thì vẫn trả lại câu hỏi', async () => {
+    hold = new Promise(() => {})
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    type('  ')
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+  })
+
+  it('bản nháp ở lần mở trước không làm câu vừa dừng hiện hai nơi', async () => {
+    hold = new Promise(() => {})
+    const first = open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    await waitFor(() => expect(posts).toHaveLength(1))
+    type('nháp cũ')
+    first.unmount()
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dừng' }))
+    await waitFor(() => expect(box().value).toBe('Thời hạn?'))
+    expect(screen.queryByRole('button', { name: 'Gửi lại' })).toBeNull()
+  })
+
+  it('bấm Gửi lại bằng bàn phím thì con trỏ về ô nhập', async () => {
+    failure = { data: { message: 'AI đang bận.' } }
+    open()
+    await ready()
+    type('Thời hạn?')
+    send()
+    const again = await screen.findByRole('button', { name: 'Gửi lại' })
+    again.focus()
+    fireEvent.click(again)
+    expect(document.activeElement).toBe(box())
+  })
+
   it('báo cho trình đọc màn hình khi có câu trả lời', async () => {
     open()
     await ready()
