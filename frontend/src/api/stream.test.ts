@@ -50,16 +50,6 @@ describe('postStream', () => {
     expect(init.body).toBe('{"question":"q"}')
   })
 
-  it('có kết quả hoặc lỗi thì đóng kết nối, không để dòng treo', async () => {
-    for (const last of ['event:done\ndata:{"answer":"x"}\n\n', 'event:error\ndata:{"message":"lỗi"}\n\n']) {
-      const cancel = vi.fn()
-      const body = new ReadableStream({ start: (c) => c.enqueue(encoder.encode(last)), cancel })
-      fetching.mockResolvedValueOnce(new Response(body))
-      await run().catch(() => {})
-      expect(cancel).toHaveBeenCalled()
-    }
-  })
-
   it('sự kiện error và phản hồi lỗi JSON đều cho ra thông báo của máy chủ', async () => {
     fetching.mockResolvedValueOnce(sse('event:error\ndata:{"code":"AI_UNAVAILABLE","message":"AI đang bận."}\n\n'))
     await expect(run().catch(errorMessage)).resolves.toBe('AI đang bận.')

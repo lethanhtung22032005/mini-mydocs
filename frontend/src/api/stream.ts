@@ -21,28 +21,24 @@ export async function postStream<T>(
     throw serverError(await response.json().catch(() => ({})), response.status)
   }
   const reader = response.body.getReader()
-  try {
-    const decoder = new TextDecoder()
-    let buffer = ''
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) throw new Error('Dòng trả lời bị đứt')
-      buffer += decoder.decode(value, { stream: true })
-      const blocks = buffer.split('\n\n')
-      buffer = blocks.pop()!
-      for (const block of blocks) {
-        const lines = block.split('\n')
-        const field = (name: string) => lines.find((line) => line.startsWith(name))?.slice(name.length)
-        const event = field('event:')
-        const data = field('data:')
-        if (!event || data === undefined) continue // dòng ping
-        if (event === 'delta') onDelta((JSON.parse(data) as { text: string }).text)
-        if (event === 'done') return JSON.parse(data) as T
-        if (event === 'error') throw serverError(JSON.parse(data), 503)
-      }
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) throw new Error('Dòng trả lời bị đứt')
+    buffer += decoder.decode(value, { stream: true })
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop()!
+    for (const block of blocks) {
+      const lines = block.split('\n')
+      const field = (name: string) => lines.find((line) => line.startsWith(name))?.slice(name.length)
+      const event = field('event:')
+      const data = field('data:')
+      if (!event || data === undefined) continue // dòng ping
+      if (event === 'delta') onDelta((JSON.parse(data) as { text: string }).text)
+      if (event === 'done') return JSON.parse(data) as T
+      if (event === 'error') throw serverError(JSON.parse(data), 503)
     }
-  } finally {
-    void reader.cancel().catch(() => {}) // đứt giữa chừng thì cancel cũng ném lỗi
   }
 }
 
