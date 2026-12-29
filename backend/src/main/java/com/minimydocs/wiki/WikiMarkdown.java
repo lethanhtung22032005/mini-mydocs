@@ -84,7 +84,7 @@ public final class WikiMarkdown {
         text = REFERENCE.matcher(text).replaceAll("] -");
         text = REFERENCE_USE.matcher(text).replaceAll("] [");
         text = H1.matcher(text).replaceAll("## ");
-        return text.replaceAll("[ \\t]+(?=[.,;:!?])", "").replaceAll("[ \\t]{2,}", " ").strip();
+        return text.replaceAll("[ \\t]+(?=[.,;:!?。、])", "").replaceAll("[ \\t]{2,}", " ").strip();
     }
 
     /** Một trang của tài liệu: tiêu đề, nguồn, phần thân với số trang thành liên kết, liên kết về mục lục. */
@@ -179,7 +179,7 @@ public final class WikiMarkdown {
             m.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(out);
-        return out.toString().replaceAll("[ \\t]+(?=[.,;:!?])", "");
+        return out.toString().replaceAll("[ \\t]+(?=[.,;:!?。、])", "");
     }
 
     /** Đoạn văn đầu tiên không phải tiêu đề, bỏ số trang, tối đa {@value #MAX_BLURB} ký tự. */
@@ -188,7 +188,7 @@ public final class WikiMarkdown {
             var text = line.strip();
             if (text.isEmpty() || text.startsWith("#")) continue;
             text = PAGE_REF.matcher(text.replaceFirst("^[-*+]\\s+", "")).replaceAll("")
-                    .replaceAll("[ \\t]+(?=[.,;:!?])", "").replaceAll("\\s{2,}", " ").strip();
+                    .replaceAll("[ \\t]+(?=[.,;:!?。、])", "").replaceAll("\\s{2,}", " ").strip();
             if (text.codePointCount(0, text.length()) > MAX_BLURB) {
                 text = text.substring(0, text.offsetByCodePoints(0, MAX_BLURB)).strip() + "…";
             }

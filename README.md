@@ -23,6 +23,7 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 - **Wiki** tự viết từ tài liệu, có liên kết về trang gốc, xuất `.zip`.
 - **Quản lý tài liệu:** tải lên nhiều file PDF, `.docx`, `.doc`; danh mục, tag, yêu thích; trình xem PDF ngay trong trang.
 - **Hạn mức AI** mỗi ngày và thống kê lượt dùng, token.
+- **Giao diện** sáng, tối hoặc theo máy; tiếng Việt, tiếng Anh, tiếng Nhật. AI trả lời bằng cả ba thứ tiếng, chọn riêng.
 
 Giới hạn: file có lớp chữ (không đọc bản scan), tối đa 20 MB và 300 trang mỗi file, 500 MB mỗi người dùng.
 

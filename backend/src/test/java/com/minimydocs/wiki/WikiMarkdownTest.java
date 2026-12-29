@@ -114,7 +114,7 @@ class WikiMarkdownTest {
 
     @Test
     void mucLucTheoNgonNguAi() {
-        var entries = List.of(new Entry("A", "a-1", "## 概要\n要点（3ページ）です。"), new Entry("B", "b-2", null));
+        var entries = List.of(new Entry("A", "a-1", "## 概要\n要点です （3ページ）。"), new Entry("B", "b-2", null));
         assertThat(WikiMarkdown.index(entries, Links.FILE, AiLanguage.JA)).startsWith("# Wiki目次\n")
                 .contains("2ページ", "要点です。").doesNotContain("trang", "chưa");
         assertThat(WikiMarkdown.index(entries, Links.FILE, AiLanguage.EN)).startsWith("# Wiki index\n")
