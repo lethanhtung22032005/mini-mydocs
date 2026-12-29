@@ -63,12 +63,12 @@ export function SearchPage() {
       ) : (
         <ul className="space-y-4">
           {groups.map((group) => (
-            <li key={group.id} className="rounded-lg border border-slate-200 bg-white p-4">
+            <li key={group.id} className="rounded-lg border border-slate-200 bg-surface p-4">
               <h2 className="font-semibold">
                 <Link
                   to={`/documents/${group.id}?page=${group.hits[0].pageNumber}`}
                   state={{ excerpt: group.hits[0].snippet } satisfies SourceState}
-                  className="text-primary hover:underline"
+                  className="text-link hover:underline"
                 >
                   {group.title}
                 </Link>

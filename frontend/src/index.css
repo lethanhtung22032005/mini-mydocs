@@ -1,13 +1,83 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-primary: #4f46e5;
-  --color-primary-hover: #4338ca;
+  /* light-dark(sáng, tối). Bản sáng của slate, red… giữ nguyên giá trị của Tailwind. */
+  --color-primary: light-dark(#4f46e5, #5d57ee);
+  --color-primary-hover: light-dark(#4338ca, #4f49dd);
+  --color-link: light-dark(#4338ca, #a9adff);
+  --color-surface: light-dark(#ffffff, #161d42);
+  --color-canvas: light-dark(#f1f4fd, #0d1230);
+  --color-hero: light-dark(#3b32c4, #1d1a63);
+  --color-desk: light-dark(#c9d0ff, #2c3377);
+
+  /* Mỗi chức năng một màu; -soft là nền */
+  --color-docs: light-dark(#1d4ed8, #6ea3ff);
+  --color-docs-soft: light-dark(#dfeaff, #17305f);
+  --color-chat: light-dark(#8b2fd6, #cd97ff);
+  --color-chat-soft: light-dark(#f2e3ff, #3a2163);
+  --color-on-chat: light-dark(#ffffff, #1c0d33);
+  --color-wiki: light-dark(#0b6e64, #4fd3c2);
+  --color-wiki-soft: light-dark(#d3f5ef, #0f4147);
+  --color-cats: light-dark(#a84408, #ffa261);
+  --color-cats-soft: light-dark(#ffe8d3, #4b2c26);
+  --color-sum: light-dark(#be1f63, #ff8abb);
+  --color-sum-soft: light-dark(#ffe1ee, #4d1f43);
+  --color-ok: light-dark(#147038, #6fdc93);
+  --color-ok-soft: light-dark(#dcf7e3, #143f38);
+  --color-bad: light-dark(#bb1f2c, #ff979c);
+  --color-bad-soft: light-dark(#ffe2e2, #4c1f35);
+
+  --color-slate-50: light-dark(#f8fafc, #1d2550);
+  --color-slate-100: light-dark(#f1f5f9, #232c5b);
+  --color-slate-200: light-dark(#e2e8f0, #2b3568);
+  --color-slate-300: light-dark(#cad5e2, #46528c);
+  --color-slate-400: light-dark(#90a1b9, #7f89b5);
+  --color-slate-500: light-dark(#5a6b84, #a3add6);
+  --color-slate-600: light-dark(#45556c, #b9c1e4);
+  --color-slate-700: light-dark(#314158, #d3d9f3);
+  --color-slate-900: light-dark(#0f172b, #eef0ff);
+  --color-indigo-50: light-dark(#e9ebff, #272f6b);
+  --color-indigo-100: light-dark(#e0e7ff, #2e3779);
+  --color-indigo-200: light-dark(#c6d2ff, #3d4690);
+  --color-indigo-300: light-dark(#a3b3ff, #5a64b8);
+  --color-red-50: light-dark(#fef2f2, #3a1a2e);
+  --color-red-100: light-dark(#ffe2e2, #4c1f35);
+  --color-red-300: light-dark(#ffa2a2, #7a3048);
+  --color-red-600: light-dark(#e7000b, #ff8d92);
+  --color-red-700: light-dark(#c10007, #ffa3a7);
+  --color-red-800: light-dark(#9f0712, #ffb8ba);
+  --color-amber-50: light-dark(#fffbeb, #33281f);
+  --color-amber-100: light-dark(#fef3c6, #4a3a1c);
+  --color-amber-200: light-dark(#fee685, #5c4a24);
+  --color-amber-300: light-dark(#ffd230, #7a6230);
+  --color-amber-600: light-dark(#e17100, #f5c04a);
+  --color-amber-800: light-dark(#973c00, #ffd98a);
+  --color-amber-900: light-dark(#7b3306, #ffe3a6);
+  --color-emerald-50: light-dark(#ecfdf5, #123531);
+  --color-emerald-300: light-dark(#5ee9b5, #226a58);
+  --color-emerald-700: light-dark(#007a55, #6fdc93);
+  --color-emerald-900: light-dark(#004f3b, #b6f5cb);
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Theo máy, trừ khi người dùng đã chọn. Bản in luôn sáng. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+@media print {
+  :root:root {
+    color-scheme: light;
+  }
+}
+
 body {
-  @apply bg-slate-50 font-sans text-slate-900;
+  @apply bg-canvas font-sans text-slate-900;
 }
 
 /* Thanh tiến độ: thay màu xanh lá/xám mặc định của trình duyệt */
@@ -29,7 +99,7 @@ progress::-moz-progress-bar {
 }
 
 @utility btn-secondary {
-  @apply inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60;
+  @apply inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-surface px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60;
 }
 
 @utility notice-error {
@@ -88,7 +158,7 @@ progress::-moz-progress-bar {
   position: relative;
   height: 540px;
   overflow: hidden;
-  background: linear-gradient(90deg, white 50%, #e0e7ff 50%);
+  background: linear-gradient(90deg, var(--color-surface) 50%, var(--color-desk) 50%);
 }
 .scan-half {
   position: absolute;
@@ -158,16 +228,17 @@ progress::-moz-progress-bar {
 }
 .scan-paper .scan-sheet {
   background: white;
+  color: #0f172b;
   box-shadow: 0 10px 24px rgb(49 46 129 / 0.16);
 }
 /* Chữ giữ nguyên vị trí như trên giấy, chỉ mất tờ giấy và có thêm khối đoạn, số trang */
 .scan-read .scan-part {
-  background: #eef2ff;
-  box-shadow: 0 0 0 6px #eef2ff;
-  color: #312e81;
+  background: var(--color-indigo-50);
+  box-shadow: 0 0 0 6px var(--color-indigo-50);
+  color: var(--color-link);
 }
 .scan-read .scan-title {
-  color: #312e81;
+  color: var(--color-link);
 }
 .scan-read .scan-page {
   width: fit-content;

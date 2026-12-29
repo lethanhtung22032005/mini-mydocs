@@ -31,13 +31,13 @@ const SORTS = [
 const STATUS_STYLES: Record<Status, string> = {
   UPLOADED: 'bg-slate-100 text-slate-700',
   PROCESSING: 'bg-amber-100 text-amber-800',
-  READY: 'bg-indigo-100 text-indigo-800',
+  READY: 'bg-ok-soft text-ok',
   FAILED: 'bg-red-100 text-red-800',
 }
 
 type Action = { kind: 'rename' | 'category' | 'tags' | 'delete'; doc: Doc }
 
-const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
+const control = 'rounded-lg border border-slate-300 bg-surface px-3 py-2'
 
 export function DocumentsPage() {
   const [params, setParams] = useSearchParams()
@@ -213,7 +213,7 @@ export function DocumentsPage() {
           type="button"
           aria-pressed={!!favorite}
           onClick={() => update({ favorite: favorite ? '' : 'true' })}
-          className={`${control} inline-flex cursor-pointer items-center gap-1.5 ${favorite ? 'border-primary font-medium text-primary' : ''}`}
+          className={`${control} inline-flex cursor-pointer items-center gap-1.5 ${favorite ? 'border-primary font-medium text-link' : ''}`}
         >
           <Star className={`size-4 ${favorite ? 'fill-amber-400 text-amber-500' : ''}`} aria-hidden />
           Yêu thích
@@ -249,7 +249,7 @@ export function DocumentsPage() {
           )}
         </Empty>
       ) : (
-        <div className="rounded-lg border border-slate-200 bg-white">
+        <div className="rounded-lg border border-slate-200 bg-surface">
           {/* Màn hình nhỏ: mỗi dòng thành một thẻ, không cuộn ngang */}
           <table className="w-full text-left text-sm">
             <thead className="hidden bg-slate-50 text-slate-600 md:table-header-group">
@@ -266,8 +266,8 @@ export function DocumentsPage() {
                 <tr key={doc.id} className="flex flex-wrap items-center border-t border-slate-200 py-2 md:table-row">
                   <td className="w-full px-3 py-1 md:w-auto md:py-3">
                     <span className="flex items-center gap-2 font-medium break-all">
-                      <FileText className="size-5 shrink-0 text-primary" aria-hidden />
-                      <Link to={`/documents/${doc.id}`} className="hover:text-primary hover:underline">
+                      <FileText className="size-5 shrink-0 text-docs" aria-hidden />
+                      <Link to={`/documents/${doc.id}`} className="hover:text-link hover:underline">
                         {doc.title}
                       </Link>
                       <FavoriteButton favorite={doc.favorite} onClick={() => void toggleFavorite(doc)} />

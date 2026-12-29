@@ -38,7 +38,7 @@ export function SessionList({ sessions, titles, selected, onSelect, onNew }: Pro
                         active ? 'border-indigo-200 bg-indigo-50' : 'border-transparent hover:bg-slate-50'
                       }`}
                     >
-                      <span className={`block truncate text-sm font-medium ${active ? 'text-primary' : ''}`}>
+                      <span className={`block truncate text-sm font-medium ${active ? 'text-link' : ''}`}>
                         {s.title ?? 'Phiên mới'}
                       </span>
                       <span className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">

@@ -60,7 +60,7 @@ export function LoginPage() {
       <p className="mt-4 text-center text-sm text-slate-500">Tài khoản tạm khóa đăng nhập 15 phút sau 5 lần sai</p>
       <p className="mt-4 border-t border-slate-200 pt-4 text-center">
         Chưa có tài khoản?{' '}
-        <Link to="/register" className="font-semibold text-primary">
+        <Link to="/register" className="font-semibold text-link">
           Đăng ký
         </Link>
       </p>

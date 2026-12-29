@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Đặt trước khi vẽ để trang không nháy sáng. Khóa giống src/theme/theme.ts -->
+    <script>
+      try {
+        var theme = localStorage.getItem('mini-mydocs-theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
     <title>Mini MyDocs</title>
   </head>
   <body>

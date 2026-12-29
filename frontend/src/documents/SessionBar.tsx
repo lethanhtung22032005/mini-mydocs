@@ -68,7 +68,7 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
           value={sessionId}
           disabled={locked}
           onChange={(e) => void open(api.get<Chat>(`/chat/sessions/${e.target.value}`))}
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2"
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-2 py-2"
         >
           {!selected && <option value={sessionId}>Phiên mới</option>}
           {sessions.map((s) => (

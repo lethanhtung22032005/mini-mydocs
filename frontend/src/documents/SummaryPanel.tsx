@@ -58,7 +58,7 @@ export function SummaryPanel({ documentId, title, onPage }: Props) {
           aria-label="Kiểu tóm tắt"
           value={style}
           onChange={(e) => setStyle(e.target.value as Style)}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+          className="rounded-lg border border-slate-300 bg-surface px-2 py-1.5"
         >
           {Object.entries(STYLES).map(([value, name]) => (
             <option key={value} value={value}>
@@ -217,14 +217,14 @@ function SummaryView({
                     key={page}
                     type="button"
                     onClick={() => onPage(page)}
-                    className="mr-1 cursor-pointer rounded bg-indigo-50 px-1.5 text-xs font-medium text-primary"
+                    className="mr-1 cursor-pointer rounded bg-indigo-50 px-1.5 text-xs font-medium text-link"
                   >
                     Trang {page}
                   </button>
                 ))}
                 {answer && (
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-primary">Đáp án</summary>
+                    <summary className="cursor-pointer text-link">Đáp án</summary>
                     <p className="mt-1">{answer}</p>
                   </details>
                 )}

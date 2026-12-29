@@ -34,7 +34,7 @@ export function AiTabs({
               if (key === 'chat') setChatOpened(true)
             }}
             className={`-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${
-              tab === key ? 'border-primary text-primary' : 'border-transparent text-slate-500'
+              tab === key ? 'border-primary text-link' : 'border-transparent text-slate-500'
             }`}
           >
             {label}

@@ -18,7 +18,7 @@ export function Field({ label, hint, error, type, ...input }: Props) {
           type={password && visible ? 'text' : type}
           aria-invalid={!!error}
           aria-describedby={`${id}-note`}
-          className={`w-full rounded-lg border bg-white px-3 py-2.5 ${password ? 'pr-11' : ''} ${error ? 'border-red-600' : 'border-slate-300'}`}
+          className={`w-full rounded-lg border bg-surface px-3 py-2.5 ${password ? 'pr-11' : ''} ${error ? 'border-red-600' : 'border-slate-300'}`}
           {...input}
         />
         {password && (

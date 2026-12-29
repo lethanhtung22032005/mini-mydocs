@@ -143,6 +143,28 @@ describe('Dashboard', () => {
     ])
   })
 
+  it('cột lượt dùng AI tách ba phần theo tỷ lệ, có chú giải', async () => {
+    open()
+    const turns = await screen.findByRole('img', { name: /Lượt dùng AI 30 ngày/ })
+    const parts = (day: number) =>
+      Array.from(turns.querySelectorAll<HTMLElement>(`[data-day]:nth-child(${day + 1}) [data-part]`), (part) => [
+        part.dataset.part,
+        part.style.flexGrow,
+      ])
+    // ngày 28 có 20 tóm tắt và 1 trang wiki, không có câu hỏi nên không vẽ phần câu hỏi
+    expect(parts(28)).toEqual([
+      ['wiki', '1'],
+      ['summary', '20'],
+    ])
+    expect(parts(29)).toEqual([['chat', '5']])
+    const legend = screen.getByRole('list', { name: 'Chú giải' })
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Câu hỏi', 'Tóm tắt', 'Trang wiki'])
+  })
+
   it('30 ngày chưa dùng AI thì nói rõ, không vẽ biểu đồ trống', async () => {
     const days = (usage as { days: object[] }).days
     usage = { ...(usage as object), days: days.map((d) => ({ ...d, chat: 0, summary: 0, wiki: 0, tokens: 0 })) }

@@ -7,7 +7,7 @@ const LABELS = { CHAT: 'Câu hỏi', SUMMARY: 'Tóm tắt', WIKI: 'Trang wiki' }
 export function AiQuotaCard() {
   const { usage, error, retry } = useAiUsage()
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5">
+    <section className="rounded-lg border border-slate-200 bg-surface p-5">
       <h2 className="mb-2 font-bold">Sử dụng AI</h2>
       {error ? (
         <ErrorState message={error} onRetry={retry} />

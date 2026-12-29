@@ -4,6 +4,12 @@ import { number, sum, useAiUsage, type UsageDay } from './useAiUsage'
 
 const turns = (day: UsageDay) => day.chat + day.summary + day.wiki
 const tokens = (day: UsageDay) => day.tokens
+/** Từ trên xuống dưới cột; chú giải đọc theo chiều ngược lại. */
+const PARTS = [
+  ['wiki', 'Trang wiki', 'bg-wiki'],
+  ['summary', 'Tóm tắt', 'bg-sum'],
+  ['chat', 'Câu hỏi', 'bg-chat'],
+] as const
 /** Cắt chuỗi thay vì dùng Date: ngày đã theo giờ Việt Nam, không đổi theo múi giờ của máy. */
 const short = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
 
@@ -13,7 +19,7 @@ export function AiUsageCharts() {
   const days = usage?.days ?? []
   const used = days.filter((d) => turns(d) > 0 || d.tokens > 0)
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4">
+    <section className="rounded-lg border border-slate-200 bg-surface p-4">
       <h2 className="mb-3 font-bold">Sử dụng AI (30 ngày)</h2>
       {error ? (
         <ErrorState message={error} onRetry={retry} />
@@ -25,6 +31,7 @@ export function AiUsageCharts() {
         <>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <Columns
+              stacked
               title="Lượt dùng AI"
               days={days}
               value={turns}
@@ -38,7 +45,7 @@ export function AiUsageCharts() {
             </p>
           )}
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-primary">Xem bảng số liệu</summary>
+            <summary className="cursor-pointer font-medium text-link">Xem bảng số liệu</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-right tabular-nums">
                 <thead className="text-slate-500">
@@ -82,13 +89,15 @@ function axisTop(most: number) {
 }
 
 type ColumnsProps = {
+  /** Tách cột theo loại lượt dùng */
+  stacked?: boolean
   title: string
   days: UsageDay[]
   value: (day: UsageDay) => number
   detail: (day: UsageDay) => string
 }
 
-function Columns({ title, days, value, detail }: ColumnsProps) {
+function Columns({ stacked = false, title, days, value, detail }: ColumnsProps) {
   const [active, setActive] = useState<number>()
   const peak = days.reduce((best, day) => (value(day) > value(best) ? day : best))
   const top = axisTop(value(peak))
@@ -130,17 +139,22 @@ function Columns({ title, days, value, detail }: ColumnsProps) {
                   className={`flex min-w-0 flex-1 items-end px-px ${i === active ? 'bg-slate-100' : ''}`}
                 >
                   <div
-                    className="w-full rounded-t bg-primary"
+                    className={`flex w-full flex-col gap-px overflow-hidden rounded-t ${stacked ? '' : 'bg-primary'}`}
                     // ngày có dùng thì luôn thấy được cột, dù rất nhỏ so với ngày cao nhất
                     style={{ height: `${(value(day) / top) * 100}%`, minHeight: value(day) > 0 ? 2 : 0 }}
-                  />
+                  >
+                    {stacked &&
+                      PARTS.filter(([part]) => day[part] > 0).map(([part, , color]) => (
+                        <div key={part} data-part={part} className={color} style={{ flexGrow: day[part] }} />
+                      ))}
+                  </div>
                 </div>
               ))}
             </div>
             {shown && active !== undefined && (
               <div
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-700 shadow-md"
+                className="pointer-events-none absolute bottom-full z-10 mb-1 w-max max-w-full rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-slate-700 shadow-md"
                 style={{
                   left: `${((active + 0.5) / days.length) * 100}%`,
                   // trượt dần từ mép trái sang mép phải để không tràn khung
@@ -156,6 +170,16 @@ function Columns({ title, days, value, detail }: ColumnsProps) {
               <span key={i}>{short(days[i].date)}</span>
             ))}
           </div>
+          {stacked && (
+            <ul aria-label="Chú giải" className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {PARTS.toReversed().map(([part, label, color]) => (
+                <li key={part} className="flex items-center gap-1.5">
+                  <span className={`size-2.5 rounded-sm ${color}`} aria-hidden />
+                  {label}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

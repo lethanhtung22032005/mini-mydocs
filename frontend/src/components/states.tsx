@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 export function Loading({ label = 'Đang tải…' }: { label?: string }) {
   return (
     <div role="status" className="flex flex-col items-center gap-3 p-12 text-slate-500">
-      <LoaderCircle className="size-8 animate-spin text-primary" aria-hidden />
+      <LoaderCircle className="size-8 animate-spin text-link" aria-hidden />
       {label}
     </div>
   )

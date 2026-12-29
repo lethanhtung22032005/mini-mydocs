@@ -8,7 +8,7 @@ type Category = { id: number; name: string }
 type Mode = 'one' | 'many' | 'library'
 
 const MAX_DOCUMENTS = 20
-const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5'
+const field = 'mt-1 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2.5'
 
 /** Chọn phạm vi cho phiên mới: một tài liệu, nhiều tài liệu, một danh mục hoặc toàn bộ thư viện (FR-CHAT-10, FR-CHAT-11, FR-CHAT-14). */
 export function NewChat({
@@ -93,7 +93,7 @@ export function NewChat({
               setError('')
             }}
             className={`cursor-pointer rounded-md px-3 py-2 font-medium ${
-              mode === value ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              mode === value ? 'bg-surface text-link shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             {name}

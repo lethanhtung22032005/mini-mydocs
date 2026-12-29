@@ -48,15 +48,15 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
-        className={`flex flex-wrap items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm ${dragging ? 'border-primary bg-indigo-50' : 'border-slate-300 bg-white'}`}
+        className={`flex flex-wrap items-center justify-center gap-3 rounded-lg border-2 border-dashed p-4 text-sm ${dragging ? 'border-primary bg-indigo-50' : 'border-slate-300 bg-surface'}`}
       >
-        <FileUp className="size-6 text-primary" aria-hidden />
+        <FileUp className="size-6 text-link" aria-hidden />
         <p>Kéo thả PDF hoặc Word vào đây, tối đa {MAX_FILES} file, mỗi file ≤ 20 MB</p>
         <select
           aria-label="Danh mục cho file tải lên"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-2"
+          className="rounded-lg border border-slate-300 bg-surface px-2 py-2"
         >
           <option value="">Chưa phân loại</option>
           {categories.map((c) => (
@@ -86,7 +86,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
         </p>
       )}
       {items.length > 0 && (
-        <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+        <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-surface text-sm">
           {items.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
               <span className="min-w-0 flex-1 break-all">{item.file.name}</span>
@@ -100,7 +100,7 @@ export function UploadPanel({ categories }: { categories: Category[] }) {
                 <button
                   type="button"
                   onClick={() => retryDuplicate(item)}
-                  className="cursor-pointer font-semibold text-primary"
+                  className="cursor-pointer font-semibold text-link"
                 >
                   Vẫn tải lên
                 </button>

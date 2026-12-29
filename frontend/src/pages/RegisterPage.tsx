@@ -79,7 +79,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-4 border-t border-slate-200 pt-4 text-center">
         Đã có tài khoản?{' '}
-        <Link to="/login" className="font-semibold text-primary">
+        <Link to="/login" className="font-semibold text-link">
           Đăng nhập
         </Link>
       </p>

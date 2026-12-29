@@ -36,14 +36,14 @@ export function Dialog({ title, confirmLabel, onConfirm, onClose, children }: Pr
   }
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4">
+    <div className="fixed inset-0 z-40 grid place-items-center bg-black/50 p-4">
       <form
         onKeyDown={keepFocusInside}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onSubmit={submit}
-        className="w-full max-w-md space-y-4 rounded-lg bg-white p-6 shadow-xl"
+        className="w-full max-w-md space-y-4 rounded-lg bg-surface p-6 shadow-xl"
       >
         <h2 className="text-lg font-bold">{title}</h2>
         {children}

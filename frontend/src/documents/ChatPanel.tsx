@@ -354,7 +354,7 @@ export function ChatPanel(props: Props) {
         </div>
       )}
       <form onSubmit={send} className={fill ? 'border-t border-slate-200 p-3 lg:p-4' : ''}>
-        <div className="rounded-xl border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
+        <div className="rounded-xl border border-slate-300 bg-surface focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
           <textarea
             ref={box}
             aria-label="Câu hỏi"
@@ -418,7 +418,7 @@ export function ChatPanel(props: Props) {
 function Question({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 break-words whitespace-pre-wrap text-white">
+      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-chat px-4 py-2.5 break-words whitespace-pre-wrap text-on-chat">
         {text}
       </p>
     </div>
@@ -428,7 +428,7 @@ function Question({ text }: { text: string }) {
 function Reply({ children, sources }: { children: ReactNode; sources?: ReactNode }) {
   return (
     <div className="flex gap-2.5">
-      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-indigo-50 text-primary">
+      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-chat-soft text-chat">
         <Bot className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -471,7 +471,7 @@ function Sources({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-primary"
+        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-link"
       >
         {open ? 'Ẩn đoạn trích' : 'Xem đoạn trích'}
       </button>
@@ -479,7 +479,7 @@ function Sources({
         <ol className="mt-1 space-y-1.5 text-xs text-slate-600">
           {citations.map((c) => (
             <li key={c.sourceNo} className="border-l-2 border-indigo-200 pl-2">
-              <span className="font-medium text-primary">{`[${c.sourceNo}] ${c.documentTitle} – trang ${c.page}`}</span>
+              <span className="font-medium text-link">{`[${c.sourceNo}] ${c.documentTitle} – trang ${c.page}`}</span>
               <p className="line-clamp-3">{c.excerpt}</p>
             </li>
           ))}
@@ -493,10 +493,10 @@ function Source({ citation, onPage }: { citation: Citation; onPage?: (page: numb
   const { sourceNo, documentId, documentTitle, page, excerpt } = citation
   const label = `[${sourceNo}] ${documentTitle} – trang ${page}`
   const style =
-    'inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-primary'
+    'inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-surface px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-link'
   const content = (
     <>
-      <span className="text-primary">[{sourceNo}]</span>
+      <span className="text-link">[{sourceNo}]</span>
       <FileText className="size-3.5 shrink-0 text-slate-400" aria-hidden />
       <span className="truncate">{`${documentTitle} · tr. ${page}`}</span>
     </>

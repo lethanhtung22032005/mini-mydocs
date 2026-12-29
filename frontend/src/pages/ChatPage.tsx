@@ -137,7 +137,7 @@ export default function ChatPage() {
     if (docs.length === 0 && sessions.length === 0) {
       return (
         <Empty title="Chưa có tài liệu nào sẵn sàng để hỏi đáp.">
-          <Link to="/documents" className="font-medium text-primary">
+          <Link to="/documents" className="font-medium text-link">
             Về Tài liệu của tôi
           </Link>
         </Empty>
@@ -148,7 +148,7 @@ export default function ChatPage() {
       <div className="grid gap-4 lg:h-[calc(100dvh-8.25rem)] lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Màn hình nhỏ: đang mở phiên thì chỉ hiện khung chat, có nút quay lại danh sách */}
         <aside
-          className={`${selected ? 'hidden lg:block' : ''} min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white max-lg:max-h-[50vh]`}
+          className={`${selected ? 'hidden lg:block' : ''} min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-surface max-lg:max-h-[50vh]`}
         >
           <SessionList
             sessions={sessions}
@@ -159,7 +159,7 @@ export default function ChatPage() {
           />
         </aside>
         <section
-          className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white ${
+          className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface ${
             selected ? 'h-[calc(100dvh-6.25rem)] lg:h-auto' : ''
           }`}
         >
@@ -179,13 +179,13 @@ export default function ChatPage() {
                   {selected.scope === 'DOCUMENT' && selected.documentId !== null ? (
                     <Link
                       to={`/documents/${selected.documentId}`}
-                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary hover:underline"
+                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-link hover:underline"
                     >
                       <ScopeIcon className="size-3 shrink-0" aria-hidden />
                       <span className="truncate">{scopeLabel(selected, titles)}</span>
                     </Link>
                   ) : (
-                    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary">
+                    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-link">
                       <ScopeIcon className="size-3 shrink-0" aria-hidden />
                       <span className="truncate">{scopeLabel(selected, titles)}</span>
                     </span>

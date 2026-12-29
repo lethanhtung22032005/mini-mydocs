@@ -28,7 +28,7 @@ export function Avatar({ user }: { user: User }) {
   return user.hasAvatar && url ? (
     <img src={url} alt="Ảnh đại diện" className={`${shape} object-cover`} />
   ) : (
-    <span aria-hidden className={`${shape} grid place-items-center bg-indigo-100 text-primary`}>
+    <span aria-hidden className={`${shape} grid place-items-center bg-indigo-100 text-link`}>
       {Array.from(user.fullName)[0]}
     </span>
   )

@@ -94,7 +94,7 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
   const zoomBy = (delta: number) => setZoom(Math.min(MAX, Math.max(MIN, scale + delta)))
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
+    <div className="rounded-lg border border-slate-200 bg-surface">
       <div className="flex flex-wrap items-center justify-center gap-1 border-b border-slate-200 p-2 text-sm">
         <button
           type="button"

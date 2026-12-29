@@ -81,7 +81,7 @@ export function CategoriesPage() {
       ) : (
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((category) => (
-            <li key={category.id} className="rounded-lg border border-slate-200 bg-white p-4">
+            <li key={category.id} className="rounded-lg border border-slate-200 bg-surface p-4">
               <Link to={`/documents?categoryId=${category.id}`} className="flex items-center gap-3">
                 <Folder className="size-6 shrink-0" style={{ color: category.color }} aria-hidden />
                 <span className="min-w-0 flex-1 font-semibold break-words">{category.name}</span>
@@ -111,7 +111,7 @@ export function CategoriesPage() {
               </div>
             </li>
           ))}
-          <li className="rounded-lg border border-dashed border-slate-300 bg-white p-4">
+          <li className="rounded-lg border border-dashed border-slate-300 bg-surface p-4">
             <Link to="/documents?categoryId=none" className="flex items-center gap-3">
               <Folder className="size-6 text-slate-400" aria-hidden />
               <span className="font-semibold">Chưa phân loại</span>

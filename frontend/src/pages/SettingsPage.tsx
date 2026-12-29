@@ -18,7 +18,7 @@ type Profile = {
 }
 
 const MAX_AVATAR = 2 * 1024 * 1024
-const card = 'rounded-lg border border-slate-200 bg-white p-5'
+const card = 'rounded-lg border border-slate-200 bg-surface p-5'
 
 export function SettingsPage() {
   const [profile, setProfile] = useState<Profile>()
@@ -130,7 +130,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <select
           value={aiLanguage}
           onChange={(e) => setAiLanguage(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2.5"
         >
           <option value="vi">Tiếng Việt</option>
           <option value="en">English</option>

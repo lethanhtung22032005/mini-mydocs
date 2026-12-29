@@ -13,7 +13,7 @@ import { FavoriteButton } from '../documents/FavoriteButton'
 import { formatSize, STATUS_LABELS, type Doc, type SourceState } from '../documents/types'
 
 const back = (
-  <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+  <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-link">
     <ArrowLeft className="size-4" aria-hidden />
     Về Tài liệu của tôi
   </Link>
@@ -151,7 +151,7 @@ function Detail({ id }: { id: number }) {
           )}
         </div>
         <aside className="space-y-4">
-          <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+          <section className="rounded-lg border border-slate-200 bg-surface p-4 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
               {[
                 ['Danh mục', doc.category?.name ?? 'Chưa phân loại'],
@@ -199,7 +199,7 @@ function Detail({ id }: { id: number }) {
               )}
             </div>
           </section>
-          <section className="rounded-lg border border-slate-200 bg-white p-4">
+          <section className="rounded-lg border border-slate-200 bg-surface p-4">
             {doc.status === 'READY' ? (
               <AiTabs documentId={id} title={doc.title} onPage={showPage} />
             ) : (

@@ -1,54 +1,88 @@
-import { BookOpen } from 'lucide-react'
+import { BookOpen, BookOpenText, MessageSquare, Search, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { useTitle } from '../components/useTitle'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { ScanStage } from './ScanStage'
 
 const SOURCE_CODE = 'https://github.com/lethanhtung22032005/mini-mydocs'
 
 const FEATURES = [
-  ['Tóm tắt', 'Rút ý chính của cả tài liệu hoặc một khoảng trang, kèm số trang để mở lại đúng chỗ.'],
-  ['Hỏi đáp có nguồn', 'Hỏi một tài liệu, một danh mục hoặc cả thư viện. Bấm vào nguồn để mở đúng trang.'],
-  ['Tìm theo ý nghĩa', 'Gõ điều bạn nhớ mang máng, không cần đúng từng chữ trong tài liệu.'],
-  ['Wiki', 'Mỗi tài liệu thành một trang ghi chú, có mục lục chung, tải về được dưới dạng Markdown.'],
+  [
+    Sparkles,
+    'bg-sum-soft text-sum',
+    'Tóm tắt',
+    'Rút ý chính của cả tài liệu hoặc một khoảng trang, kèm số trang để mở lại đúng chỗ.',
+  ],
+  [
+    MessageSquare,
+    'bg-chat-soft text-chat',
+    'Hỏi đáp có nguồn',
+    'Hỏi một tài liệu, một danh mục hoặc cả thư viện. Bấm vào nguồn để mở đúng trang.',
+  ],
+  [
+    Search,
+    'bg-docs-soft text-docs',
+    'Tìm theo ý nghĩa',
+    'Gõ điều bạn nhớ mang máng, không cần đúng từng chữ trong tài liệu.',
+  ],
+  [
+    BookOpenText,
+    'bg-wiki-soft text-wiki',
+    'Wiki',
+    'Mỗi tài liệu thành một trang ghi chú, có mục lục chung, tải về được dưới dạng Markdown.',
+  ],
 ] as const
+
+/** Nút trắng trên phần đầu màu đậm, giống nhau ở cả sáng và tối. */
+const onHero = 'rounded-lg bg-white px-4 py-2.5 font-semibold text-[#3b32c4] hover:bg-white/90'
 
 /** Trang chủ cho người chưa đăng nhập (FR-UI-06). */
 export function LandingPage() {
   useTitle('Hỏi đáp với tài liệu của bạn')
   return (
-    <div className="min-h-screen bg-white">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <p className="flex items-center gap-2 font-bold sm:text-lg">
-          <BookOpen className="text-primary" aria-hidden /> Mini MyDocs
-        </p>
-        <nav aria-label="Tài khoản" className="flex items-center gap-1 text-sm sm:gap-3 sm:text-base">
-          <Link to="/login" className="px-2 py-2.5 font-semibold text-slate-700 hover:text-primary">
-            Đăng nhập
-          </Link>
-          <Link to="/register" className="btn-primary">
-            Đăng ký
-          </Link>
-        </nav>
+    <div className="min-h-screen bg-surface">
+      <header className="bg-hero text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <p className="flex items-center gap-2 font-bold sm:text-lg">
+            <BookOpen aria-hidden /> Mini MyDocs
+          </p>
+          <nav aria-label="Tài khoản" className="flex items-center gap-1 text-sm sm:gap-3 sm:text-base">
+            <Link to="/login" className="px-2 py-2.5 font-semibold hover:underline">
+              Đăng nhập
+            </Link>
+            <Link to="/register" className={onHero}>
+              Đăng ký
+            </Link>
+            <ThemeSwitch onColor className="hidden sm:flex" />
+          </nav>
+        </div>
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-10 sm:px-6 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-12 lg:pt-14 lg:pb-12">
-          <h1 className="text-4xl leading-[1.12] font-bold tracking-tight text-balance sm:text-5xl">
-            <span className="block">Hỏi tài liệu của bạn.</span>{' '}
-            <span className="block">Biết câu trả lời nằm ở trang nào.</span>
-          </h1>
-          <div>
-            <p className="text-lg text-slate-600">
-              Tải PDF hoặc Word lên. Mini MyDocs đọc từng trang, tóm tắt và trả lời câu hỏi kèm nguồn để bạn tự kiểm
-              tra.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link to="/register" className="btn-primary">
-                Dùng thử
-              </Link>
-              <a href={SOURCE_CODE} target="_blank" rel="noreferrer" className="btn-secondary">
-                Xem mã nguồn
-              </a>
+        <section className="bg-hero text-white">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 pt-8 pb-10 sm:px-6 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-12 lg:pt-14 lg:pb-12">
+            <h1 className="text-4xl leading-[1.12] font-bold tracking-tight text-balance sm:text-5xl">
+              <span className="block">Hỏi tài liệu của bạn.</span>{' '}
+              <span className="block">Biết câu trả lời nằm ở trang nào.</span>
+            </h1>
+            <div>
+              <p className="text-lg text-white/85">
+                Tải PDF hoặc Word lên. Mini MyDocs đọc từng trang, tóm tắt và trả lời câu hỏi kèm nguồn để bạn tự kiểm
+                tra.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link to="/register" className={onHero}>
+                  Dùng thử
+                </Link>
+                <a
+                  href={SOURCE_CODE}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-white/50 px-4 py-2.5 font-semibold hover:bg-white/10"
+                >
+                  Xem mã nguồn
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -60,14 +94,14 @@ export function LandingPage() {
           <p className="mt-2 text-slate-600">Ví dụ với bản hợp đồng thuê nhà mẫu ở trên.</p>
           <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-12">
             <div className="space-y-4">
-              <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-white">
+              <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-chat px-4 py-3 text-on-chat">
                 Muốn chấm dứt hợp đồng trước hạn thì phải làm gì?
               </p>
               <div className="max-w-[95%] rounded-2xl rounded-bl-sm bg-slate-100 px-4 py-3">
                 <p>
                   Bạn phải báo bằng văn bản ít nhất 30 ngày. Nếu bên thuê báo không đủ thời gian thì mất tiền cọc. [1]
                 </p>
-                <p className="mt-3 w-fit rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-primary">
+                <p className="mt-3 w-fit rounded-lg bg-surface px-3 py-1.5 text-sm font-semibold text-link">
                   [1] Hợp đồng thuê nhà, trang 2
                 </p>
               </div>
@@ -76,7 +110,7 @@ export function LandingPage() {
               <blockquote className="scan-serif text-lg leading-relaxed">
                 <p className="font-bold">Điều 6. Chấm dứt hợp đồng</p>
                 <p>
-                  <mark className="bg-yellow-200">
+                  <mark className="bg-yellow-200 text-black">
                     Bên nào muốn chấm dứt trước hạn phải báo bằng văn bản ít nhất 30 ngày. Bên B báo không đủ thời gian
                     thì mất tiền cọc.
                   </mark>{' '}
@@ -88,13 +122,21 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="bg-slate-50">
+        <section className="bg-canvas">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[2fr_3fr] lg:gap-12 lg:py-24">
             <h2 className="text-3xl font-bold tracking-tight text-balance">Đọc ít hơn, tìm lại nhanh hơn</h2>
             <dl className="divide-y divide-slate-200">
-              {FEATURES.map(([name, text]) => (
-                <div key={name} className="grid gap-1 py-5 first:pt-0 last:pb-0 sm:grid-cols-[11rem_1fr] sm:gap-6">
-                  <dt className="font-bold">{name}</dt>
+              {FEATURES.map(([Icon, tone, name, text]) => (
+                <div
+                  key={name}
+                  className="grid gap-1 py-5 first:pt-0 last:pb-0 sm:grid-cols-[15rem_1fr] sm:items-center sm:gap-6"
+                >
+                  <dt className="flex items-center gap-3 font-bold">
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}>
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    {name}
+                  </dt>
                   <dd className="text-slate-600">{text}</dd>
                 </div>
               ))}
@@ -111,9 +153,10 @@ export function LandingPage() {
             kiếm hoặc tạo wiki. Tệp gốc thì không.
           </p>
         </div>
-        <a href={SOURCE_CODE} target="_blank" rel="noreferrer" className="font-semibold text-primary">
+        <a href={SOURCE_CODE} target="_blank" rel="noreferrer" className="font-semibold text-link">
           Mã nguồn trên GitHub
         </a>
+        <ThemeSwitch className="sm:hidden" />
       </footer>
     </div>
   )

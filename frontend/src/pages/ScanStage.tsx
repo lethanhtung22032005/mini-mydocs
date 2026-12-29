@@ -121,7 +121,7 @@ export function ScanStage() {
       <button
         type="button"
         onClick={() => setPaused(!paused)}
-        className="absolute right-2 bottom-2 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 motion-reduce:hidden"
+        className="absolute right-2 bottom-2 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 motion-reduce:hidden"
       >
         <Icon className="size-4" aria-hidden /> {paused ? 'Chạy tiếp' : 'Tạm dừng'}
       </button>

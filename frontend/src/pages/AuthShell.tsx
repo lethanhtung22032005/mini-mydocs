@@ -1,5 +1,6 @@
 import { BookOpen, FileText, Lock, Quote } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTitle } from '../components/useTitle'
 
 const FEATURES = [
@@ -12,7 +13,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   useTitle(title)
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <aside className="hidden flex-col justify-center gap-8 bg-primary p-12 text-white lg:flex">
+      <aside className="hidden flex-col justify-center gap-8 bg-hero p-12 text-white lg:flex">
         <p className="flex items-center gap-3 text-2xl font-bold">
           <BookOpen aria-hidden /> Mini MyDocs
         </p>
@@ -31,12 +32,13 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           ))}
         </ul>
       </aside>
-      <main className="flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
+      <main className="flex flex-col items-center justify-center gap-4 p-4">
+        <div className="w-full max-w-md rounded-lg border border-slate-200 bg-surface p-8 shadow-sm">
           <h1 className="text-2xl font-bold">{title}</h1>
           <p className="mt-1 mb-6 text-slate-600">{subtitle}</p>
           {children}
         </div>
+        <ThemeSwitch />
       </main>
     </div>
   )
