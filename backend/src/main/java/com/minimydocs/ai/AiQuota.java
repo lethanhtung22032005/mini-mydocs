@@ -82,7 +82,8 @@ public class AiQuota {
                 Map.of("limit", limits.get(operation), "resetAt", resetAt(day)));
     }
 
-    static LocalDate today(Instant now) {
+    /** Ngày theo giờ Việt Nam. */
+    public static LocalDate today(Instant now) {
         return LocalDate.ofInstant(now, ZONE);
     }
 

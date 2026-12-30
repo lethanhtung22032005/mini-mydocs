@@ -82,8 +82,15 @@ public class SummaryService {
                 .toList();
     }
 
-    /** Gọi Gemini ngoài giao dịch; lỗi thì bản cũ (nếu có) giữ nguyên. */
-    public SummaryResponse create(long userId, long documentId, Options options) {
+    /** Kết quả Gemini vừa trả, chưa lưu. */
+    public record Generated(SummaryGenerator.SummaryResult result, String language) {}
+
+    /**
+     * Kiểm tra quyền, trạng thái, hạn mức rồi gọi Gemini, không lưu gì. Gọi ngoài giao dịch.
+     *
+     * @param avoid các câu hỏi đã có, chỉ dùng cho kiểu câu hỏi ôn tập
+     */
+    public Generated generate(long userId, long documentId, Options options, List<String> avoid) {
         var document = ownership.document(documentId, userId);
         if (document.getStatus() != DocumentStatus.READY) {
             throw new ApiException(ErrorCode.DOCUMENT_NOT_READY);
@@ -105,11 +112,18 @@ public class SummaryService {
         var ticket = quota.reserve(userId, AiOperation.SUMMARY);
         SummaryGenerator.SummaryResult result;
         try {
-            result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language, options.style()));
+            result = AiUsage.in(userId, documentId, () -> generator.generate(sections, language, options.style(), avoid));
         } catch (AiUnavailableException e) {
             quota.refund(ticket);
             throw new ApiException(ErrorCode.AI_UNAVAILABLE);
         }
+        return new Generated(result, language);
+    }
+
+    /** Lỗi thì bản cũ (nếu có) giữ nguyên. */
+    public SummaryResponse create(long userId, long documentId, Options options) {
+        var generated = generate(userId, documentId, options, List.of());
+        var result = generated.result();
         return transaction.execute(status -> {
             users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
             var current = ownership.document(documentId, userId); // có thể đã bị xóa trong lúc chờ Gemini
@@ -119,7 +133,7 @@ public class SummaryService {
             summary.setStyle(options.style());
             summary.setPageFrom(options.from());
             summary.setPageTo(options.to());
-            summary.setLanguage(language);
+            summary.setLanguage(generated.language());
             summary.setOverview(result.overview());
             summary.setKeyPoints(result.keyPoints());
             summary.setKeywords(result.keywords());

@@ -66,7 +66,7 @@ class AiUsageTest extends MySqlTest {
     void ghiTokenVaThoiGianKhiThanhCong() {
         when(chat.call(any(Prompt.class))).thenReturn(reply(JSON));
 
-        AiUsage.in(userId, null, () -> generator.generate(sections, "vi", SummaryStyle.KEY_POINTS));
+        AiUsage.in(userId, null, () -> generator.generate(sections, "vi", SummaryStyle.KEY_POINTS, List.of()));
 
         assertThat(rows()).singleElement().satisfies(r -> {
             assertThat(r).containsEntry("operation", "SUMMARY").containsEntry("status", "SUCCESS")
@@ -83,7 +83,7 @@ class AiUsageTest extends MySqlTest {
                 .thenReturn(reply("rác"))
                 .thenThrow(new RuntimeException("x", new ClientException(429, "RESOURCE_EXHAUSTED", "quota")));
 
-        assertThatThrownBy(() -> AiUsage.in(userId, null, () -> generator.generate(sections, "vi", SummaryStyle.KEY_POINTS)))
+        assertThatThrownBy(() -> AiUsage.in(userId, null, () -> generator.generate(sections, "vi", SummaryStyle.KEY_POINTS, List.of())))
                 .isInstanceOf(AiUnavailableException.class);
 
         assertThat(rows()).extracting(r -> r.get("status") + " " + r.get("error_code"))
@@ -107,7 +107,7 @@ class AiUsageTest extends MySqlTest {
         when(chat.call(any(Prompt.class))).thenReturn(reply(JSON));
         long before = jdbc.queryForObject("select count(*) from ai_usage_logs", Long.class);
 
-        assertThat(generator.generate(sections, "vi", SummaryStyle.KEY_POINTS).overview()).isEqualTo("o");
+        assertThat(generator.generate(sections, "vi", SummaryStyle.KEY_POINTS, List.of()).overview()).isEqualTo("o");
 
         assertThat(jdbc.queryForObject("select count(*) from ai_usage_logs", Long.class)).isEqualTo(before);
     }

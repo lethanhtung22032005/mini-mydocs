@@ -28,6 +28,8 @@ public enum ErrorCode {
     CATEGORY_NAME_EXISTS(HttpStatus.CONFLICT, "Tên danh mục đã tồn tại. Hãy chọn tên khác."),
     CATEGORY_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY,
             "Bạn đã đạt tối đa 50 danh mục. Hãy xóa bớt danh mục không dùng rồi thử lại."),
+    CARD_LIMIT_REACHED(HttpStatus.UNPROCESSABLE_ENTITY,
+            "Tài liệu này đã có tối đa 300 thẻ ôn tập. Hãy xóa bớt thẻ rồi thử lại."),
     INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT,
             "Chỉ xử lý lại được tài liệu đã xử lý xong hoặc bị lỗi. Hãy chờ tài liệu xử lý xong."),
     REPROCESS_LIMIT(HttpStatus.TOO_MANY_REQUESTS,

@@ -32,7 +32,7 @@ public class SummaryGenerator {
 
     private static final int ATTEMPTS = 2;
     private static final int MAX_KEYWORDS = 10;
-    private static final Pattern DELIMITER = Pattern.compile("(?i)<(/?)\\s*(tai_lieu|tom_tat_tung_phan)");
+    private static final Pattern DELIMITER = Pattern.compile("(?i)<(/?)\\s*(tai_lieu|tom_tat_tung_phan|cau_da_co)");
 
     private static final Pattern FENCE = Pattern.compile("^```(json)?\\s*|\\s*```$");
     private static final ObjectMapper JSON = new ObjectMapper()
@@ -72,21 +72,21 @@ public class SummaryGenerator {
      * @param style kiểu tóm tắt
      * @throws AiUnavailableException thiếu key, Gemini lỗi hoặc trả sai cấu trúc hai lần
      */
-    public SummaryResult generate(List<Section> sections, String language, SummaryStyle style) {
+    public SummaryResult generate(List<Section> sections, String language, SummaryStyle style, List<String> avoid) {
         if (!settings.available()) {
             throw new AiUnavailableException("Chưa cấu hình GEMINI_API_KEY");
         }
         var pages = sections.stream().map(Section::pageNumber).distinct().toList();
         if (pages.size() <= singleCallPages) {
-            return call(documentPrompt(sections), language, style, Set.copyOf(pages));
+            return call(documentPrompt(sections) + avoidPrompt(avoid), language, style, Set.copyOf(pages));
         }
         var partials = new ArrayList<SummaryResult>();
         for (int from = 0; from < pages.size(); from += groupPages) {
             var group = Set.copyOf(pages.subList(from, Math.min(from + groupPages, pages.size())));
             var part = sections.stream().filter(s -> group.contains(s.pageNumber())).toList();
-            partials.add(call(documentPrompt(part), language, style, group));
+            partials.add(call(documentPrompt(part) + avoidPrompt(avoid), language, style, group));
         }
-        return call(mergePrompt(partials), language, style, Set.copyOf(pages));
+        return call(mergePrompt(partials) + avoidPrompt(avoid), language, style, Set.copyOf(pages));
     }
 
     private static String documentPrompt(List<Section> sections) {
@@ -108,6 +108,14 @@ public class SummaryGenerator {
                 .collect(Collectors.joining("\n\n"));
         return "Dưới đây là tóm tắt từng phần liên tiếp của một tài liệu. Gộp thành một bản tóm tắt chung, bỏ ý trùng, "
                 + "giữ nguyên số trang của các ý.\n\n<tom_tat_tung_phan>\n" + body + "\n</tom_tat_tung_phan>";
+    }
+
+    /** Các câu hỏi người dùng đã có thẻ: đặt câu mới thay vì hỏi lại. */
+    private static String avoidPrompt(List<String> avoid) {
+        if (avoid.isEmpty()) return "";
+        return "\n\nĐã có các câu hỏi dưới đây. Đặt câu hỏi về nội dung khác, không hỏi lại bằng cách diễn đạt khác.\n"
+                + "<cau_da_co>\n" + avoid.stream().map(q -> "- " + escape(q)).collect(Collectors.joining("\n"))
+                + "\n</cau_da_co>";
     }
 
     /** Chữ trong tài liệu không được tự đóng khối phân cách (AIR-06). */

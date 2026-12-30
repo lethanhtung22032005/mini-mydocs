@@ -52,7 +52,7 @@ class SummaryApiTest extends MySqlTest {
     @BeforeEach
     void geminiGia() {
         when(generator.model()).thenReturn("gemini-x");
-        when(generator.generate(any(), any(), any())).thenReturn(result("Bản 1"));
+        when(generator.generate(any(), any(), any(), any())).thenReturn(result("Bản 1"));
     }
 
     private static SummaryResult result(String overview) {
@@ -106,7 +106,7 @@ class SummaryApiTest extends MySqlTest {
         jdbc.update("update users set ai_language = 'en' where id = ?", a.id());
 
         var scope = new AiUsage.Scope[1];
-        when(generator.generate(any(), any(), any())).thenAnswer(call -> {
+        when(generator.generate(any(), any(), any(), any())).thenAnswer(call -> {
             scope[0] = AiUsage.current();
             return result("Bản 1");
         });
@@ -123,7 +123,7 @@ class SummaryApiTest extends MySqlTest {
         assertThat(saved.path("keywords").toString()).isEqualTo("[\"khóa\"]");
         assertThat(saved.path("createdAt").asText()).isNotBlank();
         verify(generator, times(1)).generate(
-                eq(List.of(new Section(1, "trang một"), new Section(2, "trang hai"))), eq("en"), eq(SummaryStyle.KEY_POINTS));
+                eq(List.of(new Section(1, "trang một"), new Section(2, "trang hai"))), eq("en"), eq(SummaryStyle.KEY_POINTS), eq(List.of()));
         assertThat(jdbc.queryForMap("select model, prompt_version from summaries where document_id = ?", id))
                 .containsEntry("model", "gemini-x").containsEntry("prompt_version", "summary-v2");
     }
@@ -134,7 +134,7 @@ class SummaryApiTest extends MySqlTest {
         var id = readyDocument(a);
         var first = body(create(a, id)).path("createdAt").asText();
         Thread.sleep(20);
-        when(generator.generate(any(), any(), any())).thenReturn(result("Bản 2"));
+        when(generator.generate(any(), any(), any(), any())).thenReturn(result("Bản 2"));
 
         var second = body(create(a, id));
 
@@ -144,7 +144,7 @@ class SummaryApiTest extends MySqlTest {
         assertThat(jdbc.queryForObject("select count(*) from summaries where document_id = ?", Integer.class, id))
                 .isEqualTo(1);
 
-        when(generator.generate(any(), any(), any())).thenThrow(new AiUnavailableException("503"));
+        when(generator.generate(any(), any(), any(), any())).thenThrow(new AiUnavailableException("503"));
         var failed = create(a, id);
         assertThat(failed.getStatus()).isEqualTo(503);
         assertThat(body(failed).path("code").asText()).isEqualTo("AI_UNAVAILABLE");
@@ -163,14 +163,14 @@ class SummaryApiTest extends MySqlTest {
         var response = create(a, id);
         assertThat(response.getStatus()).isEqualTo(409);
         assertThat(body(response).path("code").asText()).isEqualTo("DOCUMENT_NOT_READY");
-        verify(generator, never()).generate(any(), any(), any());
+        verify(generator, never()).generate(any(), any(), any(), any());
     }
 
     @Test
     void taiLieuBiXoaTrongLucTomTatThi404() throws Exception {
         var a = account();
         var id = readyDocument(a);
-        when(generator.generate(any(), any(), any())).thenAnswer(call -> {
+        when(generator.generate(any(), any(), any(), any())).thenAnswer(call -> {
             jdbc.update("delete from documents where id = ?", id);
             return result("muộn");
         });
@@ -199,8 +199,8 @@ class SummaryApiTest extends MySqlTest {
         var a = account();
         var id = readyDocument(a);
         soTrang(id, 2);
-        when(generator.generate(any(), any(), eq(SummaryStyle.BRIEF))).thenReturn(result("Ngắn"));
-        when(generator.generate(any(), any(), eq(SummaryStyle.QUIZ))).thenReturn(result("Câu hỏi"));
+        when(generator.generate(any(), any(), eq(SummaryStyle.BRIEF), any())).thenReturn(result("Ngắn"));
+        when(generator.generate(any(), any(), eq(SummaryStyle.QUIZ), any())).thenReturn(result("Câu hỏi"));
 
         create(a, id);
         assertThat(create(a, id, "{\"style\":\"BRIEF\"}").getStatus()).isEqualTo(200);
@@ -208,7 +208,7 @@ class SummaryApiTest extends MySqlTest {
 
         assertThat(body(ranged).path("style").asText()).isEqualTo("QUIZ");
         assertThat(body(ranged).path("pageFrom").asInt()).isEqualTo(2);
-        verify(generator).generate(eq(List.of(new Section(2, "trang hai"))), eq("vi"), eq(SummaryStyle.QUIZ));
+        verify(generator).generate(eq(List.of(new Section(2, "trang hai"))), eq("vi"), eq(SummaryStyle.QUIZ), any());
         assertThat(read(a, id, "").path("overview").asText()).isEqualTo("Bản 1");
         assertThat(read(a, id, "?style=BRIEF").path("overview").asText()).isEqualTo("Ngắn");
         assertThat(read(a, id, "?style=QUIZ&from=2&to=2").path("overview").asText()).isEqualTo("Câu hỏi");
@@ -235,7 +235,7 @@ class SummaryApiTest extends MySqlTest {
         }
         assertThat(mvc.perform(get("/api/documents/" + id + "/summary?style=LA").header("Authorization", a.bearer()))
                 .andReturn().getResponse().getStatus()).isEqualTo(400);
-        verify(generator, never()).generate(any(), any(), any());
+        verify(generator, never()).generate(any(), any(), any(), any());
     }
 
     @Test
@@ -266,7 +266,7 @@ class SummaryApiTest extends MySqlTest {
         assertThat(body(response).path("code").asText()).isEqualTo("AI_QUOTA_EXCEEDED");
         assertThat(body(response).path("details").path("limit").asInt()).isEqualTo(20);
         assertThat(read(a, id).getStatus()).isEqualTo(200);
-        verify(generator, times(1)).generate(any(), any(), any());
+        verify(generator, times(1)).generate(any(), any(), any(), any());
     }
 
     @Test
@@ -276,7 +276,7 @@ class SummaryApiTest extends MySqlTest {
         create(a, id);
         assertThat(daDung(a, "SUMMARY")).isEqualTo(1);
 
-        when(generator.generate(any(), any(), any())).thenThrow(new AiUnavailableException("503"));
+        when(generator.generate(any(), any(), any(), any())).thenThrow(new AiUnavailableException("503"));
         assertThat(create(a, id).getStatus()).isEqualTo(503);
         assertThat(daDung(a, "SUMMARY")).isEqualTo(1);
     }
