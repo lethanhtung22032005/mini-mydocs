@@ -29,6 +29,8 @@
   --color-cats-soft: light-dark(#ffe8d3, #4b2c26);
   --color-sum: light-dark(#be1f63, #ff8abb);
   --color-sum-soft: light-dark(#ffe1ee, #4d1f43);
+  --color-study: light-dark(#566200, #c8dc62);
+  --color-study-soft: light-dark(#eef5c4, #333f22);
   --color-ok: light-dark(#147038, #6fdc93);
   --color-ok-soft: light-dark(#dcf7e3, #143f38);
   --color-bad: light-dark(#bb1f2c, #ff979c);

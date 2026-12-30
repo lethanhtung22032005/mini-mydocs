@@ -5,6 +5,7 @@ import errorCodes from '../../../backend/src/main/java/com/minimydocs/common/Err
 import processingErrors from '../../../backend/src/main/java/com/minimydocs/processing/ProcessingError.java?raw'
 import chatDtos from '../../../backend/src/main/java/com/minimydocs/chat/ChatDtos.java?raw'
 import summaryService from '../../../backend/src/main/java/com/minimydocs/ai/SummaryService.java?raw'
+import studyService from '../../../backend/src/main/java/com/minimydocs/study/StudyService.java?raw'
 import authService from '../../../backend/src/main/java/com/minimydocs/auth/AuthService.java?raw'
 import profileService from '../../../backend/src/main/java/com/minimydocs/auth/ProfileService.java?raw'
 import validation from '../../../backend/src/main/resources/ValidationMessages.properties?raw'
@@ -93,6 +94,7 @@ describe('thông báo từ máy chủ', () => {
     [chatDtos, 'Toàn bộ thư viện'],
     [summaryService, 'Các trang này không có chữ để tóm tắt'],
     [summaryService, 'Khoảng trang phải nằm trong 1–'],
+    [studyService, 'Số trang phải nằm trong 1–'],
     [authService, 'Mật khẩu quá dài, tối đa 72 byte'],
     [profileService, 'Mật khẩu quá dài, tối đa 72 byte'],
     [profileService, 'Mật khẩu hiện tại không đúng'],

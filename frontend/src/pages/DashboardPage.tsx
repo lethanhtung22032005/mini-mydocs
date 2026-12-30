@@ -6,6 +6,7 @@ import { errorMessage } from '../api/errors'
 import { categoryColor } from '../documents/categoryColor'
 import { Empty, ErrorState, Loading } from '../components/states'
 import { megabytes, STATUS_LABELS, type Doc } from '../documents/types'
+import { StudyReminder } from '../study/StudyReminder'
 import { AiUsageCharts } from '../usage/AiUsageCharts'
 import { locale, useT } from '../i18n/i18n'
 
@@ -94,6 +95,7 @@ function Overview({ data }: { data: Dashboard }) {
 
   return (
     <div className="space-y-4">
+      <StudyReminder />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map(([label, value, Icon, soft, ink]) => (
           <section key={label} className={`rounded-lg p-4 ${soft}`}>

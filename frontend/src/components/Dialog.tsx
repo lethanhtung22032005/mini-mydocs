@@ -12,7 +12,7 @@ type Props = {
 /** Tab không được đi ra nền phía sau hộp thoại. */
 function keepFocusInside(event: ReactKeyboardEvent<HTMLFormElement>) {
   if (event.key !== 'Tab') return
-  const items = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input, select')
+  const items = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea')
   const edge = items[event.shiftKey ? 0 : items.length - 1]
   if (document.activeElement === edge) {
     event.preventDefault()

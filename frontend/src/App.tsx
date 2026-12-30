@@ -14,6 +14,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SearchPage } from './pages/SearchPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StudyPage } from './pages/StudyPage'
 import { WikiPage } from './pages/WikiPage'
 
 // pdf.js nặng nên chỉ tải khi mở một tài liệu
@@ -31,6 +32,7 @@ const PAGES: Record<string, ReactElement> = {
     </Suspense>
   ),
   '/settings': <SettingsPage />,
+  '/study': <StudyPage />,
   '/wiki': <WikiPage />,
 }
 

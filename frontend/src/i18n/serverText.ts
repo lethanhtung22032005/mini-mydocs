@@ -4,6 +4,7 @@ import { MESSAGES } from './messages'
 /** Câu của máy chủ có kèm giá trị. */
 const PATTERNS: [RegExp, Key][] = [
   [/^Khoảng trang phải nằm trong 1–(?<last>\d+)$/, 'Khoảng trang phải nằm trong 1–{last}'],
+  [/^Số trang phải nằm trong 1–(?<last>\d+)$/, 'Số trang phải nằm trong 1–{last}'],
   [/^(?<n>\d+) tài liệu$/, '{n} tài liệu'],
   [/^Danh mục: (?<name>.+)$/s, 'Danh mục: {name}'],
 ]

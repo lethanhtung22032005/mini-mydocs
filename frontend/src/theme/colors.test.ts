@@ -23,7 +23,7 @@ const PAIRS: [text: string, background: string][] = [
   ...['slate-500', 'slate-600', 'slate-700', 'slate-900', 'link'].flatMap((text) =>
     ['surface', 'canvas', 'slate-50'].map((bg): [string, string] => [text, bg]),
   ),
-  ...['docs', 'chat', 'wiki', 'cats', 'sum', 'ok', 'bad'].flatMap((name): [string, string][] => [
+  ...['docs', 'chat', 'wiki', 'cats', 'sum', 'study', 'ok', 'bad'].flatMap((name): [string, string][] => [
     [name, `${name}-soft`],
     [name, 'surface'],
     ['slate-900', `${name}-soft`],

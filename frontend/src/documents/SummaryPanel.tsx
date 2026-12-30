@@ -1,8 +1,10 @@
-import { FileDown, Printer, Sparkles } from 'lucide-react'
+import { FileDown, GraduationCap, Printer, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { apiError, detailMessage, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
+import { useToast } from '../components/toast'
+import { addedMessage, type Added } from '../study/types'
 import { downloadMarkdown, printSummary, removePrintSheet } from './exportSummary'
 import { inFlight } from './inFlight'
 import type { Summary } from './summaryTypes'
@@ -140,6 +142,7 @@ function SummaryView({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(() => Boolean(generating.get(key)))
   const [version, setVersion] = useState(0)
+  const toast = useToast()
   const url = `/documents/${documentId}/summary`
 
   // không để trang in ở lại cho trang khác hay người đăng nhập sau, kể cả khi không có sự kiện afterprint
@@ -188,6 +191,18 @@ function SummaryView({
     setError('')
     const body = pageFrom ? variant : { style }
     follow(generating.start(key, async () => (await api.post<Summary>(url, body)).data))
+  }
+
+  async function toCards() {
+    try {
+      const { data } = await api.post<Added>(
+        `/documents/${documentId}/cards/from-quiz`,
+        pageFrom ? { pageFrom, pageTo } : {},
+      )
+      toast(addedMessage(data))
+    } catch (e) {
+      toast(errorMessage(e), 'error')
+    }
   }
 
   if (loadError) {
@@ -243,6 +258,16 @@ function SummaryView({
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
+            {style === 'QUIZ' && (
+              <button
+                type="button"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5"
+                onClick={() => void toCards()}
+              >
+                <GraduationCap className="size-4" aria-hidden />
+                {t('Thêm vào thẻ ôn tập')}
+              </button>
+            )}
             {(
               [
                 [t('Tải Markdown'), FileDown, downloadMarkdown],
