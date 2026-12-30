@@ -48,6 +48,11 @@ const open = (path: string) =>
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** Đăng xuất nằm trong menu người dùng trên header. */
+const signOut = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Tài khoản:/ }))
+  press('Đăng xuất')
+}
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
 
 async function signIn() {
@@ -121,7 +126,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/')
     await heading('Dashboard')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     expect(calls).toContain('POST /auth/logout')
   })
@@ -132,7 +137,7 @@ describe('phiên đăng nhập', () => {
     await heading('Dashboard')
     const running = new AbortController()
     stops.set(5, running)
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     expect(running.signal.aborted).toBe(true)
   })
@@ -142,7 +147,7 @@ describe('phiên đăng nhập', () => {
     overrides['POST /auth/logout'] = { status: 503 }
     open('/')
     await heading('Dashboard')
-    press('Đăng xuất')
+    signOut()
     expect((await screen.findByRole('alert')).textContent).toContain('Chưa đăng xuất được')
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
   })
@@ -151,7 +156,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await signIn()
     await heading('Dashboard')
   })
@@ -160,7 +165,7 @@ describe('phiên đăng nhập', () => {
     session = true
     const first = open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     session = false
     first.unmount()
@@ -194,7 +199,7 @@ describe('phiên đăng nhập', () => {
       open('/login')
       await signIn()
       await heading('Dashboard')
-      press('Đăng xuất')
+      signOut()
       await heading('Đăng nhập')
     } finally {
       blocked.mockRestore()
@@ -205,7 +210,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     session = false
     await act(() => api.get('/documents', { adapter: adapterExpired }).catch(() => {}))
@@ -264,7 +269,8 @@ describe('hoàn thiện trải nghiệm', () => {
     await signIn()
     await heading('Danh mục')
     await waitFor(() => expect(document.title).toBe('Danh mục – Mini MyDocs'))
-    fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tài khoản:/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }))
     await waitFor(() => expect(document.title).toBe('Cài đặt – Mini MyDocs'))
   })
 
@@ -291,7 +297,7 @@ describe('logo và menu người dùng', () => {
     clickLogo()
     await heading('Dashboard')
     // Đăng xuất ngay sau đó vẫn về trang đăng nhập (US-02.5), không phải trang giới thiệu
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
   })
 
@@ -299,7 +305,7 @@ describe('logo và menu người dùng', () => {
     session = true
     open('/categories')
     await heading('Danh mục')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     clickLogo()
     await heading(INTRO)
@@ -324,7 +330,7 @@ describe('logo và menu người dùng', () => {
     await heading('Dashboard')
     press('Quay lại')
     await heading('Dashboard')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
   })
 
@@ -360,6 +366,15 @@ describe('logo và menu người dùng', () => {
     fireEvent.click(menu.getByRole('button', { name: 'Đăng xuất' }))
     await heading('Đăng nhập')
     expect(calls).toContain('POST /auth/logout')
+  })
+
+  it('sidebar không lặp lại Cài đặt và Đăng xuất', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    const sidebar = within(screen.getByRole('navigation', { name: 'Menu chính' }))
+    expect(sidebar.queryByRole('link', { name: 'Cài đặt' })).toBeNull()
+    expect(sidebar.queryByRole('button', { name: 'Đăng xuất' })).toBeNull()
   })
 
   it('chọn một mục thì đóng menu và đưa focus tới đúng phần', async () => {

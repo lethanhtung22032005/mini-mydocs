@@ -1,4 +1,4 @@
-import { BookOpenText, FileText, Folder, LayoutDashboard, LogOut, Menu, MessageSquare, Settings, X } from 'lucide-react'
+import { BookOpenText, FileText, Folder, LayoutDashboard, Menu, MessageSquare, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
@@ -20,6 +20,9 @@ export const NAV = [
   { to: '/settings', label: msg('Cài đặt'), icon: Settings, tone: 'bg-slate-100 text-slate-700' },
 ]
 
+/** Cài đặt và Đăng xuất nằm trong menu người dùng (UserMenu). */
+const SIDEBAR = NAV.filter(({ to }) => to !== '/settings')
+
 const item = 'flex w-full items-center gap-3 rounded-lg px-2 py-1.5'
 
 export function Layout() {
@@ -29,10 +32,7 @@ export function Layout() {
   const [logoutFailed, setLogoutFailed] = useState(false)
   const signOut = () => {
     setLogoutFailed(false)
-    logout().catch(() => {
-      setOpen(false)
-      setLogoutFailed(true)
-    })
+    logout().catch(() => setLogoutFailed(true))
   }
   const { pathname } = useLocation()
   const page = NAV.find((n) => n.to === pathname)
@@ -57,7 +57,7 @@ export function Layout() {
             <LogoLink className="h-7" onClick={() => setOpen(false)} />
           </div>
           <ul className="mt-2 flex-1 space-y-1">
-            {NAV.map(({ to, label, icon: Icon, tone }) => (
+            {SIDEBAR.map(({ to, label, icon: Icon, tone }) => (
               <li key={to}>
                 <NavLink
                   to={to}
@@ -79,12 +79,6 @@ export function Layout() {
             <LanguageSwitch />
             <ThemeSwitch />
           </div>
-          <button type="button" onClick={signOut} className={`${item} text-slate-600 hover:bg-slate-50`}>
-            <span className="grid size-8 place-items-center">
-              <LogOut className="size-4.5" aria-hidden />
-            </span>
-            {t('Đăng xuất')}
-          </button>
         </nav>
         {open && (
           <div aria-hidden className="fixed inset-0 z-10 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
