@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ChatPanel } from './ChatPanel'
 import { SummaryPanel } from './SummaryPanel'
+import { msg, useT } from '../i18n/i18n'
 
 const TABS = [
-  ['summary', 'Tóm tắt'],
-  ['chat', 'Hỏi đáp'],
+  ['summary', msg('Tóm tắt')],
+  ['chat', msg('Hỏi đáp')],
 ] as const
 
 export function AiTabs({
@@ -16,6 +17,7 @@ export function AiTabs({
   title: string
   onPage: (page: number, excerpt?: string) => void
 }) {
+  const t = useT()
   const [tab, setTab] = useState<'summary' | 'chat'>('summary')
   // Mở phiên chat khi cần, sau đó giữ lại để không mất câu đang gõ
   const [chatOpened, setChatOpened] = useState(false)
@@ -34,10 +36,10 @@ export function AiTabs({
               if (key === 'chat') setChatOpened(true)
             }}
             className={`-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm font-medium ${
-              tab === key ? 'border-primary text-primary' : 'border-transparent text-slate-500'
+              tab === key ? 'border-primary text-link' : 'border-transparent text-slate-500'
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>

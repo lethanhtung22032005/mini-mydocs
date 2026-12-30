@@ -21,6 +21,7 @@ import type { Chat, Citation, Message } from './chatTypes'
 import { inFlight } from './inFlight'
 import { SessionBar } from './SessionBar'
 import type { SourceState } from './types'
+import { translate, useT } from '../i18n/i18n'
 
 const MAX = 1000
 const RECHECK_MS = 2500
@@ -70,6 +71,7 @@ type Props = {
 } & ({ documentId: number; sessionId?: never } | { sessionId: number; documentId?: never })
 
 export function ChatPanel(props: Props) {
+  const t = useT()
   const { onPage, fill = false, onMessages } = props
   const single = props.documentId !== undefined
   // khóa của mọi trạng thái giữ ngoài component: mã tài liệu, hoặc số âm của mã phiên nhiều tài liệu
@@ -156,7 +158,10 @@ export function ChatPanel(props: Props) {
         () => {
           // Bấm Dừng khi đang gõ câu khác: ô nhập không nhận lại được nên để ở nút Gửi lại
           if (alive.current && unsure.has(documentId) && !failed.has(documentId) && draft.current.trim()) {
-            failed.set(documentId, { question: asked, message: `Đã dừng câu “${asked}”.` })
+            failed.set(documentId, {
+              question: asked,
+              message: translate('Đã dừng câu “{question}”.', { question: asked }),
+            })
           }
           setFailure(failed.get(documentId))
           setQuestion((draft) => (draft.trim() ? draft : asked)) // trả lại câu hỏi, không đè câu đang gõ dở
@@ -293,11 +298,11 @@ export function ChatPanel(props: Props) {
         />
       )}
       <p aria-live="polite" className="sr-only">
-        {answered && 'Đã có câu trả lời.'}
+        {answered && t('Đã có câu trả lời.')}
       </p>
       <div
         role="log"
-        aria-label="Nội dung hỏi đáp"
+        aria-label={t('Nội dung hỏi đáp')}
         aria-live="off" // chữ đến từng mẩu, đọc theo thì rối; có câu báo riêng khi xong
         onScroll={({ currentTarget: log }) => {
           following.current = log.scrollHeight - log.scrollTop - log.clientHeight <= NEAR_END
@@ -306,7 +311,9 @@ export function ChatPanel(props: Props) {
       >
         {chat.messages.length === 0 && waiting === undefined && (
           <p className={`text-slate-500 ${fill ? 'py-16 text-center' : ''}`}>
-            Hãy đặt câu hỏi về nội dung {single ? 'tài liệu này' : 'tài liệu trong phạm vi của phiên'}.
+            {single
+              ? t('Hãy đặt câu hỏi về nội dung tài liệu này.')
+              : t('Hãy đặt câu hỏi về nội dung tài liệu trong phạm vi của phiên.')}
           </p>
         )}
         {chat.messages.map((m) =>
@@ -331,7 +338,7 @@ export function ChatPanel(props: Props) {
                 <Answer text={partial} />
               </Reply>
             ) : (
-              <Loading label="Đang trả lời…" />
+              <Loading label={t('Đang trả lời…')} />
             )}
           </>
         )}
@@ -349,34 +356,34 @@ export function ChatPanel(props: Props) {
               refocus(e)
             }}
           >
-            Gửi lại
+            {t('Gửi lại')}
           </button>
         </div>
       )}
       <form onSubmit={send} className={fill ? 'border-t border-slate-200 p-3 lg:p-4' : ''}>
-        <div className="rounded-xl border border-slate-300 bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
+        <div className="rounded-xl border border-slate-300 bg-surface focus-within:border-primary focus-within:ring-2 focus-within:ring-indigo-100">
           <textarea
             ref={box}
-            aria-label="Câu hỏi"
+            aria-label={t('Câu hỏi')}
             rows={2}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={keyDown}
-            placeholder="Đặt câu hỏi về tài liệu… (Enter để gửi, Shift+Enter xuống dòng)"
+            placeholder={t('Đặt câu hỏi về tài liệu… (Enter để gửi, Shift+Enter xuống dòng)')}
             className="block max-h-48 w-full resize-none rounded-xl px-3 pt-2.5 focus:outline-none"
           />
           <div className="flex items-center gap-3 px-3 pb-2">
-            <span className={`text-xs tabular-nums ${question.length > MAX ? 'text-red-700' : 'text-slate-400'}`}>
+            <span className={`text-xs tabular-nums ${question.length > MAX ? 'text-red-700' : 'text-slate-500'}`}>
               {question.length}/{MAX}
             </span>
-            <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-400 sm:block">
-              AI có thể sai, hãy kiểm tra nguồn.
+            <span className="hidden min-w-0 flex-1 truncate text-xs text-slate-500 sm:block">
+              {t('AI có thể sai, hãy kiểm tra nguồn.')}
             </span>
             <span className="ml-auto">
               {waiting === undefined ? (
                 <button
                   type="submit"
-                  aria-label="Gửi"
+                  aria-label={t('Gửi')}
                   disabled={!canSend}
                   className="btn-primary gap-1.5 px-3 py-1.5 text-sm disabled:cursor-not-allowed"
                   // cú bấm thứ hai của một lần bấm đúp vào Dừng rơi vào đây
@@ -385,7 +392,7 @@ export function ChatPanel(props: Props) {
                     refocus(e)
                   }}
                 >
-                  Gửi
+                  {t('Gửi')}
                   <SendHorizontal className="size-4" aria-hidden />
                 </button>
               ) : (
@@ -393,7 +400,7 @@ export function ChatPanel(props: Props) {
                 <button
                   key="stop"
                   type="button"
-                  aria-label="Dừng"
+                  aria-label={t('Dừng')}
                   className="btn-secondary gap-1.5 px-3 py-1.5 text-sm"
                   onClick={(e) => {
                     if (e.detail < 2) stops.get(documentId)?.abort()
@@ -401,14 +408,16 @@ export function ChatPanel(props: Props) {
                   }}
                 >
                   <Square className="size-3.5" aria-hidden />
-                  Dừng
+                  {t('Dừng')}
                 </button>
               )}
             </span>
           </div>
         </div>
         {question.length > MAX && (
-          <p className="mt-1 text-red-700">{`${question.length}/${MAX} ký tự, hãy rút ngắn câu hỏi.`}</p>
+          <p className="mt-1 text-red-700">
+            {t('{n}/{max} ký tự, hãy rút ngắn câu hỏi.', { n: question.length, max: MAX })}
+          </p>
         )}
       </form>
     </div>
@@ -418,7 +427,7 @@ export function ChatPanel(props: Props) {
 function Question({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 break-words whitespace-pre-wrap text-white">
+      <p className="max-w-[85%] rounded-2xl rounded-br-md bg-chat px-4 py-2.5 break-words whitespace-pre-wrap text-on-chat">
         {text}
       </p>
     </div>
@@ -428,7 +437,7 @@ function Question({ text }: { text: string }) {
 function Reply({ children, sources }: { children: ReactNode; sources?: ReactNode }) {
   return (
     <div className="flex gap-2.5">
-      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-indigo-50 text-primary">
+      <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-lg bg-chat-soft text-chat">
         <Bot className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -459,10 +468,11 @@ function Sources({
   documentId: number
   onPage?: (page: number, excerpt?: string) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   return (
     <div className="mt-2">
-      <ul aria-label="Nguồn" className="flex flex-wrap gap-1.5">
+      <ul aria-label={t('Nguồn')} className="flex flex-wrap gap-1.5">
         {citations.map((c) => (
           <Source key={c.sourceNo} citation={c} onPage={c.documentId === documentId ? onPage : undefined} />
         ))}
@@ -471,15 +481,15 @@ function Sources({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-primary"
+        className="mt-1.5 cursor-pointer text-xs font-medium text-slate-500 hover:text-link"
       >
-        {open ? 'Ẩn đoạn trích' : 'Xem đoạn trích'}
+        {open ? t('Ẩn đoạn trích') : t('Xem đoạn trích')}
       </button>
       {open && (
         <ol className="mt-1 space-y-1.5 text-xs text-slate-600">
           {citations.map((c) => (
             <li key={c.sourceNo} className="border-l-2 border-indigo-200 pl-2">
-              <span className="font-medium text-primary">{`[${c.sourceNo}] ${c.documentTitle} – trang ${c.page}`}</span>
+              <span className="font-medium text-link">{`[${c.sourceNo}] ${t('{title} – trang {page}', { title: c.documentTitle, page: c.page })}`}</span>
               <p className="line-clamp-3">{c.excerpt}</p>
             </li>
           ))}
@@ -490,15 +500,16 @@ function Sources({
 }
 
 function Source({ citation, onPage }: { citation: Citation; onPage?: (page: number, excerpt?: string) => void }) {
+  const t = useT()
   const { sourceNo, documentId, documentTitle, page, excerpt } = citation
-  const label = `[${sourceNo}] ${documentTitle} – trang ${page}`
+  const label = `[${sourceNo}] ${t('{title} – trang {page}', { title: documentTitle, page })}`
   const style =
-    'inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-primary'
+    'inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-surface px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:text-link'
   const content = (
     <>
-      <span className="text-primary">[{sourceNo}]</span>
+      <span className="text-link">[{sourceNo}]</span>
       <FileText className="size-3.5 shrink-0 text-slate-400" aria-hidden />
-      <span className="truncate">{`${documentTitle} · tr. ${page}`}</span>
+      <span className="truncate">{t('{title} · tr. {page}', { title: documentTitle, page })}</span>
     </>
   )
 

@@ -1,47 +1,42 @@
-import {
-  BookOpen,
-  BookOpenText,
-  FileText,
-  Folder,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageSquare,
-  Settings,
-  X,
-} from 'lucide-react'
+import { BookOpenText, FileText, Folder, LayoutDashboard, Menu, MessageSquare, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
-import { Avatar } from './Avatar'
+import { LogoLink } from './Logo'
+import { UserMenu } from './UserMenu'
+import { LanguageSwitch } from '../i18n/LanguageSwitch'
+import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTitle } from './useTitle'
 import { HeaderSearch } from '../search/HeaderSearch'
 import { UploadProvider } from '../documents/UploadProvider'
+import { msg, useT } from '../i18n/i18n'
 
 export const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/documents', label: 'Tài liệu của tôi', icon: FileText },
-  { to: '/chat', label: 'AI Chat', icon: MessageSquare },
-  { to: '/wiki', label: 'Wiki', icon: BookOpenText },
-  { to: '/categories', label: 'Danh mục', icon: Folder },
-  { to: '/settings', label: 'Cài đặt', icon: Settings },
+  { to: '/', label: msg('Dashboard'), icon: LayoutDashboard, tone: 'bg-indigo-50 text-link' },
+  { to: '/documents', label: msg('Tài liệu của tôi'), icon: FileText, tone: 'bg-docs-soft text-docs' },
+  { to: '/chat', label: msg('AI Chat'), icon: MessageSquare, tone: 'bg-chat-soft text-chat' },
+  { to: '/wiki', label: msg('Wiki'), icon: BookOpenText, tone: 'bg-wiki-soft text-wiki' },
+  { to: '/categories', label: msg('Danh mục'), icon: Folder, tone: 'bg-cats-soft text-cats' },
+  { to: '/settings', label: msg('Cài đặt'), icon: Settings, tone: 'bg-slate-100 text-slate-700' },
 ]
 
-const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5'
+/** Cài đặt và Đăng xuất nằm trong menu người dùng (UserMenu). */
+const SIDEBAR = NAV.filter(({ to }) => to !== '/settings')
+
+const item = 'flex w-full items-center gap-3 rounded-lg px-2 py-1.5'
 
 export function Layout() {
+  const t = useT()
   const { session, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
   const signOut = () => {
     setLogoutFailed(false)
-    logout().catch(() => {
-      setOpen(false)
-      setLogoutFailed(true)
-    })
+    logout().catch(() => setLogoutFailed(true))
   }
   const { pathname } = useLocation()
-  useTitle(NAV.find((n) => n.to === pathname)?.label)
+  const page = NAV.find((n) => n.to === pathname)
+  useTitle(page && t(page.label))
 
   useEffect(() => {
     if (!open) return
@@ -50,64 +45,67 @@ export function Layout() {
     return () => window.removeEventListener('keydown', close)
   }, [open])
 
-  const name = session.status === 'signedIn' ? session.user.fullName : ''
   return (
     <UploadProvider>
       <div className="min-h-screen lg:flex">
         {/* Màn hình nhỏ: sidebar thu thành menu (US-28.2) */}
         <nav
-          aria-label="Menu chính"
-          className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-64 flex-col border-r border-slate-200 bg-white p-3 lg:sticky lg:top-0 lg:flex lg:h-screen`}
+          aria-label={t('Menu chính')}
+          className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-64 flex-col border-r border-slate-200 bg-surface p-3 lg:sticky lg:top-0 lg:flex lg:h-screen`}
         >
-          <p className="flex items-center gap-3 p-3 pl-12 text-xl font-bold text-primary lg:pl-3">
-            <BookOpen aria-hidden /> Mini MyDocs
-          </p>
+          <div className="p-2 pl-12 lg:pl-2">
+            <LogoLink className="h-7" onClick={() => setOpen(false)} />
+          </div>
           <ul className="mt-2 flex-1 space-y-1">
-            {NAV.map(({ to, label, icon: Icon }) => (
+            {SIDEBAR.map(({ to, label, icon: Icon, tone }) => (
               <li key={to}>
                 <NavLink
                   to={to}
                   end={to === '/'}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
-                    `${item} ${isActive ? 'bg-indigo-50 font-semibold text-primary' : 'text-slate-600 hover:bg-slate-50'}`
+                    `${item} ${isActive ? `${tone} font-semibold` : 'text-slate-600 hover:bg-slate-50'}`
                   }
                 >
-                  <Icon className="size-5" aria-hidden />
-                  {label}
+                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tone}`}>
+                    <Icon className="size-4.5" aria-hidden />
+                  </span>
+                  {t(label)}
                 </NavLink>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={signOut} className={`${item} text-slate-600 hover:bg-slate-50`}>
-            <LogOut className="size-5" aria-hidden />
-            Đăng xuất
-          </button>
+          <div className="mb-2 ml-2 flex flex-wrap gap-2 lg:hidden">
+            <LanguageSwitch />
+            <ThemeSwitch />
+          </div>
         </nav>
         {open && (
-          <div aria-hidden className="fixed inset-0 z-10 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)} />
+          <div aria-hidden className="fixed inset-0 z-10 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />
         )}
         <div className="min-w-0 flex-1">
-          <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+          <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-surface px-4 py-3">
             <button
               type="button"
-              aria-label={open ? 'Đóng menu' : 'Mở menu'}
+              aria-label={open ? t('Đóng menu') : t('Mở menu')}
               aria-expanded={open}
               onClick={() => setOpen(!open)}
               className="z-30 p-1 lg:invisible"
             >
               {open ? <X /> : <Menu />}
             </button>
+            <span className="lg:hidden">
+              <LogoLink shape="mark" />
+            </span>
             <HeaderSearch />
-            <p className="flex min-w-0 shrink-0 items-center gap-3 font-medium">
-              <span className="truncate">{name}</span>
-              {session.status === 'signedIn' && <Avatar user={session.user} />}
-            </p>
+            <LanguageSwitch className="hidden lg:flex" />
+            <ThemeSwitch className="hidden lg:flex" />
+            {session.status === 'signedIn' && <UserMenu user={session.user} onSignOut={signOut} />}
           </header>
           <main className="p-4 lg:p-8">
             {logoutFailed && (
               <p role="alert" className="notice-error">
-                Chưa đăng xuất được, vui lòng kiểm tra kết nối rồi thử lại.
+                {t('Chưa đăng xuất được, vui lòng kiểm tra kết nối rồi thử lại.')}
               </p>
             )}
             <Outlet />

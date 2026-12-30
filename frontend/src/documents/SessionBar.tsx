@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import type { Chat } from './chatTypes'
+import { useT } from '../i18n/i18n'
 
 type Session = { sessionId: number; title: string | null }
 type Props = {
@@ -23,6 +24,7 @@ const icon = 'cursor-pointer rounded-lg border border-slate-300 p-2 disabled:cur
 
 /** Chọn, tạo, đổi tên, xóa phiên chat của một tài liệu (FR-CHAT-10). */
 export function SessionBar({ documentId, sessionId, messageCount, disabled, onBusy, onOpen, onRemoved }: Props) {
+  const t = useT()
   const [sessions, setSessions] = useState<Session[]>([])
   const [version, setVersion] = useState(0)
   const [action, setAction] = useState<'rename' | 'delete'>()
@@ -64,23 +66,23 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <select
-          aria-label="Phiên chat"
+          aria-label={t('Phiên chat')}
           value={sessionId}
           disabled={locked}
           onChange={(e) => void open(api.get<Chat>(`/chat/sessions/${e.target.value}`))}
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2"
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-2 py-2"
         >
-          {!selected && <option value={sessionId}>Phiên mới</option>}
+          {!selected && <option value={sessionId}>{t('Phiên mới')}</option>}
           {sessions.map((s) => (
             <option key={s.sessionId} value={s.sessionId}>
-              {s.title ?? 'Phiên mới'}
+              {s.title ?? t('Phiên mới')}
             </option>
           ))}
         </select>
         <button
           type="button"
-          aria-label="Chat mới"
-          title="Chat mới"
+          aria-label={t('Chat mới')}
+          title={t('Chat mới')}
           className={icon}
           disabled={locked}
           onClick={() => void open(api.post<Chat>(`/documents/${documentId}/chat/sessions`))}
@@ -89,8 +91,8 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
         </button>
         <button
           type="button"
-          aria-label="Đổi tên phiên"
-          title="Đổi tên phiên"
+          aria-label={t('Đổi tên phiên')}
+          title={t('Đổi tên phiên')}
           className={icon}
           disabled={locked}
           onClick={() => {
@@ -102,8 +104,8 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
         </button>
         <button
           type="button"
-          aria-label="Xóa phiên"
-          title="Xóa phiên"
+          aria-label={t('Xóa phiên')}
+          title={t('Xóa phiên')}
           className={icon}
           disabled={locked}
           onClick={() => setAction('delete')}
@@ -114,18 +116,24 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
       {error && <p className="notice-error">{error}</p>}
       {action === 'rename' && (
         <Dialog
-          title="Đổi tên phiên"
-          confirmLabel="Lưu"
+          title={t('Đổi tên phiên')}
+          confirmLabel={t('Lưu')}
           onClose={() => setAction(undefined)}
           onConfirm={() => run(async () => void (await api.patch(`/chat/sessions/${sessionId}`, { title })))}
         >
-          <Field label="Tên phiên" value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
+          <Field
+            label={t('Tên phiên')}
+            value={title}
+            maxLength={100}
+            required
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </Dialog>
       )}
       {action === 'delete' && (
         <Dialog
-          title="Xóa phiên chat?"
-          confirmLabel="Xóa"
+          title={t('Xóa phiên chat?')}
+          confirmLabel={t('Xóa')}
           onClose={() => setAction(undefined)}
           onConfirm={() =>
             run(async () => {
@@ -134,7 +142,7 @@ export function SessionBar({ documentId, sessionId, messageCount, disabled, onBu
             })
           }
         >
-          <p>Câu hỏi, câu trả lời và nguồn của phiên này sẽ bị xóa, không khôi phục được.</p>
+          <p>{t('Câu hỏi, câu trả lời và nguồn của phiên này sẽ bị xóa, không khôi phục được.')}</p>
         </Dialog>
       )}
     </div>

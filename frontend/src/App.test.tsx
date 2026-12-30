@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, setAccessToken } from './api/client'
 import App from './App'
@@ -48,6 +48,11 @@ const open = (path: string) =>
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** Đăng xuất nằm trong menu người dùng trên header. */
+const signOut = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^Tài khoản:/ }))
+  press('Đăng xuất')
+}
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
 
 async function signIn() {
@@ -121,7 +126,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/')
     await heading('Dashboard')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     expect(calls).toContain('POST /auth/logout')
   })
@@ -132,7 +137,7 @@ describe('phiên đăng nhập', () => {
     await heading('Dashboard')
     const running = new AbortController()
     stops.set(5, running)
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     expect(running.signal.aborted).toBe(true)
   })
@@ -142,7 +147,7 @@ describe('phiên đăng nhập', () => {
     overrides['POST /auth/logout'] = { status: 503 }
     open('/')
     await heading('Dashboard')
-    press('Đăng xuất')
+    signOut()
     expect((await screen.findByRole('alert')).textContent).toContain('Chưa đăng xuất được')
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
   })
@@ -151,7 +156,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await signIn()
     await heading('Dashboard')
   })
@@ -160,7 +165,7 @@ describe('phiên đăng nhập', () => {
     session = true
     const first = open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     session = false
     first.unmount()
@@ -194,7 +199,7 @@ describe('phiên đăng nhập', () => {
       open('/login')
       await signIn()
       await heading('Dashboard')
-      press('Đăng xuất')
+      signOut()
       await heading('Đăng nhập')
     } finally {
       blocked.mockRestore()
@@ -205,7 +210,7 @@ describe('phiên đăng nhập', () => {
     session = true
     open('/documents')
     await heading('Tài liệu của tôi')
-    press('Đăng xuất')
+    signOut()
     await heading('Đăng nhập')
     session = false
     await act(() => api.get('/documents', { adapter: adapterExpired }).catch(() => {}))
@@ -264,7 +269,8 @@ describe('hoàn thiện trải nghiệm', () => {
     await signIn()
     await heading('Danh mục')
     await waitFor(() => expect(document.title).toBe('Danh mục – Mini MyDocs'))
-    fireEvent.click(screen.getByRole('link', { name: 'Cài đặt' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Tài khoản:/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }))
     await waitFor(() => expect(document.title).toBe('Cài đặt – Mini MyDocs'))
   })
 
@@ -275,5 +281,144 @@ describe('hoàn thiện trải nghiệm', () => {
     press('Mở menu')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.getByRole('button', { name: 'Mở menu' }).getAttribute('aria-expanded')).toBe('false')
+  })
+})
+
+describe('logo và menu người dùng', () => {
+  const HOME = 'Mini MyDocs – trang chủ'
+  const ACCOUNT = 'Tài khoản: Nguyễn Văn An'
+  const clickLogo = () => fireEvent.click(screen.getAllByRole('link', { name: HOME })[0])
+  const account = () => screen.getByRole('button', { name: ACCOUNT })
+
+  it('đang đăng nhập: bấm logo về Dashboard', async () => {
+    session = true
+    open('/categories')
+    await heading('Danh mục')
+    clickLogo()
+    await heading('Dashboard')
+    // Đăng xuất ngay sau đó vẫn về trang đăng nhập (US-02.5), không phải trang giới thiệu
+    signOut()
+    await heading('Đăng nhập')
+  })
+
+  it('chưa đăng nhập: bấm logo ở trang đăng nhập về trang giới thiệu, kể cả khi vừa đăng xuất', async () => {
+    session = true
+    open('/categories')
+    await heading('Danh mục')
+    signOut()
+    await heading('Đăng nhập')
+    clickLogo()
+    await heading(INTRO)
+  })
+
+  it('đăng nhập từ trang giới thiệu, bấm Back rồi đăng xuất thì vẫn về trang đăng nhập', async () => {
+    const Back = () => {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate(-1)}>Quay lại</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Back />
+        <App />
+      </MemoryRouter>,
+    )
+    await heading('Đăng nhập')
+    clickLogo()
+    await heading(INTRO)
+    fireEvent.click(screen.getByRole('link', { name: 'Đăng nhập' }))
+    await signIn()
+    await heading('Dashboard')
+    press('Quay lại')
+    await heading('Dashboard')
+    signOut()
+    await heading('Đăng nhập')
+  })
+
+  it('đang gõ ở ô khác khi trang Cài đặt tải xong thì không bị giật mất con trỏ', async () => {
+    session = true
+    overrides['GET /profile'] = {
+      status: 200,
+      data: { email: user.email, fullName: user.fullName, aiLanguage: 'vi', usedBytes: 0, quotaBytes: 1 },
+    }
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }))
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    await screen.findByLabelText('Mật khẩu hiện tại')
+    expect(document.activeElement).toBe(search)
+  })
+
+  it('menu người dùng có các mục cài đặt và nút đăng xuất', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(account())
+    const menu = within(screen.getByRole('navigation', { name: 'Tài khoản' }))
+    expect(menu.getByText('an@mail.com')).toBeTruthy()
+    expect(menu.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Hồ sơ', '/settings#profile'],
+      ['Dung lượng và lượt AI', '/settings#usage'],
+      ['Đổi mật khẩu', '/settings#password'],
+    ])
+    fireEvent.click(menu.getByRole('button', { name: 'Đăng xuất' }))
+    await heading('Đăng nhập')
+    expect(calls).toContain('POST /auth/logout')
+  })
+
+  it('sidebar không lặp lại Cài đặt và Đăng xuất', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    const sidebar = within(screen.getByRole('navigation', { name: 'Menu chính' }))
+    expect(sidebar.queryByRole('link', { name: 'Cài đặt' })).toBeNull()
+    expect(sidebar.queryByRole('button', { name: 'Đăng xuất' })).toBeNull()
+  })
+
+  it('chọn một mục thì đóng menu và đưa focus tới đúng phần', async () => {
+    session = true
+    overrides['GET /profile'] = {
+      status: 200,
+      data: { email: user.email, fullName: user.fullName, aiLanguage: 'vi', usedBytes: 0, quotaBytes: 1 },
+    }
+    open('/')
+    await heading('Dashboard')
+    for (const [name, id] of [
+      ['Đổi mật khẩu', 'password'],
+      ['Hồ sơ', 'profile'],
+    ]) {
+      fireEvent.click(account())
+      fireEvent.click(screen.getByRole('link', { name }))
+      expect(account().getAttribute('aria-expanded')).toBe('false')
+      await waitFor(() => expect(document.activeElement?.id).toBe(id))
+    }
+  })
+
+  it('đóng bằng Escape (trả focus về nút) hoặc khi bấm ra ngoài', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(account())
+    fireEvent.click(account())
+    fireEvent.pointerDown(document.body)
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('đăng xuất từ menu không thành công thì đóng menu và báo lỗi', async () => {
+    session = true
+    overrides['POST /auth/logout'] = { status: 503 }
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Tài khoản' })).getByRole('button', { name: 'Đăng xuất' }),
+    )
+    expect((await screen.findByText(/Chưa đăng xuất được/)).getAttribute('role')).toBe('alert')
+    expect(account().getAttribute('aria-expanded')).toBe('false')
   })
 })

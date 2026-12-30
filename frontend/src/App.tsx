@@ -43,12 +43,16 @@ function Protected() {
   const location = useLocation()
   if (session.status === 'loading') return <Loading />
   if (session.status === 'error') return <ErrorState message={session.message} onRetry={retry} />
+  // Bấm logo ở các trang cho khách thì xem được trang giới thiệu, kể cả khi vừa đăng xuất
+  const intro = (location.state as { intro?: boolean } | null)?.intro
   if (session.status === 'anonymous') {
-    if (location.pathname === '/' && !session.reason) return <LandingPage />
+    if (location.pathname === '/' && (intro || !session.reason)) return <LandingPage />
     // Tự đăng xuất thì không nhớ trang: người đăng nhập kế tiếp có thể là người khác
     const state = session.reason === 'signedOut' ? null : { from: location.pathname + location.search }
     return <Navigate to="/login" replace state={state} />
   }
+  // Lịch sử trình duyệt giữ state qua Back và tải lại: xóa đi để lần đăng xuất sau vẫn về /login
+  if (intro) return <Navigate to="/" replace state={null} />
   return <Outlet />
 }
 

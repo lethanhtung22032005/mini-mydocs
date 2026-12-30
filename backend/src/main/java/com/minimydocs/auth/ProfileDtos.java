@@ -1,5 +1,6 @@
 package com.minimydocs.auth;
 
+import com.minimydocs.ai.AiLanguage;
 import com.minimydocs.common.Texts;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -16,7 +17,7 @@ public final class ProfileDtos {
     /** Trường nào null thì giữ nguyên. Email không sửa được nên không có ở đây. */
     public record UpdateProfileRequest(
             @Size(max = 100) @Pattern(regexp = "(?s).*\\S.*", message = "Không được để trống") String fullName,
-            @Pattern(regexp = "vi|en", message = "Chỉ chấp nhận vi hoặc en") String aiLanguage) {
+            @Pattern(regexp = AiLanguage.CODES, message = "Chỉ chấp nhận vi, en hoặc ja") String aiLanguage) {
 
         public UpdateProfileRequest {
             fullName = Texts.clean(fullName);

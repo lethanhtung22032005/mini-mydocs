@@ -70,6 +70,10 @@ class SummaryGeneratorTest {
         answers(json(1));
         generator("k").generate(pages(1), "en", SummaryStyle.KEY_POINTS);
         assertThat(prompts.getFirst()).contains("tiếng Anh");
+
+        answers(json(1));
+        generator("k").generate(pages(1), "ja", SummaryStyle.KEY_POINTS);
+        assertThat(prompts.getLast()).contains("tiếng Nhật");
     }
 
     @Test

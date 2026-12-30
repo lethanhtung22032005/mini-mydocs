@@ -199,6 +199,7 @@ describe('hàng đợi tải lên', () => {
     await open()
     choose(pdf('a.pdf'), pdf('b.pdf'))
     await screen.findByLabelText('Tiến trình a.pdf')
+    fireEvent.click(screen.getByRole('button', { name: /^Tài khoản:/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await screen.findByRole('heading', { name: 'Đăng nhập' })
     release()

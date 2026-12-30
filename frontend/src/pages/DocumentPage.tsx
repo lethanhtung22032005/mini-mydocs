@@ -11,13 +11,18 @@ import { AiTabs } from '../documents/AiTabs'
 import { PdfViewer, type SourceHighlight } from '../documents/PdfViewer'
 import { FavoriteButton } from '../documents/FavoriteButton'
 import { formatSize, STATUS_LABELS, type Doc, type SourceState } from '../documents/types'
+import { locale, useT } from '../i18n/i18n'
+import { serverText } from '../i18n/serverText'
 
-const back = (
-  <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-    <ArrowLeft className="size-4" aria-hidden />
-    Về Tài liệu của tôi
-  </Link>
-)
+function Back() {
+  const t = useT()
+  return (
+    <Link to="/documents" className="inline-flex items-center gap-1 text-sm font-medium text-link">
+      <ArrowLeft className="size-4" aria-hidden />
+      {t('Về Tài liệu của tôi')}
+    </Link>
+  )
+}
 
 /** Máy chủ đổi file Word sang PDF khi xử lý; trình xem và trích dẫn dùng bản PDF đó. */
 const isWord = (doc: Doc) => /\.docx?$/i.test(doc.originalName)
@@ -30,6 +35,7 @@ export default function DocumentPage() {
 }
 
 function Detail({ id }: { id: number }) {
+  const t = useT()
   const [doc, setDoc] = useState<Doc>()
   const [error, setError] = useState<{ missing: boolean; message: string }>()
   const [version, setVersion] = useState(0)
@@ -42,7 +48,7 @@ function Detail({ id }: { id: number }) {
     typeof state?.excerpt === 'string' ? { page, text: state.excerpt.replace(/^…|…$/g, '') } : undefined,
   )
   const toast = useToast()
-  useTitle(doc?.title ?? 'Tài liệu') // không để sót tiêu đề của trang trước
+  useTitle(doc?.title ?? t('Tài liệu')) // không để sót tiêu đề của trang trước
   const viewer = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -121,7 +127,9 @@ function Detail({ id }: { id: number }) {
 
   if (error && (error.missing || !doc)) {
     return error.missing ? (
-      <Empty title="Không tìm thấy tài liệu.">{back}</Empty>
+      <Empty title={t('Không tìm thấy tài liệu.')}>
+        <Back />
+      </Empty>
     ) : (
       <ErrorState
         message={error.message}
@@ -136,7 +144,7 @@ function Detail({ id }: { id: number }) {
 
   return (
     <>
-      {back}
+      <Back />
       <div className="mt-1 mb-4 flex items-start gap-1">
         <h1 className="min-w-0 text-2xl font-bold break-words">{doc.title}</h1>
         <FavoriteButton favorite={doc.favorite} onClick={() => void toggleFavorite()} />
@@ -145,21 +153,21 @@ function Detail({ id }: { id: number }) {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div ref={viewer}>
           {isWord(doc) && (doc.status === 'UPLOADED' || doc.status === 'PROCESSING') ? (
-            <Loading label="Đang chuyển file Word sang PDF để xem…" />
+            <Loading label={t('Đang chuyển file Word sang PDF để xem…')} />
           ) : (
             <PdfViewer documentId={id} page={page} onPage={goTo} highlight={source} />
           )}
         </div>
         <aside className="space-y-4">
-          <section className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+          <section className="rounded-lg border border-slate-200 bg-surface p-4 text-sm">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
               {[
-                ['Danh mục', doc.category?.name ?? 'Chưa phân loại'],
-                ['Định dạng', isWord(doc) ? `Word (.${extension(doc)})` : 'PDF'],
-                ['Số trang', doc.pageCount === null ? '—' : `${doc.pageCount} trang`],
-                ['Dung lượng', formatSize(doc.sizeBytes)],
-                ['Ngày tải', new Date(doc.createdAt).toLocaleDateString('vi-VN')],
-                ['Trạng thái', STATUS_LABELS[doc.status]],
+                [t('Danh mục'), doc.category?.name ?? t('Chưa phân loại')],
+                [t('Định dạng'), isWord(doc) ? `Word (.${extension(doc)})` : 'PDF'],
+                [t('Số trang'), doc.pageCount === null ? '—' : t('{n} trang', { n: doc.pageCount })],
+                [t('Dung lượng'), formatSize(doc.sizeBytes)],
+                [t('Ngày tải'), new Date(doc.createdAt).toLocaleDateString(locale())],
+                [t('Trạng thái'), t(STATUS_LABELS[doc.status])],
               ].map(([name, value]) => (
                 <div key={name} className="contents">
                   <dt className="text-slate-500">{name}</dt>
@@ -168,7 +176,7 @@ function Detail({ id }: { id: number }) {
               ))}
               {doc.tags.length > 0 && (
                 <div className="contents">
-                  <dt className="text-slate-500">Tag</dt>
+                  <dt className="text-slate-500">{t('Tag')}</dt>
                   <dd className="flex min-w-0 flex-wrap gap-1">
                     {doc.tags.map((t) => (
                       <Link
@@ -184,26 +192,30 @@ function Detail({ id }: { id: number }) {
               )}
             </dl>
             {doc.status === 'FAILED' && doc.errorMessage && (
-              <p className="notice-error mt-3 mb-0">{doc.errorMessage}</p>
+              <p className="notice-error mt-3 mb-0">{serverText(doc.errorMessage)}</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn-primary gap-2" onClick={() => void download(true)}>
                 <Download className="size-4" aria-hidden />
-                {isWord(doc) ? `Tải về (.${extension(doc)})` : 'Tải về (PDF)'}
+                {isWord(doc)
+                  ? t('Tải về ({type})', { type: `.${extension(doc)}` })
+                  : t('Tải về ({type})', { type: 'PDF' })}
               </button>
               {isWord(doc) && doc.status === 'READY' && (
                 <button type="button" className="btn-secondary gap-2" onClick={() => void download(false)}>
                   <Download className="size-4" aria-hidden />
-                  Tải bản PDF
+                  {t('Tải bản PDF')}
                 </button>
               )}
             </div>
           </section>
-          <section className="rounded-lg border border-slate-200 bg-white p-4">
+          <section className="rounded-lg border border-slate-200 bg-surface p-4">
             {doc.status === 'READY' ? (
               <AiTabs documentId={id} title={doc.title} onPage={showPage} />
             ) : (
-              <p className="text-sm text-slate-500">Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.</p>
+              <p className="text-sm text-slate-500">
+                {t('Tóm tắt và hỏi đáp dùng được khi tài liệu ở trạng thái Sẵn sàng.')}
+              </p>
             )}
           </section>
         </aside>

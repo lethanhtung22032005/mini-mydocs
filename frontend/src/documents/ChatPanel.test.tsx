@@ -415,7 +415,7 @@ describe('Hỏi đáp AI', () => {
       await screen.findByRole('option', { name: 'Hai' })
       fireEvent.change(screen.getByRole('combobox'), { target: { value: '8' } })
       await screen.findByText('Ở phiên hai')
-      expect(scroll).toHaveBeenCalled()
+      await waitFor(() => expect(scroll).toHaveBeenCalled()) // hiệu ứng chạy sau khi chữ đã hiện
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView
     }

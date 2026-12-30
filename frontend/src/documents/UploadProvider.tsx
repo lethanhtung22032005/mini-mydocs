@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
 import { UploadContext, type UploadItem } from './uploads'
+import { translate } from '../i18n/i18n'
 
 const MAX_BYTES = 20 * 1024 * 1024
 // 4 byte đầu: %PDF, zip (docx) và OLE2 (doc, cả docx đặt mật khẩu)
@@ -13,11 +14,11 @@ async function problem(file: File) {
     const extension = /\.(pdf|docx|doc)$/i.exec(file.name)?.[1].toLowerCase()
     const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer())
     const head = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-    if (!extension || !HEADS[extension].includes(head)) return 'Chỉ hỗ trợ file PDF hoặc Word'
+    if (!extension || !HEADS[extension].includes(head)) return translate('Chỉ hỗ trợ file PDF hoặc Word')
   } catch {
-    return 'Không đọc được file.'
+    return translate('Không đọc được file.')
   }
-  if (file.size > MAX_BYTES) return 'File vượt quá 20 MB.'
+  if (file.size > MAX_BYTES) return translate('File vượt quá 20 MB.')
 }
 
 /**
@@ -69,7 +70,10 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const { code, details } = apiError(e)
       if (code === 'DUPLICATE_DOCUMENT') {
-        change(id, { state: 'duplicate', message: `Tài liệu đã tồn tại: ${details?.title ?? ''}` })
+        change(id, {
+          state: 'duplicate',
+          message: translate('Tài liệu đã tồn tại: {title}', { title: details?.title ?? '' }),
+        })
       } else {
         change(id, { state: 'failed', message: errorMessage(e) })
       }

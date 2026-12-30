@@ -1,8 +1,11 @@
 import type { Summary } from './summaryTypes'
+import { locale, translate } from '../i18n/i18n'
 
 export type Sheet = { title: string; heading: string; summary: Summary }
 
-const created = (s: Summary) => new Date(s.createdAt).toLocaleString('vi-VN')
+const created = (s: Summary) => translate('tạo lúc {time}', { time: new Date(s.createdAt).toLocaleString(locale()) })
+const onPages = (pages: number[]) => translate('trang {pages}', { pages: pages.join(', ') })
+const keywords = (list: string[]) => translate('Từ khóa: {list}', { list: list.join(', ') })
 
 /** Chữ do AI viết chỉ là chữ: không được thành tiêu đề, liên kết, ảnh hay thẻ HTML. */
 const plain = (text: string) =>
@@ -18,20 +21,20 @@ const plain = (text: string) =>
     .replace(/www\./gi, (www) => `${www.slice(0, 3)}\u200B.`)
     .replace(/@/g, '\u200B@')
 
-const points = (s: Summary) => (s.keyPoints.some((k) => k.answer) ? 'Câu hỏi' : 'Ý chính')
+const points = (s: Summary) => (s.keyPoints.some((k) => k.answer) ? translate('Câu hỏi') : translate('Ý chính'))
 
 export function toMarkdown({ title, heading, summary }: Sheet) {
   const items = summary.keyPoints.map(({ point, pages, answer }) => {
-    const at = pages.length ? ` (trang ${pages.join(', ')})` : ''
-    return `- ${plain(point)}${at}` + (answer ? `\n  - Đáp án: ${plain(answer)}` : '')
+    const at = pages.length ? ` (${onPages(pages)})` : ''
+    return `- ${plain(point)}${at}` + (answer ? `\n  - ${translate('Đáp án: {text}', { text: plain(answer) })}` : '')
   })
   return [
     `# ${plain(title)}`,
-    `${heading} · tạo lúc ${created(summary)}`,
+    `${heading} · ${created(summary)}`,
     plain(summary.overview),
     `## ${points(summary)}`,
     items.join('\n'),
-    `Từ khóa: ${summary.keywords.map(plain).join(', ')}`,
+    keywords(summary.keywords.map(plain)),
     '',
   ].join('\n\n')
 }
@@ -65,19 +68,19 @@ export const removePrintSheet = () => document.querySelectorAll('.print-sheet').
 export function printSummary({ title, heading, summary }: Sheet) {
   removePrintSheet()
   const items = summary.keyPoints.map(({ point, pages, answer }) => {
-    const item = element('li', pages.length ? `${point} (trang ${pages.join(', ')})` : point)
-    if (answer) item.append(element('div', `Đáp án: ${answer}`))
+    const item = element('li', pages.length ? `${point} (${onPages(pages)})` : point)
+    if (answer) item.append(element('div', translate('Đáp án: {text}', { text: answer })))
     return item
   })
   const sheet = element(
     'article',
     '',
     element('h1', title),
-    element('p', `${heading} · tạo lúc ${created(summary)}`),
+    element('p', `${heading} · ${created(summary)}`),
     element('p', summary.overview),
     element('h2', points(summary)),
     element('ul', '', ...items),
-    element('p', `Từ khóa: ${summary.keywords.join(', ')}`),
+    element('p', keywords(summary.keywords)),
   )
   sheet.className = 'print-sheet'
   document.body.append(sheet)

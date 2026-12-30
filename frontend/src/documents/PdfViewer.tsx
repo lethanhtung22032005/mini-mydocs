@@ -5,6 +5,7 @@ import { errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
 import { Document, Page } from './pdf'
 import { highlightItem, normalize } from './sourceHighlight'
+import { useT } from '../i18n/i18n'
 
 const MIN = 0.5
 const MAX = 2
@@ -17,6 +18,7 @@ export type SourceHighlight = { page: number; text: string }
 type Props = { documentId: number; page: number; onPage: (page: number) => void; highlight?: SourceHighlight }
 
 export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
+  const t = useT()
   const [file, setFile] = useState<Blob>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -83,10 +85,10 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
       />
     )
   }
-  if (!file) return <Loading label="Đang tải file…" />
+  if (!file) return <Loading label={t('Đang tải file…')} />
 
   if (locked) {
-    return <p className="notice-warn">PDF này được đặt mật khẩu nên không xem được ở đây. Bạn có thể tải về.</p>
+    return <p className="notice-warn">{t('PDF này được đặt mật khẩu nên không xem được ở đây. Bạn có thể tải về.')}</p>
   }
 
   // Đang "Vừa" thì tỉ lệ thật là bề rộng khung chia bề rộng trang gốc
@@ -94,11 +96,11 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
   const zoomBy = (delta: number) => setZoom(Math.min(MAX, Math.max(MIN, scale + delta)))
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white">
+    <div className="rounded-lg border border-slate-200 bg-surface">
       <div className="flex flex-wrap items-center justify-center gap-1 border-b border-slate-200 p-2 text-sm">
         <button
           type="button"
-          aria-label="Trang trước"
+          aria-label={t('Trang trước')}
           className={button}
           disabled={shown <= 1}
           onClick={() => onPage(shown - 1)}
@@ -108,7 +110,7 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
         <PageInput key={shown} page={shown} pages={pages} onPage={onPage} />
         <button
           type="button"
-          aria-label="Trang sau"
+          aria-label={t('Trang sau')}
           className={button}
           disabled={shown >= pages}
           onClick={() => onPage(shown + 1)}
@@ -117,17 +119,19 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
         </button>
         <button
           type="button"
-          aria-label="Thu nhỏ"
+          aria-label={t('Thu nhỏ')}
           className={button}
           disabled={scale <= MIN}
           onClick={() => zoomBy(-STEP)}
         >
           <ZoomOut className="size-4" />
         </button>
-        <span className="w-12 text-center">{zoom === null ? 'Vừa' : `${Math.round(zoom * 100)}%`}</span>
+        <span className="min-w-12 text-center whitespace-nowrap">
+          {zoom === null ? t('Vừa') : `${Math.round(zoom * 100)}%`}
+        </span>
         <button
           type="button"
-          aria-label="Phóng to"
+          aria-label={t('Phóng to')}
           className={button}
           disabled={scale >= MAX}
           onClick={() => zoomBy(STEP)}
@@ -136,8 +140,8 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
         </button>
         <button
           type="button"
-          aria-label="Vừa chiều rộng"
-          title="Vừa chiều rộng"
+          aria-label={t('Vừa chiều rộng')}
+          title={t('Vừa chiều rộng')}
           className={button}
           onClick={() => setZoom(null)}
         >
@@ -156,7 +160,7 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
           onLoadSuccess={loaded}
           onPassword={passwordNeeded}
           loading={<Loading />}
-          error={<p className="p-8 text-center text-red-700">Không mở được file PDF này.</p>}
+          error={<p className="p-8 text-center text-red-700">{t('Không mở được file PDF này.')}</p>}
         >
           {pages > 0 && (
             <Page
@@ -175,6 +179,7 @@ export function PdfViewer({ documentId, page, onPage, highlight }: Props) {
 }
 
 function PageInput({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
+  const t = useT()
   const [value, setValue] = useState(String(page))
 
   function submit(event: FormEvent) {
@@ -188,7 +193,7 @@ function PageInput({ page, pages, onPage }: { page: number; pages: number; onPag
   return (
     <form onSubmit={submit} className="flex items-center gap-1">
       <input
-        aria-label="Số trang"
+        aria-label={t('Trang đang xem')}
         inputMode="numeric"
         value={value}
         onChange={(e) => setValue(e.target.value)}

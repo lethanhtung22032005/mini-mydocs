@@ -203,6 +203,11 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(grouped.path("answer").asText()).isEqualTo("Mười hai tháng [1][2].");
         assertThat(grouped.path("citations")).hasSize(2);
 
+        geminiTra("期間は12か月です【1】。敷金［２］、賃料[1、2]。", false);
+        var japanese = body(ask(a, "Bao lâu?"));
+        assertThat(japanese.path("answer").asText()).isEqualTo("期間は12か月です[1]。敷金[2]、賃料[1][2]。");
+        assertThat(japanese.path("citations")).hasSize(2);
+
         geminiTra("Một [1-2] hai [1; 7] ba [7, 9].", false, 1);
         var mixed = body(ask(a, "Bao lâu?"));
         assertThat(mixed.path("answer").asText()).isEqualTo("Một [1][2] hai [1] ba.");
@@ -221,6 +226,10 @@ class ChatAskApiTest extends MySqlTest {
         assertThat(message.path("citations")).isEmpty();
         assertThat(messageCount()).isEqualTo(2);
         verify(generator, never()).answer(any(), any(), any(), any());
+
+        jdbc.update("update users set ai_language = 'ja' where id = ?", a.id());
+        assertThat(body(ask(a, "Bao lâu?")).path("answer").asText())
+                .isEqualTo("ドキュメント内にこの情報は見つかりませんでした。");
     }
 
     @Test

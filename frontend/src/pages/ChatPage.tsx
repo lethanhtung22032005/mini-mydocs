@@ -13,11 +13,13 @@ import type { Chat } from '../documents/chatTypes'
 import { NewChat } from '../documents/NewChat'
 import { SessionList } from '../documents/SessionList'
 import type { Doc, DocPage } from '../documents/types'
+import { useT } from '../i18n/i18n'
 
 const icon =
   'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900'
 
 export default function ChatPage() {
+  const t = useT()
   const [docs, setDocs] = useState<Doc[]>()
   const [readyTotal, setReadyTotal] = useState(0)
   const [sessions, setSessions] = useState<SessionInfo[]>()
@@ -136,9 +138,9 @@ export default function ChatPage() {
     if (!docs || !sessions || legacy) return <Loading />
     if (docs.length === 0 && sessions.length === 0) {
       return (
-        <Empty title="Chưa có tài liệu nào sẵn sàng để hỏi đáp.">
-          <Link to="/documents" className="font-medium text-primary">
-            Về Tài liệu của tôi
+        <Empty title={t('Chưa có tài liệu nào sẵn sàng để hỏi đáp.')}>
+          <Link to="/documents" className="font-medium text-link">
+            {t('Về Tài liệu của tôi')}
           </Link>
         </Empty>
       )
@@ -148,7 +150,7 @@ export default function ChatPage() {
       <div className="grid gap-4 lg:h-[calc(100dvh-8.25rem)] lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Màn hình nhỏ: đang mở phiên thì chỉ hiện khung chat, có nút quay lại danh sách */}
         <aside
-          className={`${selected ? 'hidden lg:block' : ''} min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-white max-lg:max-h-[50vh]`}
+          className={`${selected ? 'hidden lg:block' : ''} min-h-0 overflow-hidden rounded-xl border border-slate-200 bg-surface max-lg:max-h-[50vh]`}
         >
           <SessionList
             sessions={sessions}
@@ -159,7 +161,7 @@ export default function ChatPage() {
           />
         </aside>
         <section
-          className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white ${
+          className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface ${
             selected ? 'h-[calc(100dvh-6.25rem)] lg:h-auto' : ''
           }`}
         >
@@ -168,24 +170,24 @@ export default function ChatPage() {
               <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-3 lg:px-5">
                 <button
                   type="button"
-                  aria-label="Danh sách phiên"
+                  aria-label={t('Danh sách phiên')}
                   className={`${icon} lg:hidden`}
                   onClick={() => choose()}
                 >
                   <ArrowLeft className="size-4" aria-hidden />
                 </button>
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate font-semibold">{selected.title ?? 'Phiên mới'}</h2>
+                  <h2 className="truncate font-semibold">{selected.title ?? t('Phiên mới')}</h2>
                   {selected.scope === 'DOCUMENT' && selected.documentId !== null ? (
                     <Link
                       to={`/documents/${selected.documentId}`}
-                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary hover:underline"
+                      className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-link hover:underline"
                     >
                       <ScopeIcon className="size-3 shrink-0" aria-hidden />
                       <span className="truncate">{scopeLabel(selected, titles)}</span>
                     </Link>
                   ) : (
-                    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-primary">
+                    <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-link">
                       <ScopeIcon className="size-3 shrink-0" aria-hidden />
                       <span className="truncate">{scopeLabel(selected, titles)}</span>
                     </span>
@@ -193,8 +195,8 @@ export default function ChatPage() {
                 </div>
                 <button
                   type="button"
-                  aria-label="Đổi tên phiên"
-                  title="Đổi tên phiên"
+                  aria-label={t('Đổi tên phiên')}
+                  title={t('Đổi tên phiên')}
                   className={icon}
                   onClick={() => {
                     setTitle(selected.title ?? '')
@@ -206,8 +208,8 @@ export default function ChatPage() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Xóa phiên"
-                  title="Xóa phiên"
+                  aria-label={t('Xóa phiên')}
+                  title={t('Xóa phiên')}
                   className={icon}
                   onClick={() => {
                     setActionError('')
@@ -240,25 +242,41 @@ export default function ChatPage() {
 
   return (
     <>
-      <h1 className="sr-only">AI Chat</h1>
+      <h1 className="sr-only">{t('AI Chat')}</h1>
       {notice && (
         <p role="alert" className="notice-error flex items-start justify-between gap-3">
           <span>{notice}</span>
           <button type="button" className="cursor-pointer font-medium underline" onClick={() => setNotice('')}>
-            Đóng
+            {t('Đóng')}
           </button>
         </p>
       )}
       {page}
       {action === 'rename' && (
-        <Dialog title="Đổi tên phiên" confirmLabel="Lưu" onClose={() => setAction(undefined)} onConfirm={rename}>
-          <Field label="Tên phiên" value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
+        <Dialog
+          title={t('Đổi tên phiên')}
+          confirmLabel={t('Lưu')}
+          onClose={() => setAction(undefined)}
+          onConfirm={rename}
+        >
+          <Field
+            label={t('Tên phiên')}
+            value={title}
+            maxLength={100}
+            required
+            onChange={(e) => setTitle(e.target.value)}
+          />
           {actionError && <p className="notice-error">{actionError}</p>}
         </Dialog>
       )}
       {action === 'delete' && (
-        <Dialog title="Xóa phiên chat?" confirmLabel="Xóa" onClose={() => setAction(undefined)} onConfirm={remove}>
-          <p>Câu hỏi, câu trả lời và nguồn của phiên này sẽ bị xóa, không khôi phục được.</p>
+        <Dialog
+          title={t('Xóa phiên chat?')}
+          confirmLabel={t('Xóa')}
+          onClose={() => setAction(undefined)}
+          onConfirm={remove}
+        >
+          <p>{t('Câu hỏi, câu trả lời và nguồn của phiên này sẽ bị xóa, không khôi phục được.')}</p>
           {actionError && <p className="notice-error">{actionError}</p>}
         </Dialog>
       )}

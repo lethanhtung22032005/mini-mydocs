@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { errorMessage } from '../api/errors'
+import { categoryColor } from '../documents/categoryColor'
 import { Dialog } from '../components/Dialog'
 import { Field } from '../components/Field'
 import { Empty, ErrorState, Loading } from '../components/states'
@@ -12,6 +13,8 @@ import { formatSize, STATUS_LABELS, type Category, type Doc, type Status, type T
 import { UploadPanel } from '../documents/UploadPanel'
 import { useUploads } from '../documents/uploads'
 import { useCategories, useDocuments, useTags } from '../documents/useDocuments'
+import { locale, msg, useT } from '../i18n/i18n'
+import { serverText } from '../i18n/serverText'
 
 const PAGE_SIZE = 12
 const DEFAULT_SORT = 'createdAt,desc'
@@ -21,25 +24,26 @@ const MAX_TAGS = 10
 const MAX_TAG_NAME = 30
 
 const SORTS = [
-  [DEFAULT_SORT, 'Mới nhất'],
-  ['createdAt,asc', 'Cũ nhất'],
-  ['title,asc', 'Tên A → Z'],
-  ['title,desc', 'Tên Z → A'],
-  ['sizeBytes,desc', 'Dung lượng lớn nhất'],
-]
+  [DEFAULT_SORT, msg('Mới nhất')],
+  ['createdAt,asc', msg('Cũ nhất')],
+  ['title,asc', msg('Tên A → Z')],
+  ['title,desc', msg('Tên Z → A')],
+  ['sizeBytes,desc', msg('Dung lượng lớn nhất')],
+] as const
 
 const STATUS_STYLES: Record<Status, string> = {
   UPLOADED: 'bg-slate-100 text-slate-700',
   PROCESSING: 'bg-amber-100 text-amber-800',
-  READY: 'bg-indigo-100 text-indigo-800',
+  READY: 'bg-ok-soft text-ok',
   FAILED: 'bg-red-100 text-red-800',
 }
 
 type Action = { kind: 'rename' | 'category' | 'tags' | 'delete'; doc: Doc }
 
-const control = 'rounded-lg border border-slate-300 bg-white px-3 py-2'
+const control = 'rounded-lg border border-slate-300 bg-surface px-3 py-2'
 
 export function DocumentsPage() {
+  const t = useT()
   const [params, setParams] = useSearchParams()
   // URL do người dùng sửa được: giá trị lạ thì bỏ qua, không gửi lên để nhận 400
   const read = (name: string, valid: (value: string) => boolean, fallback = '') => {
@@ -137,7 +141,7 @@ export function DocumentsPage() {
     sending.current.delete(key)
   }
   const reprocess = (id: number) =>
-    once(`reprocess-${id}`, () => api.post(`/documents/${id}/reprocess`), 'Đang xử lý lại tài liệu.')
+    once(`reprocess-${id}`, () => api.post(`/documents/${id}/reprocess`), t('Đang xử lý lại tài liệu.'))
   const toggleFavorite = (doc: Doc) =>
     once(
       `favorite-${doc.id}`,
@@ -145,36 +149,36 @@ export function DocumentsPage() {
         await api.patch(`/documents/${doc.id}`, { favorite: !doc.favorite })
         patch(doc.id, { favorite: !doc.favorite })
       },
-      doc.favorite ? 'Đã bỏ khỏi yêu thích.' : 'Đã thêm vào yêu thích.',
+      doc.favorite ? t('Đã bỏ khỏi yêu thích.') : t('Đã thêm vào yêu thích.'),
     )
 
   const filtered = !!(filter?.q || filter?.categoryId || filter?.status || filter?.tagId || filter?.favorite)
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Tài liệu của tôi</h1>
-      <p className="mb-4 text-slate-600">Quản lý, phân loại và xử lý tài liệu PDF và Word của bạn.</p>
+      <h1 className="text-2xl font-bold">{t('Tài liệu của tôi')}</h1>
+      <p className="mb-4 text-slate-600">{t('Quản lý, phân loại và xử lý tài liệu PDF và Word của bạn.')}</p>
 
       <UploadPanel categories={categories} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <input
           type="search"
-          aria-label="Tìm theo tiêu đề"
-          placeholder="Tìm theo tiêu đề…"
+          aria-label={t('Tìm theo tiêu đề')}
+          placeholder={t('Tìm theo tiêu đề…')}
           value={text}
           maxLength={255}
           onChange={(e) => setText(e.target.value)}
           className={`${control} min-w-48 flex-1 sm:min-w-36`}
         />
         <select
-          aria-label="Danh mục"
+          aria-label={t('Danh mục')}
           value={categoryId}
           onChange={(e) => update({ categoryId: e.target.value })}
           className={control}
         >
-          <option value="">Mọi danh mục</option>
-          <option value="none">Chưa phân loại</option>
+          <option value="">{t('Mọi danh mục')}</option>
+          <option value="none">{t('Chưa phân loại')}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -182,27 +186,27 @@ export function DocumentsPage() {
           ))}
         </select>
         <select
-          aria-label="Trạng thái"
+          aria-label={t('Trạng thái')}
           value={status}
           onChange={(e) => update({ status: e.target.value })}
           className={control}
         >
-          <option value="">Mọi trạng thái</option>
+          <option value="">{t('Mọi trạng thái')}</option>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </select>
         <select
-          aria-label="Tag"
+          aria-label={t('Tag')}
           value={tagId}
           onChange={(e) => update({ tagId: e.target.value })}
           className={`${control} max-w-32`}
         >
-          <option value="">Mọi tag</option>
+          <option value="">{t('Mọi tag')}</option>
           {/* tag vừa mất (hoặc danh sách chưa tải xong) thì vẫn cho thấy là đang lọc */}
-          {tagId && !tags.some((t) => String(t.id) === tagId) && <option value={tagId}>Tag đang lọc</option>}
+          {tagId && !tags.some((t) => String(t.id) === tagId) && <option value={tagId}>{t('Tag đang lọc')}</option>}
           {tags.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({t.documentCount})
@@ -213,20 +217,20 @@ export function DocumentsPage() {
           type="button"
           aria-pressed={!!favorite}
           onClick={() => update({ favorite: favorite ? '' : 'true' })}
-          className={`${control} inline-flex cursor-pointer items-center gap-1.5 ${favorite ? 'border-primary font-medium text-primary' : ''}`}
+          className={`${control} inline-flex cursor-pointer items-center gap-1.5 ${favorite ? 'border-primary font-medium text-link' : ''}`}
         >
           <Star className={`size-4 ${favorite ? 'fill-amber-400 text-amber-500' : ''}`} aria-hidden />
-          Yêu thích
+          {t('Yêu thích')}
         </button>
         <select
-          aria-label="Sắp xếp"
+          aria-label={t('Sắp xếp')}
           value={sort}
           onChange={(e) => update({ sort: e.target.value })}
           className={control}
         >
           {SORTS.map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </select>
@@ -237,24 +241,32 @@ export function DocumentsPage() {
       ) : !data ? (
         <Loading />
       ) : data.totalItems === 0 ? (
-        <Empty title={filtered ? 'Không có tài liệu khớp bộ lọc.' : 'Bạn chưa có tài liệu nào.'}>
+        <Empty title={filtered ? t('Không có tài liệu khớp bộ lọc.') : t('Bạn chưa có tài liệu nào.')}>
           {filtered && (
             <button
               type="button"
               className="btn-primary"
               onClick={() => update({ q: '', categoryId: '', status: '', tagId: '', favorite: '' })}
             >
-              Xóa bộ lọc
+              {t('Xóa bộ lọc')}
             </button>
           )}
         </Empty>
       ) : (
-        <div className="rounded-lg border border-slate-200 bg-white">
+        <div className="rounded-lg border border-slate-200 bg-surface">
           {/* Màn hình nhỏ: mỗi dòng thành một thẻ, không cuộn ngang */}
           <table className="w-full text-left text-sm">
             <thead className="hidden bg-slate-50 text-slate-600 md:table-header-group">
               <tr>
-                {['Tiêu đề', 'Danh mục', 'Số trang', 'Dung lượng', 'Trạng thái', 'Ngày tải', 'Thao tác'].map((h) => (
+                {[
+                  t('Tiêu đề'),
+                  t('Danh mục'),
+                  t('Số trang'),
+                  t('Dung lượng'),
+                  t('Trạng thái'),
+                  t('Ngày tải'),
+                  t('Thao tác'),
+                ].map((h) => (
                   <th key={h} className="px-3 py-3 font-semibold">
                     {h}
                   </th>
@@ -266,54 +278,57 @@ export function DocumentsPage() {
                 <tr key={doc.id} className="flex flex-wrap items-center border-t border-slate-200 py-2 md:table-row">
                   <td className="w-full px-3 py-1 md:w-auto md:py-3">
                     <span className="flex items-center gap-2 font-medium break-all">
-                      <FileText className="size-5 shrink-0 text-primary" aria-hidden />
-                      <Link to={`/documents/${doc.id}`} className="hover:text-primary hover:underline">
+                      <FileText className="size-5 shrink-0 text-docs" aria-hidden />
+                      <Link to={`/documents/${doc.id}`} className="hover:text-link hover:underline">
                         {doc.title}
                       </Link>
                       <FavoriteButton favorite={doc.favorite} onClick={() => void toggleFavorite(doc)} />
                     </span>
                     {doc.tags.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
-                        {doc.tags.map((t) => (
+                        {doc.tags.map((tag) => (
                           <button
-                            key={t.id}
+                            key={tag.id}
                             type="button"
-                            aria-label={`Lọc theo tag ${t.name}`}
-                            onClick={() => update({ tagId: String(t.id) })}
+                            aria-label={t('Lọc theo tag {name}', { name: tag.name })}
+                            onClick={() => update({ tagId: String(tag.id) })}
                             className="cursor-pointer rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200"
                           >
-                            {t.name}
+                            {' '}
+                            {tag.name}
                           </button>
                         ))}
                       </span>
                     )}
                     {doc.status === 'FAILED' && doc.errorMessage && (
-                      <p className="mt-1 text-red-700">{doc.errorMessage}</p>
+                      <p className="mt-1 text-red-700">{serverText(doc.errorMessage)}</p>
                     )}
                   </td>
                   <td className="px-3 py-1">
                     <CategoryBadge category={doc.category} />
                   </td>
-                  <td className="px-3 py-1">{doc.pageCount === null ? '—' : `${doc.pageCount} trang`}</td>
-                  <td className="px-3 py-1">{formatSize(doc.sizeBytes)}</td>
+                  <td className="px-3 py-1 xl:whitespace-nowrap">
+                    {doc.pageCount === null ? '—' : t('{n} trang', { n: doc.pageCount })}
+                  </td>
+                  <td className="px-3 py-1 xl:whitespace-nowrap">{formatSize(doc.sizeBytes)}</td>
                   <td className="px-3 py-1">
                     <span className={`rounded-full px-2 py-1 whitespace-nowrap ${STATUS_STYLES[doc.status]}`}>
-                      {STATUS_LABELS[doc.status]}
+                      {t(STATUS_LABELS[doc.status])}
                     </span>
                   </td>
-                  <td className="px-3 py-1 text-slate-600">{new Date(doc.createdAt).toLocaleDateString('vi-VN')}</td>
+                  <td className="px-3 py-1 text-slate-600">{new Date(doc.createdAt).toLocaleDateString(locale())}</td>
                   <td className="w-full px-2 py-1 whitespace-nowrap md:w-auto">
-                    <IconButton label="Đổi tên" icon={Pencil} onClick={() => setAction({ kind: 'rename', doc })} />
+                    <IconButton label={t('Đổi tên')} icon={Pencil} onClick={() => setAction({ kind: 'rename', doc })} />
                     <IconButton
-                      label="Đổi danh mục"
+                      label={t('Đổi danh mục')}
                       icon={FolderInput}
                       onClick={() => setAction({ kind: 'category', doc })}
                     />
-                    <IconButton label="Gắn tag" icon={TagIcon} onClick={() => setAction({ kind: 'tags', doc })} />
+                    <IconButton label={t('Gắn tag')} icon={TagIcon} onClick={() => setAction({ kind: 'tags', doc })} />
                     {(doc.status === 'READY' || doc.status === 'FAILED') && (
-                      <IconButton label="Xử lý lại" icon={RefreshCw} onClick={() => void reprocess(doc.id)} />
+                      <IconButton label={t('Xử lý lại')} icon={RefreshCw} onClick={() => void reprocess(doc.id)} />
                     )}
-                    <IconButton label="Xóa" icon={Trash2} onClick={() => setAction({ kind: 'delete', doc })} />
+                    <IconButton label={t('Xóa')} icon={Trash2} onClick={() => setAction({ kind: 'delete', doc })} />
                   </td>
                 </tr>
               ))}
@@ -321,8 +336,11 @@ export function DocumentsPage() {
           </table>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-3 text-sm">
             <p>
-              Hiển thị {data.page * data.size + 1}–{data.page * data.size + data.items.length} trên {data.totalItems}{' '}
-              tài liệu
+              {t('Hiển thị {from}–{to} trên {total} tài liệu', {
+                from: data.page * data.size + 1,
+                to: data.page * data.size + data.items.length,
+                total: data.totalItems,
+              })}
             </p>
             <div className="flex gap-2">
               <button
@@ -331,7 +349,7 @@ export function DocumentsPage() {
                 onClick={() => update({ page: String(page - 1) })}
                 className={`${control} cursor-pointer disabled:cursor-default disabled:opacity-40`}
               >
-                Trang trước
+                {t('Trang trước')}
               </button>
               <button
                 type="button"
@@ -339,7 +357,7 @@ export function DocumentsPage() {
                 onClick={() => update({ page: String(page + 1) })}
                 className={`${control} cursor-pointer disabled:cursor-default disabled:opacity-40`}
               >
-                Trang sau
+                {t('Trang sau')}
               </button>
             </div>
           </div>
@@ -362,10 +380,11 @@ export function DocumentsPage() {
 }
 
 function CategoryBadge({ category }: { category: Category | null }) {
-  if (!category) return <span className="text-slate-500">Chưa phân loại</span>
+  const t = useT()
+  if (!category) return <span className="text-slate-500">{t('Chưa phân loại')}</span>
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="size-2.5 rounded-full" style={{ background: category.color }} />
+      <span aria-hidden className="bg-category size-2.5 rounded-full" style={categoryColor(category.color)} />
       {category.name}
     </span>
   )
@@ -400,6 +419,7 @@ function DocumentDialog({ action: { kind, doc }, categories, tags, run, patch, o
 }
 
 function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<DialogProps, 'tags' | 'patch'>) {
+  const t = useT()
   const [title, setTitle] = useState(doc.title)
   const [category, setCategory] = useState(String(doc.category?.id ?? ''))
   const [titleError, setTitleError] = useState('')
@@ -408,13 +428,15 @@ function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<Di
   if (kind === 'delete') {
     return (
       <Dialog
-        title="Xóa tài liệu?"
-        confirmLabel="Xóa tài liệu"
+        title={t('Xóa tài liệu?')}
+        confirmLabel={t('Xóa tài liệu')}
         onClose={onClose}
-        onConfirm={() => run(() => api.delete(url), 'Đã xóa tài liệu.')}
+        onConfirm={() => run(() => api.delete(url), t('Đã xóa tài liệu.'))}
       >
         <p className="break-words">
-          “{doc.title}” cùng bản tóm tắt và lịch sử hỏi đáp sẽ bị xóa vĩnh viễn, không khôi phục được.
+          {t('“{title}” cùng bản tóm tắt và lịch sử hỏi đáp sẽ bị xóa vĩnh viễn, không khôi phục được.', {
+            title: doc.title,
+          })}
         </p>
       </Dialog>
     )
@@ -422,16 +444,16 @@ function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<Di
   if (kind === 'rename') {
     return (
       <Dialog
-        title="Đổi tên tài liệu"
-        confirmLabel="Lưu"
+        title={t('Đổi tên tài liệu')}
+        confirmLabel={t('Lưu')}
         onClose={onClose}
         onConfirm={async () => {
-          if (!title.trim()) return setTitleError('Tiêu đề không được để trống')
-          await run(() => api.patch(url, { title }), 'Đã đổi tên tài liệu.')
+          if (!title.trim()) return setTitleError(t('Tiêu đề không được để trống'))
+          await run(() => api.patch(url, { title }), t('Đã đổi tên tài liệu.'))
         }}
       >
         <Field
-          label="Tiêu đề"
+          label={t('Tiêu đề')}
           value={title}
           maxLength={255}
           onChange={(e) => setTitle(e.target.value)}
@@ -442,17 +464,17 @@ function EditDialog({ action: { kind, doc }, categories, run, onClose }: Omit<Di
   }
   return (
     <Dialog
-      title="Đổi danh mục"
-      confirmLabel="Lưu"
+      title={t('Đổi danh mục')}
+      confirmLabel={t('Lưu')}
       onClose={onClose}
       onConfirm={() =>
-        run(() => api.patch(url, { categoryId: category ? Number(category) : null }), 'Đã đổi danh mục.')
+        run(() => api.patch(url, { categoryId: category ? Number(category) : null }), t('Đã đổi danh mục.'))
       }
     >
       <label className="block text-sm font-medium">
-        Danh mục mới
+        {t('Danh mục mới')}
         <select value={category} onChange={(e) => setCategory(e.target.value)} className={`${control} mt-1 w-full`}>
-          <option value="">Chưa phân loại</option>
+          <option value="">{t('Chưa phân loại')}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -478,6 +500,7 @@ function TagDialog({
   patch,
   onClose,
 }: { doc: Doc } & Pick<DialogProps, 'tags' | 'run' | 'patch' | 'onClose'>) {
+  const t = useT()
   const [text, setText] = useState(doc.tags.map((t) => t.name).join(', '))
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -486,25 +509,25 @@ function TagDialog({
   const rest = tags.filter((t) => !chosen.has(t.name.toLowerCase()))
   return (
     <Dialog
-      title="Gắn tag"
-      confirmLabel="Lưu"
+      title={t('Gắn tag')}
+      confirmLabel={t('Lưu')}
       onClose={onClose}
       onConfirm={async () => {
-        if (names.length > MAX_TAGS) return setError(`Mỗi tài liệu có tối đa ${MAX_TAGS} tag.`)
+        if (names.length > MAX_TAGS) return setError(t('Mỗi tài liệu có tối đa {n} tag.', { n: MAX_TAGS }))
         if (names.some((name) => [...name].length > MAX_TAG_NAME)) {
-          return setError(`Mỗi tag dài tối đa ${MAX_TAG_NAME} ký tự.`)
+          return setError(t('Mỗi tag dài tối đa {n} ký tự.', { n: MAX_TAG_NAME }))
         }
         await run(async () => {
           const { data } = await api.patch<Doc>(`/documents/${doc.id}`, { tags: names })
           // mở lại hộp thoại trước khi danh sách tải lại mà còn tag cũ thì lần Lưu sau sẽ xóa tag vừa thêm
           patch(doc.id, { tags: data.tags })
-        }, 'Đã cập nhật tag.')
+        }, t('Đã cập nhật tag.'))
       }}
     >
       <Field
         ref={input}
-        label="Tag"
-        hint="Cách nhau bằng dấu phẩy, ví dụ: Java, thi cuối kỳ. Để trống là bỏ hết tag."
+        label={t('Tag')}
+        hint={t('Cách nhau bằng dấu phẩy, ví dụ: Java, thi cuối kỳ. Để trống là bỏ hết tag.')}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -514,19 +537,19 @@ function TagDialog({
       />
       {rest.length > 0 && (
         <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
-          {rest.map((t) => (
+          {rest.map((tag) => (
             <button
-              key={t.id}
+              key={tag.id}
               type="button"
-              aria-label={`Thêm tag ${t.name}`}
+              aria-label={t('Thêm tag {name}', { name: tag.name })}
               onClick={() => {
-                setText([...names, t.name].join(', '))
+                setText([...names, tag.name].join(', '))
                 setError('')
                 input.current?.focus() // nút vừa bấm biến mất
               }}
               className="cursor-pointer rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700 hover:bg-slate-200"
             >
-              + {t.name}
+              + {tag.name}
             </button>
           ))}
         </div>

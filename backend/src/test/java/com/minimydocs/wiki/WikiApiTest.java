@@ -322,6 +322,25 @@ class WikiApiTest extends MySqlTest {
         assertThat(entries.get("mot-" + one + ".md")).contains("# Một", "(trang 1)");
     }
 
+    @Test
+    void doiNgonNguAiThiKhungTheoPhanThanConMucLucTheoCaiDat() throws Exception {
+        long one = document(a, "Một.pdf");
+        buildAndWait(a);
+        jdbc.update("update users set ai_language = 'ja' where id = ?", userA);
+
+        var status = call(get("/api/wiki"), a).body();
+        assertThat(status.path("pages").get(0).path("title").asText()).isEqualTo("Wiki目次");
+        assertThat(status.path("pendingDocuments").asInt()).isEqualTo(1);
+        assertThat(call(get("/api/wiki/pages/mot-" + one), a).body().path("content").asText())
+                .contains("Tài liệu gốc", "(trang [1]");
+
+        buildAndWait(a);
+        assertThat(call(get("/api/wiki/pages/mot-" + one), a).body().path("content").asText())
+                .contains("元のドキュメント", "ページ)").doesNotContain("trang");
+        assertThat(Files.readString(wikiDir(userA).resolve("muc-luc.md"))).startsWith("# Wiki目次");
+        verify(generator).write(anyList(), org.mockito.ArgumentMatchers.eq("ja"));
+    }
+
     private int daDung(String operation) {
         return jdbc.queryForObject("select coalesce(sum(used), 0) from ai_daily_usage where user_id = ? and operation = ?",
                 Integer.class, userA, operation);

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
 import { useAuth } from '../auth/context'
@@ -8,6 +9,8 @@ import { ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { AiQuotaCard } from '../usage/AiQuotaCard'
 import { megabytes } from '../documents/types'
+import { serverText } from '../i18n/serverText'
+import { LANGS, useT } from '../i18n/i18n'
 
 type Profile = {
   email: string
@@ -18,9 +21,11 @@ type Profile = {
 }
 
 const MAX_AVATAR = 2 * 1024 * 1024
-const card = 'rounded-lg border border-slate-200 bg-white p-5'
+const jump = 'scroll-mt-4 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-primary'
+const card = 'rounded-lg border border-slate-200 bg-surface p-5'
 
 export function SettingsPage() {
+  const t = useT()
   const [profile, setProfile] = useState<Profile>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
@@ -36,9 +41,24 @@ export function SettingsPage() {
     }
   }, [version])
 
+  // Vào từ menu người dùng (/settings#password): đưa tới đúng phần và viền sáng phần đó
+  const { hash, key } = useLocation()
+  const ready = !!profile
+  useEffect(() => {
+    const section = ready && hash ? document.getElementById(hash.slice(1)) : null
+    if (!section) return
+    section.scrollIntoView?.({ block: 'start' })
+    // Hồ sơ tải chậm, người dùng đã gõ ở ô khác thì không giành con trỏ
+    if (document.activeElement?.matches('input, textarea, select')) return
+    // Chỉ nhận focus lần này, để sau đó bấm vào chỗ trống trong khung không làm viền hiện lại
+    section.tabIndex = -1
+    section.addEventListener('blur', () => section.removeAttribute('tabindex'), { once: true })
+    section.focus({ preventScroll: true })
+  }, [ready, hash, key])
+
   return (
     <>
-      <h1 className="mb-4 text-2xl font-bold">Cài đặt</h1>
+      <h1 className="mb-4 text-2xl font-bold">{t('Cài đặt')}</h1>
       {error ? (
         <ErrorState
           message={error}
@@ -53,8 +73,10 @@ export function SettingsPage() {
         <div className="grid max-w-4xl items-start gap-4 lg:grid-cols-2">
           <ProfileForm profile={profile} />
           <div className="space-y-4">
-            <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
-            <AiQuotaCard />
+            <div id="usage" className={`${jump} space-y-4`}>
+              <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
+              <AiQuotaCard />
+            </div>
             <PasswordForm />
           </div>
         </div>
@@ -64,6 +86,7 @@ export function SettingsPage() {
 }
 
 function ProfileForm({ profile }: { profile: Profile }) {
+  const t = useT()
   const { updateUser } = useAuth()
   const toast = useToast()
   const [fullName, setFullName] = useState(profile.fullName)
@@ -76,9 +99,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
     const problem = !file
       ? undefined
       : !['image/jpeg', 'image/png'].includes(file.type)
-        ? 'Chỉ nhận ảnh JPG hoặc PNG.'
+        ? t('Chỉ nhận ảnh JPG hoặc PNG.')
         : file.size > MAX_AVATAR
-          ? 'Ảnh vượt quá 2 MB.'
+          ? t('Ảnh vượt quá 2 MB.')
           : undefined
     setAvatar(problem ? undefined : file)
     setErrors((e) => ({ ...e, avatar: problem }))
@@ -86,7 +109,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!fullName.trim()) return setErrors((e) => ({ ...e, fullName: 'Vui lòng nhập họ tên' }))
+    if (!fullName.trim()) return setErrors((e) => ({ ...e, fullName: t('Vui lòng nhập họ tên') }))
     setErrors((e) => ({ avatar: e.avatar }))
     setBusy(true)
     try {
@@ -99,7 +122,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         updateUser({ hasAvatar: true, avatarVersion: Date.now() })
         setAvatar(undefined)
       }
-      toast('Đã lưu hồ sơ.')
+      toast(t('Đã lưu hồ sơ.'))
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
@@ -107,48 +130,52 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className={`${card} space-y-4`}>
-      <h2 className="font-bold">Hồ sơ</h2>
-      <Field label="Email" value={profile.email} readOnly hint="Email không sửa được" />
+    <form id="profile" onSubmit={submit} noValidate className={`${card} ${jump} space-y-4`}>
+      <h2 className="font-bold">{t('Hồ sơ')}</h2>
+      <Field label={t('Email')} value={profile.email} readOnly hint={t('Email không sửa được')} />
       <Field
-        label="Họ tên"
+        label={t('Họ tên')}
         value={fullName}
         maxLength={100}
         onChange={(e) => setFullName(e.target.value)}
         error={errors.fullName}
       />
       <Field
-        label="Ảnh đại diện"
+        label={t('Ảnh đại diện')}
         type="file"
         accept="image/jpeg,image/png"
-        hint="JPG hoặc PNG, tối đa 2 MB"
+        hint={t('JPG hoặc PNG, tối đa 2 MB')}
         onChange={(e) => chooseAvatar(e.target.files?.[0])}
         error={errors.avatar}
       />
       <label className="block text-sm font-medium">
-        Ngôn ngữ AI
+        {t('Ngôn ngữ AI')}
         <select
           value={aiLanguage}
           onChange={(e) => setAiLanguage(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-surface px-3 py-2.5"
         >
-          <option value="vi">Tiếng Việt</option>
-          <option value="en">English</option>
+          <option value="vi">{LANGS.vi}</option>
+          <option value="en">{LANGS.en}</option>
+          <option value="ja">{LANGS.ja}</option>
         </select>
       </label>
       <button type="submit" disabled={busy} className="btn-primary">
-        Lưu
+        {t('Lưu')}
       </button>
     </form>
   )
 }
 
 function Storage({ used, quota }: { used: number; quota: number }) {
+  const t = useT()
   return (
     <section className={card}>
-      <h2 className="mb-2 font-bold">Dung lượng lưu trữ</h2>
-      <p className="mb-2 text-sm">{`Đã dùng ${megabytes(used)} / ${megabytes(quota)}`}</p>
-      <progress className="w-full" max={quota} value={used} aria-label="Dung lượng đã dùng" />
+      <h2 className="mb-2 font-bold">{t('Dung lượng lưu trữ')}</h2>
+      <p className="mb-2 text-sm">
+        {t('Đã dùng {used} / {quota}', { used: megabytes(used), quota: megabytes(quota) })}
+      </p>
+      <progress className="w-full" max={quota} value={used} aria-label={t('Dung lượng đã dùng')} />
     </section>
   )
 }
@@ -156,6 +183,7 @@ function Storage({ used, quota }: { used: number; quota: number }) {
 type PasswordErrors = { currentPassword?: string; newPassword?: string; confirm?: string }
 
 function PasswordForm() {
+  const t = useT()
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -166,9 +194,9 @@ function PasswordForm() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     const found: PasswordErrors = {}
-    if (!current) found.currentPassword = 'Vui lòng nhập mật khẩu hiện tại'
-    if (isWeak(next)) found.newPassword = WEAK_PASSWORD
-    if (next !== confirm) found.confirm = 'Mật khẩu nhập lại không khớp'
+    if (!current) found.currentPassword = t('Vui lòng nhập mật khẩu hiện tại')
+    if (isWeak(next)) found.newPassword = t(WEAK_PASSWORD)
+    if (next !== confirm) found.confirm = t('Mật khẩu nhập lại không khớp')
     setErrors(found)
     if (Object.keys(found).length) return
     setBusy(true)
@@ -176,7 +204,8 @@ function PasswordForm() {
       await api.put('/profile/password', { currentPassword: current, newPassword: next })
     } catch (e) {
       const details = apiError(e).details
-      if (details?.currentPassword || details?.newPassword) setErrors(details)
+      if (details?.currentPassword || details?.newPassword)
+        setErrors(Object.fromEntries(Object.entries(details).map(([field, text]) => [field, serverText(text)])))
       else toast(errorMessage(e), 'error')
       return setBusy(false)
     }
@@ -184,14 +213,14 @@ function PasswordForm() {
     setNext('')
     setConfirm('')
     setBusy(false)
-    toast('Đã đổi mật khẩu.')
+    toast(t('Đã đổi mật khẩu.'))
   }
 
   return (
-    <form onSubmit={submit} noValidate className={`${card} space-y-4`}>
-      <h2 className="font-bold">Đổi mật khẩu</h2>
+    <form id="password" onSubmit={submit} noValidate className={`${card} ${jump} space-y-4`}>
+      <h2 className="font-bold">{t('Đổi mật khẩu')}</h2>
       <Field
-        label="Mật khẩu hiện tại"
+        label={t('Mật khẩu hiện tại')}
         type="password"
         autoComplete="current-password"
         value={current}
@@ -199,16 +228,16 @@ function PasswordForm() {
         error={errors.currentPassword}
       />
       <Field
-        label="Mật khẩu mới"
+        label={t('Mật khẩu mới')}
         type="password"
         autoComplete="new-password"
-        hint={PASSWORD_RULE}
+        hint={t(PASSWORD_RULE)}
         value={next}
         onChange={(e) => setNext(e.target.value)}
         error={errors.newPassword}
       />
       <Field
-        label="Nhập lại mật khẩu mới"
+        label={t('Nhập lại mật khẩu mới')}
         type="password"
         autoComplete="new-password"
         value={confirm}
@@ -216,7 +245,7 @@ function PasswordForm() {
         error={errors.confirm}
       />
       <button type="submit" disabled={busy} className="btn-primary">
-        Đổi mật khẩu
+        {t('Đổi mật khẩu')}
       </button>
     </form>
   )
