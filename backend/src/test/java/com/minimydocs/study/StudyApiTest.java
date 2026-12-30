@@ -239,9 +239,23 @@ class StudyApiTest extends MySqlTest {
         assertThat(send(a, "/documents/" + id + "/cards/generate", null).body())
                 .isEqualTo(json.readTree("{\"added\":1,\"skipped\":1}"));
         assertThat(send(a, "/documents/" + id + "/cards/generate", null).code()).isEqualTo("CARD_LIMIT_REACHED");
+        // bản câu hỏi đã lưu cũng không vào được: phải nói là đầy, không nói là trùng
+        jdbc.update("insert into summaries (document_id, language, overview, key_points, keywords, model, prompt_version,"
+                + " style) values (?, 'vi', 'x', '[]', '[]', 'm', 'v', 'QUIZ')", id);
+        assertThat(send(a, "/documents/" + id + "/cards/from-quiz", null).code()).isEqualTo("CARD_LIMIT_REACHED");
         assertThat(send(a, "/documents/" + id + "/cards", Map.of("question", "x", "answer", "x")).code())
                 .isEqualTo("CARD_LIMIT_REACHED");
         assertThat(summaryTurns(a)).isEqualTo(1);
+    }
+
+    @Test
+    void cauDaCoGuiKemBiChanTongDoDai() {
+        var long500 = java.util.stream.IntStream.range(0, 100).mapToObj(i -> {
+            var card = new Flashcard();
+            card.setQuestion("q".repeat(500));
+            return card;
+        }).toList();
+        assertThat(StudyService.avoided(long500)).hasSize(16);
     }
 
     @Test

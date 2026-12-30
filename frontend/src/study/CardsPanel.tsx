@@ -1,5 +1,5 @@
 import { Download, GraduationCap, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { detailMessage, errorMessage } from '../api/errors'
@@ -9,14 +9,11 @@ import { ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
 import { inFlight } from '../documents/inFlight'
 import { locale, useT } from '../i18n/i18n'
-import { addedMessage, saveText, toAnki, type Added, type Card } from './types'
+import { addedMessage, saveText, toAnki, today, type Added, type Card } from './types'
 
 type Action = { kind: 'generate' | 'create' } | { kind: 'edit' | 'delete'; card: Card }
 
 const generating = inFlight<Added>()
-
-/** Hôm nay theo giờ Việt Nam, cùng cách tính ngày với máy chủ. */
-const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
 
 /** Thẻ ôn tập của một tài liệu (FR-STU). */
 export function CardsPanel({
@@ -36,7 +33,15 @@ export function CardsPanel({
   const [busy, setBusy] = useState(() => Boolean(generating.get(documentId)))
   const [version, setVersion] = useState(0)
   const [action, setAction] = useState<Action | null>(null)
-  const close = useCallback(() => setAction(null), [])
+  // yêu cầu về muộn chỉ được đóng đúng hộp thoại đã gửi nó, không đóng hộp thoại mở sau
+  const close = useCallback(() => setAction((now) => (now === action ? null : now)), [action])
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   const url = `/documents/${documentId}/cards`
 
   useEffect(() => {
@@ -54,25 +59,18 @@ export function CardsPanel({
     }
   }, [url, version])
 
-  const follow = useCallback(
-    (request: Promise<Added>) => {
-      let current = true
-      request
-        .then(
-          (added) => {
-            if (!current) return
-            toast(addedMessage(added))
-            setVersion((v) => v + 1)
-          },
-          (e: unknown) => current && setError(detailMessage(e, 'pageFrom')),
-        )
-        .finally(() => current && setBusy(false))
-      return () => {
-        current = false
-      }
-    },
-    [toast],
-  )
+  const follow = useCallback((request: Promise<Added>) => {
+    let current = true
+    request
+      .then(
+        () => current && setVersion((v) => v + 1),
+        (e: unknown) => current && setError(detailMessage(e, 'pageFrom')),
+      )
+      .finally(() => current && setBusy(false))
+    return () => {
+      current = false
+    }
+  }, [])
 
   useEffect(() => {
     const running = generating.get(documentId)
@@ -83,7 +81,11 @@ export function CardsPanel({
     setError('')
     void generating
       .start(documentId, async () => (await api.post<Added>(`${url}/generate`, range)).data)
-      .catch(() => {}) // lỗi được báo ở follow
+      .then(
+        (added) => toast(addedMessage(added)),
+        // còn ở đây thì follow báo ngay trong khung; đã sang mục khác thì vẫn phải cho biết
+        (e: unknown) => !mounted.current && toast(detailMessage(e, 'pageFrom'), 'error'),
+      )
     setBusy(true)
   }
 

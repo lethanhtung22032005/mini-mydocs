@@ -44,6 +44,7 @@ services:
   # Đổi Word sang PDF. Không có mạng: backend nói chuyện qua Unix socket trong volume dùng chung
   converter:
     build: { context: ./backend, target: converter }
+    init: true # LibreOffice bỏ lại tiến trình con; không ai thu dọn thì đầy giới hạn pids sau vài chục file
     network_mode: none
     read_only: true
     tmpfs: ["/tmp:size=600m,mode=1777"]
@@ -66,6 +67,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  # tmpfs nhỏ: chỉ chứa socket, tiến trình bị chiếm quyền cũng không ghi đầy được đĩa máy chủ
   converter-socket:
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,mode=0700" }
   mysql-data:
   pdf-storage:

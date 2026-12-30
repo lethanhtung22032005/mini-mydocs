@@ -64,14 +64,18 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        service: [backend, frontend]
+        include:
+          - { service: backend, context: backend, target: backend }
+          - { service: converter, context: backend, target: converter }
+          - { service: frontend, context: frontend }
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - name: Build image ${{ matrix.service }} (không đẩy lên registry)
         uses: docker/build-push-action@v7
         with:
-          context: ${{ matrix.service }}
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
           push: false
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}

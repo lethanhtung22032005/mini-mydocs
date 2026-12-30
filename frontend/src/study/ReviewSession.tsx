@@ -2,11 +2,11 @@ import { CircleCheck, FileText, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import { errorMessage } from '../api/errors'
+import { apiError, errorMessage } from '../api/errors'
 import { ErrorState, Loading } from '../components/states'
 import { useToast } from '../components/toast'
-import { msg, useT } from '../i18n/i18n'
-import type { Card, Grade } from './types'
+import { msg, translate, useT } from '../i18n/i18n'
+import { today, type Card, type Grade } from './types'
 
 const GRADES = [
   ['AGAIN', msg('Quên'), 'bg-bad-soft text-bad'],
@@ -44,31 +44,39 @@ export function ReviewSession({ scope, onExit }: { scope: string; onExit: () => 
   }, [scope, batch])
 
   const card = queue?.[0]
+  const position = card ? card.id : Boolean(queue)
 
   // nút vừa bấm biến mất nên đưa focus tới nội dung mới, trình đọc màn hình cũng đọc theo
   useEffect(() => {
     if (shown) answer.current?.focus()
     else if (done > 0) question.current?.focus()
-  }, [shown, done])
+  }, [shown, done, position])
 
   const grade = useCallback(
     async (value: Grade) => {
       if (!queue?.length || saving) return
       const [now, ...rest] = queue
-      setSaving(true)
-      try {
-        const { data } = await api.post<Card>(`/cards/${now.id}/review`, { grade: value, reviews: now.reviews })
-        if (value === 'AGAIN') rest.splice(LATER, 0, data)
+      const next = (cards: Card[]) => {
         setShown(false)
-        setDone((n) => n + 1)
-        if (rest.length) setQueue(rest)
+        if (cards.length) setQueue(cards)
         else {
           // mỗi lần máy chủ chỉ trả một phần: hỏi xem còn thẻ nào không
           setQueue(undefined)
           setBatch((n) => n + 1)
         }
+      }
+      setSaving(true)
+      try {
+        const { data } = await api.post<Card>(`/cards/${now.id}/review`, { grade: value, reviews: now.reviews })
+        // tab khác đã chấm rồi thì thẻ có thể không còn đến hạn hôm nay
+        if (value === 'AGAIN' && data.dueOn <= today()) rest.splice(LATER, 0, data)
+        setDone((n) => n + 1)
+        next(rest)
       } catch (e) {
-        toast(errorMessage(e), 'error')
+        if (apiError(e).code === 'NOT_FOUND') {
+          toast(translate('Thẻ này đã bị xóa nên được bỏ qua.'))
+          next(rest)
+        } else toast(errorMessage(e), 'error')
       } finally {
         setSaving(false)
       }
@@ -109,7 +117,9 @@ export function ReviewSession({ scope, onExit }: { scope: string; onExit: () => 
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 py-16 text-center">
         <CircleCheck className="size-12 text-ok" aria-hidden />
-        <h2 className="text-xl font-bold">{t('Hết thẻ cần ôn hôm nay')}</h2>
+        <h2 ref={question} tabIndex={-1} className="text-xl font-bold outline-none">
+          {t('Hết thẻ cần ôn hôm nay')}
+        </h2>
         {done > 0 && <p className="text-slate-600">{t('Bạn vừa ôn {n} lượt.', { n: done })}</p>}
         <button type="button" className="btn-primary" onClick={onExit}>
           {t('Về trang Ôn tập')}
@@ -131,6 +141,7 @@ export function ReviewSession({ scope, onExit }: { scope: string; onExit: () => 
         <button
           type="button"
           onClick={onExit}
+          disabled={saving}
           aria-label={t('Dừng ôn')}
           title={t('Dừng ôn')}
           className="cursor-pointer rounded p-1.5 hover:bg-slate-100"

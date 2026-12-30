@@ -21,6 +21,7 @@ import com.minimydocs.study.StudyDtos.PageRange;
 import com.minimydocs.study.StudyDtos.ReviewRequest;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +43,8 @@ public class StudyService {
     private static final int QUEUE_SIZE = 30;
     /** Số câu đã có gửi kèm để Gemini không hỏi lại. */
     private static final int MAX_AVOIDED = 100;
+    /** Danh sách trên đi kèm mọi lời gọi của tài liệu dài, nên giữ ngắn. */
+    private static final int MAX_AVOIDED_CHARS = 8000;
     private static final int FORECAST_DAYS = 7;
 
     private final FlashcardRepository cards;
@@ -139,9 +142,20 @@ public class StudyService {
         var existing = cards.findByDocumentIdAndUserIdOrderByIdDesc(documentId, userId);
         // đầy rồi thì báo trước khi tốn một lượt AI
         if (existing.size() >= MAX_CARDS_PER_DOCUMENT) throw new ApiException(ErrorCode.CARD_LIMIT_REACHED);
-        var avoid = existing.stream().limit(MAX_AVOIDED).map(Flashcard::getQuestion).toList();
+        var avoid = avoided(existing);
         var quiz = summaries.generate(userId, documentId, quizOptions(range), avoid);
         return addAll(userId, documentId, quiz.result().keyPoints());
+    }
+
+    static List<String> avoided(List<Flashcard> newestFirst) {
+        var questions = new ArrayList<String>();
+        int left = MAX_AVOIDED_CHARS;
+        for (var card : newestFirst) {
+            left -= card.getQuestion().length();
+            if (left < 0 || questions.size() == MAX_AVOIDED) break;
+            questions.add(card.getQuestion());
+        }
+        return questions;
     }
 
     /** Biến bản "Câu hỏi ôn tập" đã lưu thành thẻ, không gọi Gemini. */
@@ -156,6 +170,7 @@ public class StudyService {
             var existing = cards.findByDocumentIdAndUserIdOrderByIdDesc(documentId, userId);
             var known = existing.stream().map(c -> key(c.getQuestion())).collect(Collectors.toCollection(HashSet::new));
             int room = MAX_CARDS_PER_DOCUMENT - existing.size();
+            if (room <= 0) throw new ApiException(ErrorCode.CARD_LIMIT_REACHED);
             int added = 0;
             for (var item : questions) {
                 var question = fit(item.point(), StudyDtos.MAX_QUESTION);

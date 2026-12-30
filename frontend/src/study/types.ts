@@ -15,6 +15,9 @@ export type Card = {
   next: Record<Grade, number>
 }
 
+/** Hôm nay theo giờ Việt Nam, cùng cách tính ngày với máy chủ. */
+export const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
+
 export type Added = { added: number; skipped: number }
 
 export const addedMessage = ({ added, skipped }: Added) =>
@@ -22,7 +25,7 @@ export const addedMessage = ({ added, skipped }: Added) =>
     ? translate('Không có câu nào mới, các câu này đã có thẻ.')
     : skipped === 0
       ? translate('Đã thêm {n} thẻ ôn tập.', { n: added })
-      : translate('Đã thêm {n} thẻ ôn tập, bỏ qua {skipped} câu đã có.', { n: added, skipped })
+      : translate('Đã thêm {n} thẻ ôn tập, bỏ qua {skipped} câu vì trùng hoặc đã đủ 300 thẻ.', { n: added, skipped })
 
 /** Lưu dữ liệu do trình duyệt tạo thành một file tải về. */
 export function saveText(text: string, name: string) {

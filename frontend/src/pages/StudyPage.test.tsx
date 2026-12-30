@@ -41,7 +41,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (key === 'POST /auth/refresh') return reply({ accessToken: 't' })
   if (key === 'GET /auth/me') return reply({ id: 1, email: 'a@b.c', fullName: 'An', hasAvatar: false })
   const value = replies[key]
-  return reply(typeof value === 'function' ? value() : (value ?? {}))
+  return reply((typeof value === 'function' ? await value() : value) ?? {})
 }
 
 beforeEach(() => {
@@ -101,8 +101,11 @@ describe('buổi ôn', () => {
     expect(calls.find((c) => c.key === 'GET /study/queue')!.params).toEqual({ documentId: '5' })
     expect(screen.queryByText('Đáp 1')).toBeNull()
     fireEvent.keyDown(document.body, { key: '3' }) // chưa lật thì chưa chấm được
-    fireEvent.keyDown(document.body, { key: ' ' })
-    expect(screen.getByText('Đáp 1')).toBeTruthy()
+    // bộ nghe phím gắn sau khi vẽ xong, máy chậm thì phím đầu có thể đến sớm hơn
+    await waitFor(() => {
+      fireEvent.keyDown(document.body, { key: ' ' })
+      expect(screen.getByText('Đáp 1')).toBeTruthy()
+    })
     expect(document.activeElement?.textContent).toContain('Đáp 1')
     expect(screen.getByRole('link', { name: 'Xem trang 2 trong tài liệu' }).getAttribute('href')).toBe(
       '/documents/5?page=2',
@@ -138,6 +141,35 @@ describe('buổi ôn', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Nhớ/ }).hasAttribute('disabled')).toBe(false))
   })
 
+  it('thẻ đã bị xóa ở tab khác thì bỏ qua, không kẹt lại', async () => {
+    replies['GET /study/queue'] = [card(1), card(2)]
+    failures['POST /cards/1/review'] = { status: 404, body: { code: 'NOT_FOUND', message: 'x' } }
+    open('/study?review=all')
+    await screen.findByRole('heading', { name: 'Câu 1?' })
+    press('Hiện đáp án')
+    press(/Nhớ/)
+    expect(await screen.findByRole('heading', { name: 'Câu 2?' })).toBeTruthy()
+    expect(screen.getByText('Thẻ này đã bị xóa nên được bỏ qua.')).toBeTruthy()
+    expect(screen.queryByText('Đáp 2')).toBeNull()
+  })
+
+  it('chấm Quên thẻ mà tab khác đã chấm xong thì không hỏi lại; hết lô thì focus vào thẻ mới', async () => {
+    const batches = [[card(1)], [card(3)], []]
+    replies['GET /study/queue'] = () => batches.shift()
+    replies['POST /cards/1/review'] = card(1, { reviews: 1, dueOn: '2099-01-01' })
+    open('/study?review=all')
+    await screen.findByRole('heading', { name: 'Câu 1?' })
+    press('Hiện đáp án')
+    press(/Quên/)
+    const next = await screen.findByRole('heading', { name: 'Câu 3?' })
+    await waitFor(() => expect(document.activeElement).toBe(next))
+    replies['POST /cards/3/review'] = card(3, { reviews: 1 })
+    press('Hiện đáp án')
+    press(/Nhớ/)
+    const finished = await screen.findByRole('heading', { name: 'Hết thẻ cần ôn hôm nay' })
+    await waitFor(() => expect(document.activeElement).toBe(finished))
+  })
+
   it('tham số review lạ thì về trang tổng quan', async () => {
     replies['GET /study'] = { due: 0, reviewedToday: 0, streak: 0, upcoming: [], decks: [] }
     open('/study?review=../5')
@@ -171,7 +203,7 @@ describe('thẻ trong trang tài liệu', () => {
     await waitFor(() => expect(dialog().getByRole('button', { name: 'Tạo thẻ' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(dialog().getByRole('button', { name: 'Tạo thẻ' }))
 
-    expect(await screen.findByText('Đã thêm 1 thẻ ôn tập, bỏ qua 2 câu đã có.')).toBeTruthy()
+    expect(await screen.findByText('Đã thêm 1 thẻ ôn tập, bỏ qua 2 câu vì trùng hoặc đã đủ 300 thẻ.')).toBeTruthy()
     expect(await screen.findByText('Câu 1?')).toBeTruthy()
     expect(made('POST /documents/5/cards/generate').map((c) => c.body)).toEqual([{ pageFrom: 3, pageTo: 4 }])
     expect(screen.getByRole('link', { name: 'Ôn 1 thẻ' }).getAttribute('href')).toBe('/study?review=5')
@@ -197,6 +229,36 @@ describe('thẻ trong trang tài liệu', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Tạo thẻ bằng AI' }).hasAttribute('disabled')).toBe(false),
     )
+  })
+
+  it('lưu về muộn không đóng hộp thoại mở sau', async () => {
+    replies['GET /documents/5/cards'] = [card(1), card(2)]
+    let finish = () => {}
+    replies['PUT /cards/1'] = () => new Promise((resolve) => (finish = () => resolve({})))
+    await panel()
+    press('Sửa thẻ: Câu 1?')
+    fireEvent.click(dialog().getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(made('PUT /cards/1')).toHaveLength(1))
+    fireEvent.click(dialog().getByRole('button', { name: 'Hủy' }))
+    press('Sửa thẻ: Câu 2?')
+    fireEvent.change(dialog().getByLabelText('Đáp án'), { target: { value: 'đang gõ' } })
+    finish()
+    expect(await screen.findByText('Đã lưu thẻ.')).toBeTruthy()
+    expect(dialog().getByLabelText<HTMLTextAreaElement>('Đáp án').value).toBe('đang gõ')
+  })
+
+  it('sang mục khác trong lúc tạo thẻ thì vẫn được báo lỗi', async () => {
+    replies['GET /documents/5/cards'] = []
+    let fail = () => {}
+    replies['POST /documents/5/cards/generate'] = () =>
+      new Promise((_, reject) => (fail = () => reject(new Error('mất mạng'))))
+    await panel()
+    press('Tạo thẻ bằng AI')
+    fireEvent.click(dialog().getByRole('button', { name: 'Tạo thẻ' }))
+    await waitFor(() => expect(made('POST /documents/5/cards/generate')).toHaveLength(1))
+    fireEvent.click(screen.getByRole('tab', { name: 'Tóm tắt' }))
+    fail()
+    await waitFor(() => expect(document.querySelector('.notice-error')).toBeTruthy())
   })
 
   it('sửa và xóa thẻ', async () => {

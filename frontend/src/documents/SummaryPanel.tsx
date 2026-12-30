@@ -142,6 +142,7 @@ function SummaryView({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(() => Boolean(generating.get(key)))
   const [version, setVersion] = useState(0)
+  const [adding, setAdding] = useState(false)
   const toast = useToast()
   const url = `/documents/${documentId}/summary`
 
@@ -194,6 +195,7 @@ function SummaryView({
   }
 
   async function toCards() {
+    setAdding(true)
     try {
       const { data } = await api.post<Added>(
         `/documents/${documentId}/cards/from-quiz`,
@@ -203,6 +205,7 @@ function SummaryView({
     } catch (e) {
       toast(errorMessage(e), 'error')
     }
+    setAdding(false)
   }
 
   if (loadError) {
@@ -261,7 +264,8 @@ function SummaryView({
             {style === 'QUIZ' && (
               <button
                 type="button"
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-60"
+                disabled={adding}
                 onClick={() => void toCards()}
               >
                 <GraduationCap className="size-4" aria-hidden />
