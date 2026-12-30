@@ -19,4 +19,14 @@ class ProcessingConfig {
         executor.setThreadNamePrefix("pdf-");
         return executor;
     }
+
+    /** Nhận dạng chữ mất hàng phút: một luồng riêng để PDF thường và Word của người khác không phải chờ theo. */
+    @Bean
+    ThreadPoolTaskExecutor ocrExecutor() {
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setThreadNamePrefix("ocr-");
+        return executor;
+    }
 }

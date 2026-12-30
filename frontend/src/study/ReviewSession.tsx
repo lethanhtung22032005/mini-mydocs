@@ -24,6 +24,7 @@ export function ReviewSession({ scope, onExit }: { scope: string; onExit: () => 
   const toast = useToast()
   const [queue, setQueue] = useState<Card[]>()
   const [done, setDone] = useState(0)
+  const moved = useRef(false)
   const [shown, setShown] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -49,14 +50,15 @@ export function ReviewSession({ scope, onExit }: { scope: string; onExit: () => 
   // nút vừa bấm biến mất nên đưa focus tới nội dung mới, trình đọc màn hình cũng đọc theo
   useEffect(() => {
     if (shown) answer.current?.focus()
-    else if (done > 0) question.current?.focus()
-  }, [shown, done, position])
+    else if (moved.current) question.current?.focus()
+  }, [shown, position])
 
   const grade = useCallback(
     async (value: Grade) => {
       if (!queue?.length || saving) return
       const [now, ...rest] = queue
       const next = (cards: Card[]) => {
+        moved.current = true
         setShown(false)
         if (cards.length) setQueue(cards)
         else {

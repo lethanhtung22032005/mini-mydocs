@@ -6,6 +6,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
@@ -31,6 +32,8 @@ public final class ConverterServer implements AutoCloseable {
     static final int FAILED = 1;
     /** Lớn hơn giới hạn tải lên (20 MB) một chút. */
     private static final long MAX_INPUT_BYTES = 25L * 1024 * 1024;
+    /** Hai file Word và một bản scan cùng lúc. */
+    private static final int THREADS = 3;
     private static final Logger log = LoggerFactory.getLogger(ConverterServer.class);
 
     private final ServerSocketChannel server;
@@ -44,7 +47,7 @@ public final class ConverterServer implements AutoCloseable {
     }
 
     public static void main(String[] args) throws IOException {
-        start(Path.of(args[0]), new OfficeConverter("", Duration.ofSeconds(120)), 2);
+        start(Path.of(args[0]), new OfficeConverter("", Duration.ofSeconds(120)), THREADS);
     }
 
     static ConverterServer start(Path socket, OfficeConverter converter, int threads) throws IOException {
@@ -86,6 +89,9 @@ public final class ConverterServer implements AutoCloseable {
                 Files.copy(pdf, out);
             } catch (PdfProcessingException e) {
                 fail(out, e.getFailure());
+            } catch (UncheckedIOException e) { // hết chỗ trong /tmp...: thử lại sau được
+                log.warn("Đổi file lỗi: {}", e.getCause().getClass().getName());
+                fail(out, PdfFailure.CONVERTER_UNAVAILABLE);
             } catch (RuntimeException e) {
                 log.warn("Đổi file lỗi: {}", e.getClass().getName()); // không ghi thông báo: có thể chứa nội dung
                 fail(out, PdfFailure.CORRUPT);

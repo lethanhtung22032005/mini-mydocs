@@ -17,7 +17,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -60,13 +60,14 @@ public class DocumentProcessor {
     private final EmbeddingService embeddings;
     private final TransactionTemplate transaction;
     private final TaskExecutor executor;
+    private final TaskExecutor ocrExecutor;
     private final boolean autoStart;
-    /** Tài liệu đang chờ hoặc đang chạy trong tiến trình này: không coi là kẹt. */
-    private final Set<Long> active = ConcurrentHashMap.newKeySet();
+    /** Số tác vụ đang chờ hoặc đang chạy của từng tài liệu trong tiến trình này: còn thì không coi là kẹt. */
+    private final Map<Long, Integer> active = new ConcurrentHashMap<>();
 
     DocumentProcessor(UserRepository users, DocumentRepository documents, DocumentChunkRepository chunks, StorageService storage,
             PdfTextExtractor extractor, Chunker chunker, ChunkStore store, PlatformTransactionManager transactionManager, EmbeddingService embeddings,
-            @Qualifier("processingExecutor") TaskExecutor executor,
+            @Qualifier("processingExecutor") TaskExecutor executor, @Qualifier("ocrExecutor") TaskExecutor ocrExecutor,
             @Value("${app.processing.auto-start:true}") boolean autoStart, OfficeConverter converter) {
         this.users = users;
         this.documents = documents;
@@ -81,6 +82,7 @@ public class DocumentProcessor {
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         this.executor = executor;
+        this.ocrExecutor = ocrExecutor;
         this.autoStart = autoStart;
     }
 
@@ -95,13 +97,16 @@ public class DocumentProcessor {
     }
 
     private void submit(long id, Runnable job) {
-        if (!autoStart) return;
-        active.add(id);
-        executor.execute(() -> {
+        if (autoStart) execute(executor, id, job);
+    }
+
+    private void execute(TaskExecutor pool, long id, Runnable job) {
+        active.merge(id, 1, Integer::sum);
+        pool.execute(() -> {
             try {
                 job.run();
             } finally {
-                active.remove(id);
+                active.computeIfPresent(id, (key, jobs) -> jobs == 1 ? null : jobs - 1);
             }
         });
     }
@@ -128,22 +133,31 @@ public class DocumentProcessor {
     }
 
     void processClaimed(long id) {
+        process(id, false);
+    }
+
+    /** @param ocr chạy ở luồng nhận dạng chữ, cho tài liệu đã biết là bản scan */
+    private void process(long id, boolean ocr) {
         var document = documents.findById(id).orElse(null);
         if (document == null || document.getStatus() != DocumentStatus.PROCESSING) return;
         var path = document.getStoragePath();
         var kind = FileKind.of(path).orElse(FileKind.PDF);
         try {
             if (kind.isWord()) {
-                convert(path, kind, FileKind.viewPath(path));
+                convert(pathOf(path), kind, FileKind.viewPath(path));
                 if (!documents.existsById(id)) { // bị xóa trong lúc đổi: đừng để lại bản PDF mồ côi
                     storage.delete(FileKind.viewPath(path));
                     return;
                 }
             }
             // chữ trong file Word là chữ thật, nên ngắn vẫn nhận; PDF quá ít chữ là bản scan
-            var typed = kind.isWord() ? extractor.extract(pathOf(FileKind.viewPath(path)), true) : textLayer(path);
-            var pdf = typed != null ? typed : recognize(id, path);
-            if (pdf == null) return;
+            var pdf = ocr ? recognize(id, path)
+                    : kind.isWord() ? extractor.extract(pathOf(FileKind.viewPath(path)), true)
+                    : textLayer(path);
+            if (pdf == null) {
+                if (!ocr) queueScan(id, path);
+                return;
+            }
             var pieces = chunker.split(pdf.pages());
             // gọi Gemini ngoài giao dịch; tài liệu bị xóa giữa chừng thì dừng
             var texts = pieces.stream().map(TextChunk::content).toList();
@@ -154,7 +168,7 @@ public class DocumentProcessor {
                 store.replace(current, pieces, vectors, embeddings.model());
                 current.setStatus(DocumentStatus.READY);
                 current.setPageCount(pdf.pageCount());
-                current.setOcr(typed == null);
+                current.setOcr(ocr);
             });
         } catch (AiUnavailableException e) {
             log.warn("Tài liệu {} chưa có embedding: {}", id, e.getMessage());
@@ -179,33 +193,51 @@ public class DocumentProcessor {
         }
     }
 
+    private void queueScan(long id, String path) {
+        if (!converter.canOcr()) {
+            fail(id, ProcessingError.NO_TEXT_LAYER);
+        } else if (extractor.countPages(pathOf(path)) > MAX_OCR_PAGES) {
+            fail(id, ProcessingError.OCR_TOO_MANY_PAGES);
+        } else {
+            execute(ocrExecutor, id, () -> process(id, true));
+        }
+    }
+
     /**
      * Nhận dạng chữ trong bản scan và cất bản có lớp chữ cạnh file gốc (FR-PRC-09). Trả null nếu đã ghi trạng thái lỗi
      * hoặc tài liệu bị xóa giữa chừng.
      */
     private ExtractedPdf recognize(long id, String path) {
-        ProcessingError error = null;
-        if (!converter.canOcr()) {
-            error = ProcessingError.NO_TEXT_LAYER;
-        } else if (extractor.countPages(pathOf(path)) > MAX_OCR_PAGES) {
-            error = ProcessingError.OCR_TOO_MANY_PAGES;
-        } else {
+        try {
+            var plain = extractor.withoutForm(pathOf(path));
             try {
-                convert(path, FileKind.PDF, FileKind.ocrPath(path));
-                if (!documents.existsById(id)) {
-                    storage.delete(FileKind.ocrPath(path));
-                    return null;
-                }
-                return joined(extractor.extract(pathOf(FileKind.ocrPath(path))));
-            } catch (PdfProcessingException e) {
-                if (e.getFailure() == PdfFailure.NO_TEXT_LAYER) error = ProcessingError.EMPTY_DOCUMENT;
-                // file đọc được bằng PDFBox rồi, nên lỗi ở đây là lỗi nhận dạng chứ không phải file hỏng
-                else if (e.getFailure() == PdfFailure.TOO_MUCH_TEXT) throw e;
-                else error = ProcessingError.OCR_UNAVAILABLE;
+                convert(plain == null ? pathOf(path) : plain, FileKind.PDF, FileKind.ocrPath(path));
+            } finally {
+                if (plain != null) deleteQuietly(plain);
             }
+            if (!documents.existsById(id)) {
+                storage.delete(FileKind.ocrPath(path));
+                return null;
+            }
+            return joined(extractor.extract(pathOf(FileKind.ocrPath(path))));
+        } catch (PdfProcessingException e) {
+            fail(id, switch (e.getFailure()) {
+                case NO_TEXT_LAYER -> ProcessingError.EMPTY_DOCUMENT;
+                case CONVERTER_UNAVAILABLE -> ProcessingError.OCR_UNAVAILABLE;
+                case TOO_MUCH_TEXT -> ProcessingError.TOO_MUCH_TEXT;
+                // PDFBox đã đọc được file này, nên đây là lỗi nhận dạng chứ không phải file hỏng
+                default -> ProcessingError.OCR_FAILED;
+            });
+            return null;
         }
-        fail(id, error);
-        return null;
+    }
+
+    private static void deleteQuietly(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            log.warn("Không xóa được file tạm");
+        }
     }
 
     /** Bộ nhận dạng chèn khoảng trắng giữa các chữ Nhật, Hán; để vậy thì tìm theo từ khóa không khớp. */
@@ -223,8 +255,8 @@ public class DocumentProcessor {
     }
 
     /** Nhờ bộ chuyển đổi tạo bản PDF và cất cạnh file gốc (xử lý lại thì ghi đè). */
-    private void convert(String path, FileKind kind, String target) {
-        var pdf = converter.toPdf(pathOf(path), kind);
+    private void convert(Path source, FileKind kind, String target) {
+        var pdf = converter.toPdf(source, kind);
         try {
             try (var in = Files.newInputStream(pdf)) {
                 storage.write(target, in);
@@ -287,7 +319,7 @@ public class DocumentProcessor {
     void failStale() {
         var before = Instant.now().minus(STALE_MINUTES, ChronoUnit.MINUTES);
         documents.findStaleProcessing(before).stream()
-                .filter(id -> !active.contains(id))
+                .filter(id -> !active.containsKey(id))
                 .forEach(id -> fail(id, ProcessingError.INTERRUPTED));
     }
 }

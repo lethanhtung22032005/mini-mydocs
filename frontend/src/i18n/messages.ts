@@ -809,8 +809,8 @@ export const MESSAGES = {
   ],
   'Đã thêm {n} thẻ ôn tập.': ['Added {n} {n|flashcard|flashcards}.', '暗記カードを{n}枚追加しました。'],
   'Đã thêm {n} thẻ ôn tập, bỏ qua {skipped} câu vì trùng hoặc đã đủ 300 thẻ.': [
-    'Added {n} {n|flashcard|flashcards}, skipped {skipped} existing.',
-    '暗記カードを{n}枚追加しました（既存の{skipped}件は省略）。',
+    'Added {n} {n|flashcard|flashcards}, skipped {skipped} (duplicates, or the 300-card limit was reached).',
+    '暗記カードを{n}枚追加しました（{skipped}件は重複または上限300枚のため省略）。',
   ],
   'AI đang đặt câu hỏi, tài liệu dài có thể mất vài phút…': [
     'AI is writing questions. Long documents can take a few minutes…',
@@ -897,6 +897,10 @@ export const MESSAGES = {
   ],
   'Tải bản có chữ': ['Download searchable PDF', 'テキスト付きPDFをダウンロード'],
   'có chữ': ['searchable', 'テキスト付き'],
+  'Không nhận dạng được chữ trong bản scan này. Hãy quét lại với độ phân giải 300 dpi rồi tải lên.': [
+    'The text in this scan couldn’t be recognised. Scan it again at 300 dpi and upload it.',
+    'このスキャンの文字を認識できませんでした。300 dpiでスキャンし直して、アップロードしてください。',
+  ],
   'Bản scan dài quá 50 trang nên chưa nhận dạng chữ được. Hãy tách file rồi tải lại.': [
     'This scan has more than 50 pages, so its text can’t be recognised. Split the file and upload it again.',
     'スキャンが50ページを超えているため、文字認識できません。ファイルを分割して、もう一度アップロードしてください。',

@@ -250,6 +250,11 @@ class WordDocumentApiTest extends MySqlTest {
         assertThat(awaitDone(down)).isEqualTo("FAILED");
         assertThat(row(down)).containsEntry("error_code", "OCR_UNAVAILABLE");
         assertThat(file(down, false).getContentAsByteArray()).isEqualTo(scan);
+
+        doThrow(new PdfProcessingException(PdfFailure.CORRUPT)).when(converter).toPdf(any(), any());
+        long refused = uploaded("xau.pdf", blankPdf(3));
+        assertThat(awaitDone(refused)).isEqualTo("FAILED");
+        assertThat(row(refused)).containsEntry("error_code", "OCR_FAILED");
     }
 
     @Test
@@ -257,6 +262,41 @@ class WordDocumentApiTest extends MySqlTest {
         var pdf = new ExtractedPdf(1, List.of(new PageText(1, "1. 賃貸 借 契約 の 期間は 二 年 、 Mini MyDocs の\n契約 thuê nhà")));
         assertThat(DocumentProcessor.joined(pdf).pages().getFirst().text())
                 .isEqualTo("1. 賃貸借契約の期間は二年、 Mini MyDocs の\n契約 thuê nhà");
+    }
+
+    @Test
+    void banScanDangNhanDangKhongChanTaiLieuKhacVaDuocGoBieuMau() throws Exception {
+        when(converter.canOcr()).thenReturn(true);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var hasForm = new java.util.concurrent.ConcurrentLinkedQueue<Boolean>();
+        doAnswer(call -> {
+            try (var sent = org.apache.pdfbox.Loader.loadPDF(((Path) call.getArgument(0)).toFile())) {
+                hasForm.add(sent.getDocumentCatalog().getAcroForm(null) != null);
+            }
+            release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            return Files.write(Files.createTempFile("gia-", ".pdf"), pdf("Ngan thoi"));
+        }).when(converter).toPdf(any(), org.mockito.ArgumentMatchers.eq(com.minimydocs.document.FileKind.PDF));
+        var scans = List.of(uploaded("ky-so.pdf", signedScan()), uploaded("2.pdf", blankPdf(1)),
+                uploaded("3.pdf", blankPdf(2)));
+        try {
+            assertThat(awaitDone(uploaded("thuong.pdf", pdf("Hop dong thue nha co thoi han hai nam ke tu ngay ky, "
+                    + "tien coc bang hai thang tien thue.")))).isEqualTo("READY");
+        } finally {
+            release.countDown();
+        }
+        for (var id : scans) assertThat(awaitDone(id)).isEqualTo("READY");
+        assertThat(hasForm).containsExactly(false, false, false);
+    }
+
+    private static byte[] signedScan() throws Exception {
+        try (var document = new PDDocument(); var out = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            var form = new org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm(document);
+            document.getDocumentCatalog().setAcroForm(form);
+            form.getFields().add(new org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField(form));
+            document.save(out);
+            return out.toByteArray();
+        }
     }
 
     @Test

@@ -5,6 +5,7 @@ enum ProcessingError {
     NO_TEXT_LAYER("PDF này là bản scan (không có lớp chữ), hiện chưa được hỗ trợ."),
     OCR_TOO_MANY_PAGES("Bản scan dài quá 50 trang nên chưa nhận dạng chữ được. Hãy tách file rồi tải lại."),
     OCR_UNAVAILABLE("Máy chủ chưa nhận dạng được chữ trong bản scan. Hãy bấm “Xử lý lại” sau."),
+    OCR_FAILED("Không nhận dạng được chữ trong bản scan này. Hãy quét lại với độ phân giải 300 dpi rồi tải lên."),
     ENCRYPTED("File được bảo vệ bằng mật khẩu. Hãy bỏ mật khẩu rồi tải lại."),
     CORRUPTED("File bị hỏng nên không đọc được. Hãy kiểm tra file rồi tải lại."),
     EMPTY_DOCUMENT("Tài liệu không có chữ để đọc."),

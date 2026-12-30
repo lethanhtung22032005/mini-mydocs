@@ -318,6 +318,15 @@ describe('Chi tiết tài liệu', () => {
     expect(chats()).toBe(1)
   })
 
+  it('bản scan nhận dạng xong thì trình xem tải lại bản có chữ', async () => {
+    doc = { ...doc, status: 'PROCESSING', ocr: false }
+    await open()
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /documents/3/file').length).toBe(1))
+    doc = { ...doc, status: 'READY', ocr: true }
+    await screen.findByRole('button', { name: 'Tải bản có chữ' }, { timeout: 8000 })
+    await waitFor(() => expect(calls.filter((c) => c.key === 'GET /documents/3/file').length).toBe(2))
+  })
+
   it('file Word đang chuyển đổi thì chưa gọi trình xem', async () => {
     doc = { ...doc, originalName: 'Hợp đồng.docx', status: 'PROCESSING' }
     open()

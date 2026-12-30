@@ -33,7 +33,7 @@ services:
       OFFICE_SOCKET: /run/converter/office.sock
     volumes:
       - pdf-storage:/data/storage
-      - converter-socket:/run/converter
+      - converter-run:/run/converter
     depends_on:
       converter:
         condition: service_started
@@ -49,7 +49,7 @@ services:
     read_only: true
     tmpfs: ["/tmp:size=600m,mode=1777"]
     volumes:
-      - converter-socket:/run/converter
+      - converter-run:/run/converter
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     deploy:
@@ -68,7 +68,7 @@ services:
 
 volumes:
   # tmpfs nhỏ: chỉ chứa socket, tiến trình bị chiếm quyền cũng không ghi đầy được đĩa máy chủ
-  converter-socket:
+  converter-run:
     driver_opts: { type: tmpfs, device: tmpfs, o: "size=1m,uid=10001,mode=0700" }
   mysql-data:
   pdf-storage:

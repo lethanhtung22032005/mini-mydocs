@@ -36,7 +36,7 @@ Thấy một lần: A đăng xuất, bấm quay lại, rồi B đăng nhập tr�
 
 | Phần | Kết quả |
 |---|---|
-| Test backend (MySQL thật qua Testcontainers, LibreOffice thật) | 476/476, không bỏ qua test nào |
+| Test backend (MySQL thật qua Testcontainers, LibreOffice thật) | 513/513, không bỏ qua test nào |
 | Test frontend, lint, build | 207/207, sạch |
 | Postman trên máy chủ thật | 57 request, 59 kiểm tra, 0 lỗi (30/12/2026, có thẻ ôn tập) |
 | Checklist E2E trên Chromium: 14 luồng, gồm hai tài khoản, tag, yêu thích | Đạt |

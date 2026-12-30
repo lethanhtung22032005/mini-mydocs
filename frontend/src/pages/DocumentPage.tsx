@@ -156,7 +156,7 @@ function Detail({ id }: { id: number }) {
           {isWord(doc) && (doc.status === 'UPLOADED' || doc.status === 'PROCESSING') ? (
             <Loading label={t('Đang chuyển file Word sang PDF để xem…')} />
           ) : (
-            <PdfViewer documentId={id} page={page} onPage={goTo} highlight={source} />
+            <PdfViewer key={String(doc.ocr)} documentId={id} page={page} onPage={goTo} highlight={source} />
           )}
         </div>
         <aside className="space-y-4">

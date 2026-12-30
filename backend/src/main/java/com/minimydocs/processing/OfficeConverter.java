@@ -62,12 +62,13 @@ public class OfficeConverter {
             "COMSPEC", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA");
     /** Bản scan chậm hơn file Word nhiều: khoảng 1–5 giây mỗi trang. */
     private static final Duration OCR_TIMEOUT = Duration.ofMinutes(10);
-    /** Trang quét khổ lớn bất thường thì bỏ, kẻo giải nén ảnh làm cạn RAM. */
-    private static final String OCR_MAX_MEGAPIXELS = "100";
+    /** OCRmyPDF chỉ từ chối ảnh lớn gấp đôi số này: 40 MP đủ cho A4 600 dpi mà không làm đầy /tmp và RAM. */
+    private static final String OCR_MAX_MEGAPIXELS = "20";
     /** Mặc định của OCRmyPDF (14) bỏ sót trang ngược chỉ có vài dòng; trang thật đo được 8–12. */
     private static final String ROTATE_CONFIDENCE = "5";
     /** Nhận dạng chữ tốn RAM: mỗi lúc một file, file Word vẫn đổi được song song. */
     private static final Object OCR_TURN = new Object();
+    private static final int KILLED = 128 + 9;
     private static final byte[] OLE_MAGIC = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
     private static final List<Path> USUAL_PLACES = List.of(
             Path.of("C:/Program Files/LibreOffice/program/soffice.com"), Path.of("/usr/bin/soffice"));
@@ -106,7 +107,7 @@ public class OfficeConverter {
             @Value("${app.office.timeout:120s}") Duration timeout,
             @Value("${app.office.socket:}") String socket) {
         // đầu kia tự dừng sau thời hạn riêng; chờ thêm cho việc truyền file và lượt đang xếp hàng
-        this(path, timeout, socket, OCR_TIMEOUT.multipliedBy(2).plusSeconds(30));
+        this(path, timeout, socket, timeout.multipliedBy(2).plusSeconds(30));
     }
 
     OfficeConverter(String path, Duration timeout) {
@@ -174,8 +175,9 @@ public class OfficeConverter {
             boolean done = false;
             try (var channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
                 // đọc từ SocketChannel không có thời hạn: hết giờ thì đóng kênh, lệnh đang chờ sẽ ném lỗi
+                var limit = kind == FileKind.PDF ? remoteTimeout.plus(OCR_TIMEOUT.multipliedBy(2)) : remoteTimeout;
                 var deadline = CompletableFuture.runAsync(() -> closeQuietly(channel),
-                        CompletableFuture.delayedExecutor(remoteTimeout.toMillis(), TimeUnit.MILLISECONDS));
+                        CompletableFuture.delayedExecutor(limit.toMillis(), TimeUnit.MILLISECONDS));
                 try {
                     exchange(channel, source, kind, result);
                     done = true;
@@ -265,6 +267,8 @@ public class OfficeConverter {
                 log.warn("Đổi file quá {} giây, đã dừng", timeout.toSeconds());
                 throw new PdfProcessingException(PdfFailure.CORRUPT);
             }
+            // bị hệ điều hành dừng vì hết RAM: không phải lỗi của file
+            if (process.exitValue() == KILLED) throw new PdfProcessingException(PdfFailure.CONVERTER_UNAVAILABLE);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PdfProcessingException(PdfFailure.CORRUPT);

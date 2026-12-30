@@ -1,6 +1,7 @@
 package com.minimydocs.processing;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import org.apache.pdfbox.Loader;
@@ -36,6 +37,28 @@ public class PdfTextExtractor {
     int countPages(Path file) {
         try (var document = Loader.loadPDF(file.toFile(), "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
             return document.getNumberOfPages();
+        } catch (IOException | RuntimeException e) {
+            throw new PdfProcessingException(PdfFailure.CORRUPT);
+        }
+    }
+
+    /**
+     * Bản tạm đã gộp ô biểu mẫu, chữ ký số vào trang, vì OCRmyPDF từ chối PDF còn biểu mẫu. Trả null nếu file không có
+     * biểu mẫu; người gọi xóa file tạm.
+     */
+    Path withoutForm(Path file) {
+        try (var document = Loader.loadPDF(file.toFile(), "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
+            var form = document.getDocumentCatalog().getAcroForm(null);
+            if (form == null) return null;
+            try {
+                form.flatten();
+            } catch (IOException | RuntimeException e) {
+                // ô hỏng thì thôi: mất hình của ô còn hơn không đọc được cả tài liệu
+            }
+            document.getDocumentCatalog().setAcroForm(null);
+            var result = Files.createTempFile("mydocs-", ".pdf");
+            document.save(result.toFile());
+            return result;
         } catch (IOException | RuntimeException e) {
             throw new PdfProcessingException(PdfFailure.CORRUPT);
         }
