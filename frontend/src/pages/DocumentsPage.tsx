@@ -78,13 +78,19 @@ export function DocumentsPage() {
 
   const [text, setText] = useState(q)
   const [seenQ, setSeenQ] = useState(q)
+  const [sentQ, setSentQ] = useState<string | null>(null)
   if (q !== seenQ) {
     setSeenQ(q) // URL đổi từ bên ngoài (bấm menu, nút quay lại) thì ô tìm kiếm đổi theo
-    setText(q)
+    // URL đổi do chính ô này gửi thì thôi: người dùng có thể đã gõ tiếp
+    if (q !== sentQ) setText(q)
+    setSentQ(null)
   }
   useEffect(() => {
     if (text === q) return
-    const timer = setTimeout(() => update({ q: text }), SEARCH_DELAY)
+    const timer = setTimeout(() => {
+      setSentQ(text)
+      update({ q: text })
+    }, SEARCH_DELAY)
     return () => clearTimeout(timer)
   }, [text, q, update])
 

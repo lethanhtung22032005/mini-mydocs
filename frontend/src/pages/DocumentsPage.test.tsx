@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import App from '../App'
 
@@ -167,6 +167,22 @@ describe('Tài liệu của tôi', () => {
     fireEvent.change(screen.getByLabelText('Tìm theo tiêu đề'), { target: { value: 'x' } })
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa bộ lọc' }))
     await waitFor(() => expect(listParams()).toEqual({ page: 0, size: 12, sort: 'createdAt,desc' }))
+  })
+
+  it('gõ tiếp đúng lúc URL vừa đổi thì không mất chữ', async () => {
+    await open()
+    await row('Hợp đồng')
+    const box = screen.getByLabelText<HTMLInputElement>('Tìm theo tiêu đề')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      fireEvent.change(box, { target: { value: 'ab' } })
+      vi.runOnlyPendingTimers() // hết thời gian chờ: URL đang đổi thành "ab" nhưng chưa vẽ lại
+      fireEvent.change(box, { target: { value: 'abc' } })
+    } finally {
+      vi.useRealTimers()
+    }
+    await waitFor(() => expect(calls.some((c) => (c.params as { q?: string })?.q === 'ab')).toBe(true))
+    expect(box.value).toBe('abc')
   })
 
   it('bấm tag trên dòng thì lọc theo tag đó', async () => {
