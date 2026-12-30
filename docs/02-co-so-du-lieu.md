@@ -23,6 +23,9 @@ erDiagram
     documents |o--o| wiki_pages : described
     users ||--o{ ai_usage_logs : generates
     users ||--o{ ai_daily_usage : counts
+    users ||--o{ flashcards : owns
+    documents ||--o{ flashcards : asked
+    users ||--o{ study_days : counts
 ```
 
 Collation `utf8mb4_0900_as_ci`: không phân biệt hoa thường, có phân biệt dấu.
@@ -183,3 +186,8 @@ File: `storage/{userId}/wiki/{slug}.md`, ghi lại sau mỗi lần cập nhật 
 - `document_tags`: khóa chính (`document_id`, `tag_id`), CASCADE cả hai phía; ứng dụng giới hạn 10 tag mỗi tài liệu.
 - Tag tự sinh khi gắn; tag không còn tài liệu nào dùng thì ứng dụng xóa.
 - `documents.favorite` BOOLEAN, mặc định FALSE.
+
+## flashcards, study_days (V10, FR-STU)
+- `flashcards`: `user_id`, `document_id` (CASCADE cả hai), `question` VARCHAR(500), `answer` VARCHAR(2000), `page_number` NULL, `ease` (phần trăm, 130–350), `interval_days`, `reviews`, `due_on` DATE. `reviews` cũng là số phiên bản: gửi trùng một lượt chấm thì chỉ tính một lần.
+- `study_days`: khóa chính (`user_id`, `study_date`), `reviews`. Tách riêng để chuỗi ngày học không mất khi xóa thẻ hay tài liệu.
+- `due_on`, `study_date` là ngày theo giờ Việt Nam (BR-10).

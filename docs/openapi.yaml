@@ -511,6 +511,106 @@ paths:
         "401": { description: UNAUTHORIZED }
         "404": { description: Chưa có trang nào }
 
+  /study:
+    get:
+      tags: [Study]
+      summary: Số thẻ đến hạn, chuỗi ngày, lịch 7 ngày và từng tài liệu (FR-STU-06)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/StudyOverview" } } } }
+        "401": { description: UNAUTHORIZED }
+  /study/queue:
+    get:
+      tags: [Study]
+      summary: Tối đa 30 thẻ đến hạn, quá hạn lâu nhất trước
+      parameters:
+        - { name: documentId, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Card" } } } } }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+  /documents/{id}/cards:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Study]
+      summary: Mọi thẻ của tài liệu, mới nhất trước
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Card" } } } } }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+    post:
+      tags: [Study]
+      summary: Tự thêm một thẻ
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CardInput" } } } }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Card" } } } }
+        "400": { description: VALIDATION_ERROR }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+        "422": { description: "CARD_LIMIT_REACHED: tối đa 300 thẻ mỗi tài liệu" }
+  /documents/{id}/cards/generate:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Study]
+      summary: Gemini đặt tối đa 10 câu mới, tính một lượt tóm tắt (FR-STU-01)
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/PageRange" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CardsAdded" } } } }
+        "400": { description: "VALIDATION_ERROR: khoảng trang sai" }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+        "409": { description: DOCUMENT_NOT_READY }
+        "422": { description: CARD_LIMIT_REACHED }
+        "429": { description: "AI_QUOTA_EXCEEDED: details có limit và resetAt" }
+        "503": { description: AI_UNAVAILABLE }
+  /documents/{id}/cards/from-quiz:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Study]
+      summary: Làm thẻ từ bản "Câu hỏi ôn tập" đã lưu, không gọi Gemini (FR-STU-02)
+      requestBody: { required: false, content: { application/json: { schema: { $ref: "#/components/schemas/PageRange" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CardsAdded" } } } }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "SUMMARY_NOT_FOUND hoặc NOT_FOUND" }
+  /cards/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    put:
+      tags: [Study]
+      summary: Sửa nội dung thẻ, giữ nguyên lịch ôn
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CardInput" } } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Card" } } } }
+        "400": { description: VALIDATION_ERROR }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+    delete:
+      tags: [Study]
+      responses:
+        "204": { description: Đã xóa }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+  /cards/{id}/review:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Study]
+      summary: Chấm một lượt ôn (FR-STU-05)
+      description: reviews là số lần đã chấm mà người dùng đang thấy; khác hiện tại thì trả thẻ hiện tại, không chấm chồng.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grade, reviews]
+              properties:
+                grade: { type: string, enum: [AGAIN, HARD, GOOD, EASY] }
+                reviews: { type: integer }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Card" } } } }
+        "400": { description: "VALIDATION_ERROR hoặc BAD_REQUEST" }
+        "401": { description: UNAUTHORIZED }
+        "404": { description: "NOT_FOUND (kể cả của người khác)" }
+
   /dashboard:
     get:
       tags: [Dashboard]
@@ -598,6 +698,49 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Card:
+      type: object
+      properties:
+        id: { type: integer }
+        documentId: { type: integer }
+        documentTitle: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        page: { type: integer, nullable: true }
+        dueOn: { type: string, format: date, description: Theo giờ Việt Nam }
+        reviews: { type: integer }
+        next:
+          type: object
+          description: Số ngày tới lần ôn sau ứng với từng mức chấm
+          properties: { AGAIN: { type: integer }, HARD: { type: integer }, GOOD: { type: integer }, EASY: { type: integer } }
+    CardInput:
+      type: object
+      required: [question, answer]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 500 }
+        answer: { type: string, minLength: 1, maxLength: 2000 }
+        page: { type: integer, minimum: 1, nullable: true }
+    PageRange:
+      type: object
+      description: Thiếu cả hai là cả tài liệu
+      properties: { pageFrom: { type: integer, minimum: 1 }, pageTo: { type: integer, minimum: 1 } }
+    CardsAdded:
+      type: object
+      properties: { added: { type: integer }, skipped: { type: integer, description: Câu đã có thẻ hoặc hết chỗ } }
+    StudyOverview:
+      type: object
+      properties:
+        due: { type: integer }
+        reviewedToday: { type: integer }
+        streak: { type: integer }
+        upcoming:
+          type: array
+          items: { type: object, properties: { date: { type: string, format: date }, count: { type: integer } } }
+        decks:
+          type: array
+          items:
+            type: object
+            properties: { documentId: { type: integer }, title: { type: string }, total: { type: integer }, due: { type: integer } }
     WikiStatus:
       type: object
       properties:

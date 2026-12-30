@@ -19,6 +19,7 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 - **Hỏi đáp có nguồn** trên một tài liệu, nhiều tài liệu, một danh mục hoặc cả thư viện. Chữ hiện dần, dừng được giữa chừng,
   lưu nhiều phiên. Không tìm thấy thông tin thì nói thẳng, không đoán.
 - **Tóm tắt** bốn kiểu, cả tài liệu hoặc một khoảng trang, xuất Markdown và PDF.
+- **Ôn tập bằng thẻ ghi nhớ:** AI đặt câu hỏi từ tài liệu, có trang nguồn; lịch lặp lại ngắt quãng, xuất cho Anki.
 - **Tìm theo ý nghĩa** trên toàn thư viện, kết hợp từ khóa.
 - **Wiki** tự viết từ tài liệu, có liên kết về trang gốc, xuất `.zip`.
 - **Quản lý tài liệu:** tải lên nhiều file PDF, `.docx`, `.doc`; danh mục, tag, yêu thích; trình xem PDF ngay trong trang.
@@ -43,7 +44,8 @@ Vài điểm kỹ thuật, giải thích đầy đủ ở [Quyết định kỹ 
 - **Số trang không do model viết ra.** Mỗi đoạn văn nằm gọn trong một trang; model chỉ trả số thứ tự nguồn, còn số trang và
   đoạn trích đọc từ CSDL.
 - **Không đủ liên quan thì không gọi model.** Câu ngoài tài liệu bị chặn ngay ở bước truy xuất.
-- **File Word được coi là không đáng tin.** Bộ chuyển đổi chặn đọc file máy chủ và gọi mạng, có test tấn công đi kèm.
+- **File Word được coi là không đáng tin.** LibreOffice chạy ở container riêng không có mạng, không thấy
+  file hay khóa bí mật; có test tấn công đi kèm.
 - **Thao tác song song được thử thật** trên MySQL: hạn mức, trùng tên, xóa trong lúc đang xử lý.
 
 ### Kết quả đánh giá

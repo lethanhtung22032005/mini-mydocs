@@ -116,3 +116,8 @@ nhất được cộng `app.rag.keyword-weight` (0,05), đoạn khác theo tỉ 
 
 Vẫn trong NFR-PERF-03 (≤ 300 ms với tài liệu 300 trang) nhưng không còn dư nhiều: ước tính vượt mốc ở khoảng
 12.000–15.000 đoạn, tính cả đoạn đã xóa. Tới mức đó thì đặt trọng số 0 để tắt, hoặc đổi sang chấm từ khóa trong Java trên khoảng 50 đoạn cosine cao nhất (đọc 50 đoạn mất khoảng 4 ms).
+
+## Thẻ ôn tập (T104)
+Dùng lại bộ sinh "Câu hỏi ôn tập" của tóm tắt, tính vào hạn mức tóm tắt. Lời gọi kèm tối đa 100 câu đã có trong khối `<cau_da_co>` để model hỏi nội dung khác; máy chủ vẫn bỏ câu trùng từng chữ. Số trang do model trả chỉ được nhận khi nằm trong các trang đã gửi.
+
+Lịch ôn (`study/Schedule`) rút gọn từ SM-2. Thẻ mới: Quên 0, Khó 1, Nhớ 2, Dễ 4 ngày; sau đó khoảng cách nhân với hệ số giãn (ban đầu 2,5; giảm khi quên hoặc khó, tăng khi dễ), tối đa 365 ngày.

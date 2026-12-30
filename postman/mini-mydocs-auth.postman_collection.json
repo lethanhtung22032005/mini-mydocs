@@ -2067,6 +2067,364 @@
           }
         }
       ]
+    },
+    {
+      "name": "50. Tự thêm thẻ ôn tập",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "cards"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"Mẫu này nói về gì?\", \"answer\": \"Tài liệu mẫu\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 có thẻ mới\", function () { pm.response.to.have.status(201); const d = pm.response.json(); pm.expect(d.next).to.eql({AGAIN: 0, HARD: 1, GOOD: 2, EASY: 4}); pm.collectionVariables.set('cardId', d.id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "51. Thẻ thiếu đáp án",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "documents",
+            "{{documentId}}",
+            "cards"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"Hỏi?\", \"answer\": \" \"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 VALIDATION_ERROR\", function () { pm.response.to.have.status(400); pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "52. Thẻ đến hạn",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/study/queue?documentId={{documentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "study",
+            "queue"
+          ],
+          "query": [
+            {
+              "key": "documentId",
+              "value": "{{documentId}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 có thẻ vừa thêm\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().map(c => String(c.id))).to.include(String(pm.collectionVariables.get('cardId'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "53. Chấm thẻ",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cards/{{cardId}}/review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cards",
+            "{{cardId}}",
+            "review"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grade\": \"GOOD\", \"reviews\": 0}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 đã chấm 1 lần\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().reviews).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "54. Chấm trùng không tính hai lần",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cards/{{cardId}}/review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cards",
+            "{{cardId}}",
+            "review"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grade\": \"GOOD\", \"reviews\": 0}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 vẫn 1 lần\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().reviews).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "55. Tổng quan ôn tập",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/study",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "study"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 có chuỗi ngày và lịch 7 ngày\", function () { pm.response.to.have.status(200); const d = pm.response.json(); pm.expect(d.streak).to.be.at.least(1); pm.expect(d.upcoming.length).to.eql(7); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "56. Sửa thẻ",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cards/{{cardId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cards",
+            "{{cardId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"question\": \"Đã sửa?\", \"answer\": \"Rồi\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 giữ lịch ôn\", function () { pm.response.to.have.status(200); const d = pm.response.json(); pm.expect(d.question).to.eql('Đã sửa?'); pm.expect(d.reviews).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "57. Xóa thẻ",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/cards/{{cardId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "cards",
+            "{{cardId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"204\", function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [

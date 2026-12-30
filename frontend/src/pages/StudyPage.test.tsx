@@ -83,7 +83,7 @@ describe('trang Ôn tập', () => {
     open('/study')
     expect(await screen.findByRole('heading', { name: '3 thẻ cần ôn hôm nay' })).toBeTruthy()
     expect(screen.getByText('4 ngày liên tiếp')).toBeTruthy()
-    expect(screen.getByText('Th 4')).toBeTruthy()
+    expect(screen.getByText(/^Th.* 4$/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Bắt đầu ôn' }).getAttribute('href')).toBe('/study?review=all')
     expect(screen.getByRole('link', { name: 'Ôn 3 thẻ' }).getAttribute('href')).toBe('/study?review=5')
     expect(within(screen.getByText('Giáo trình').closest('li')!).getByText('Đã ôn xong')).toBeTruthy()
