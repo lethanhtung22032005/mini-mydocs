@@ -1,19 +1,9 @@
-import {
-  BookOpen,
-  BookOpenText,
-  FileText,
-  Folder,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageSquare,
-  Settings,
-  X,
-} from 'lucide-react'
+import { BookOpenText, FileText, Folder, LayoutDashboard, LogOut, Menu, MessageSquare, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/context'
-import { Avatar } from './Avatar'
+import { LogoLink } from './Logo'
+import { UserMenu } from './UserMenu'
 import { LanguageSwitch } from '../i18n/LanguageSwitch'
 import { ThemeSwitch } from '../theme/ThemeSwitch'
 import { useTitle } from './useTitle'
@@ -55,7 +45,6 @@ export function Layout() {
     return () => window.removeEventListener('keydown', close)
   }, [open])
 
-  const name = session.status === 'signedIn' ? session.user.fullName : ''
   return (
     <UploadProvider>
       <div className="min-h-screen lg:flex">
@@ -64,9 +53,9 @@ export function Layout() {
           aria-label={t('Menu chính')}
           className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-20 w-64 flex-col border-r border-slate-200 bg-surface p-3 lg:sticky lg:top-0 lg:flex lg:h-screen`}
         >
-          <p className="flex items-center gap-3 p-3 pl-12 text-xl font-bold text-link lg:pl-3">
-            <BookOpen aria-hidden /> Mini MyDocs
-          </p>
+          <div className="p-2 pl-12 lg:pl-2">
+            <LogoLink className="h-7" onClick={() => setOpen(false)} />
+          </div>
           <ul className="mt-2 flex-1 space-y-1">
             {NAV.map(({ to, label, icon: Icon, tone }) => (
               <li key={to}>
@@ -111,13 +100,13 @@ export function Layout() {
             >
               {open ? <X /> : <Menu />}
             </button>
+            <span className="lg:hidden">
+              <LogoLink shape="mark" />
+            </span>
             <HeaderSearch />
             <LanguageSwitch className="hidden lg:flex" />
             <ThemeSwitch className="hidden lg:flex" />
-            <p className="flex min-w-0 shrink-0 items-center gap-3 font-medium">
-              <span className="hidden max-w-48 truncate sm:block">{name}</span>
-              {session.status === 'signedIn' && <Avatar user={session.user} />}
-            </p>
+            {session.status === 'signedIn' && <UserMenu user={session.user} onSignOut={signOut} />}
           </header>
           <main className="p-4 lg:p-8">
             {logoutFailed && (

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -275,5 +275,96 @@ describe('hoàn thiện trải nghiệm', () => {
     press('Mở menu')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.getByRole('button', { name: 'Mở menu' }).getAttribute('aria-expanded')).toBe('false')
+  })
+})
+
+describe('logo và menu người dùng', () => {
+  const HOME = 'Mini MyDocs – trang chủ'
+  const ACCOUNT = 'Tài khoản: Nguyễn Văn An'
+  const clickLogo = () => fireEvent.click(screen.getAllByRole('link', { name: HOME })[0])
+  const account = () => screen.getByRole('button', { name: ACCOUNT })
+
+  it('đang đăng nhập: bấm logo về Dashboard', async () => {
+    session = true
+    open('/categories')
+    await heading('Danh mục')
+    clickLogo()
+    await heading('Dashboard')
+    // Đăng xuất ngay sau đó vẫn về trang đăng nhập (US-02.5), không phải trang giới thiệu
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+  })
+
+  it('chưa đăng nhập: bấm logo ở trang đăng nhập về trang giới thiệu, kể cả khi vừa đăng xuất', async () => {
+    session = true
+    open('/categories')
+    await heading('Danh mục')
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+    clickLogo()
+    await heading(INTRO)
+  })
+
+  it('menu người dùng có các mục cài đặt và nút đăng xuất', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(account())
+    const menu = within(screen.getByRole('navigation', { name: 'Tài khoản' }))
+    expect(menu.getByText('an@mail.com')).toBeTruthy()
+    expect(menu.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Hồ sơ', '/settings#profile'],
+      ['Dung lượng và lượt AI', '/settings#usage'],
+      ['Đổi mật khẩu', '/settings#password'],
+    ])
+    fireEvent.click(menu.getByRole('button', { name: 'Đăng xuất' }))
+    await heading('Đăng nhập')
+    expect(calls).toContain('POST /auth/logout')
+  })
+
+  it('chọn một mục thì đóng menu và đưa focus tới đúng phần', async () => {
+    session = true
+    overrides['GET /profile'] = {
+      status: 200,
+      data: { email: user.email, fullName: user.fullName, aiLanguage: 'vi', usedBytes: 0, quotaBytes: 1 },
+    }
+    open('/')
+    await heading('Dashboard')
+    for (const [name, id] of [
+      ['Đổi mật khẩu', 'password'],
+      ['Hồ sơ', 'profile'],
+    ]) {
+      fireEvent.click(account())
+      fireEvent.click(screen.getByRole('link', { name }))
+      expect(account().getAttribute('aria-expanded')).toBe('false')
+      await waitFor(() => expect(document.activeElement?.id).toBe(id))
+    }
+  })
+
+  it('đóng bằng Escape (trả focus về nút) hoặc khi bấm ra ngoài', async () => {
+    session = true
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(account())
+    fireEvent.click(account())
+    fireEvent.pointerDown(document.body)
+    expect(account().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('đăng xuất từ menu không thành công thì đóng menu và báo lỗi', async () => {
+    session = true
+    overrides['POST /auth/logout'] = { status: 503 }
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Tài khoản' })).getByRole('button', { name: 'Đăng xuất' }),
+    )
+    expect((await screen.findByText(/Chưa đăng xuất được/)).getAttribute('role')).toBe('alert')
+    expect(account().getAttribute('aria-expanded')).toBe('false')
   })
 })

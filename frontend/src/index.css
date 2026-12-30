@@ -10,6 +10,13 @@
   --color-hero: light-dark(#3b32c4, #1d1a63);
   --color-desk: light-dark(#c9d0ff, #2c3377);
 
+  /* Logo: hai chế độ đảo màu nhau */
+  --color-logo: light-dark(#4f46e5, #fbbf24);
+  --color-logo-soft: light-dark(#a5b4fc, #fef3c7);
+  --color-logo-mark: light-dark(#fbbf24, #4f46e5);
+  --color-logo-line: light-dark(#fbbf24, #818cf8);
+  --color-logo-text: light-dark(#1e1b4b, #f8fafc);
+
   /* Mỗi chức năng một màu; -soft là nền */
   --color-docs: light-dark(#1d4ed8, #6ea3ff);
   --color-docs-soft: light-dark(#dfeaff, #17305f);
@@ -99,6 +106,15 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   @apply bg-primary;
+}
+
+/* Logo trên nền màu đậm: luôn dùng màu của chế độ tối. Không dùng color-scheme được vì light-dark() đã tính xong ở :root */
+@utility logo-on-color {
+  --color-logo: #fbbf24;
+  --color-logo-soft: #fef3c7;
+  --color-logo-mark: #4f46e5;
+  --color-logo-line: #a5b4fc;
+  --color-logo-text: #f8fafc;
 }
 
 @utility btn-primary {

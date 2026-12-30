@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import { api } from '../api/client'
 import { apiError, errorMessage } from '../api/errors'
 import { useAuth } from '../auth/context'
@@ -20,6 +21,7 @@ type Profile = {
 }
 
 const MAX_AVATAR = 2 * 1024 * 1024
+const jump = 'scroll-mt-4 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-primary'
 const card = 'rounded-lg border border-slate-200 bg-surface p-5'
 
 export function SettingsPage() {
@@ -39,6 +41,18 @@ export function SettingsPage() {
     }
   }, [version])
 
+  // Vào từ menu người dùng (/settings#password): đưa tới đúng phần và viền sáng phần đó
+  const { hash, key } = useLocation()
+  const ready = !!profile
+  useEffect(() => {
+    const section = ready && hash ? document.getElementById(hash.slice(1)) : null
+    if (!section) return
+    // Chỉ nhận focus lần này, để sau đó bấm vào chỗ trống trong khung không làm viền hiện lại
+    section.tabIndex = -1
+    section.addEventListener('blur', () => section.removeAttribute('tabindex'), { once: true })
+    section.focus()
+  }, [ready, hash, key])
+
   return (
     <>
       <h1 className="mb-4 text-2xl font-bold">{t('Cài đặt')}</h1>
@@ -56,8 +70,10 @@ export function SettingsPage() {
         <div className="grid max-w-4xl items-start gap-4 lg:grid-cols-2">
           <ProfileForm profile={profile} />
           <div className="space-y-4">
-            <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
-            <AiQuotaCard />
+            <div id="usage" className={`${jump} space-y-4`}>
+              <Storage used={profile.usedBytes} quota={profile.quotaBytes} />
+              <AiQuotaCard />
+            </div>
             <PasswordForm />
           </div>
         </div>
@@ -111,7 +127,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className={`${card} space-y-4`}>
+    <form id="profile" onSubmit={submit} noValidate className={`${card} ${jump} space-y-4`}>
       <h2 className="font-bold">{t('Hồ sơ')}</h2>
       <Field label={t('Email')} value={profile.email} readOnly hint={t('Email không sửa được')} />
       <Field
@@ -198,7 +214,7 @@ function PasswordForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className={`${card} space-y-4`}>
+    <form id="password" onSubmit={submit} noValidate className={`${card} ${jump} space-y-4`}>
       <h2 className="font-bold">{t('Đổi mật khẩu')}</h2>
       <Field
         label={t('Mật khẩu hiện tại')}

@@ -10,6 +10,8 @@ export const MESSAGES = {
   Wiki: ['Wiki', 'Wiki'],
   'Danh mục': ['Categories', 'カテゴリ'],
   'Cài đặt': ['Settings', '設定'],
+  'Mini MyDocs – trang chủ': ['Mini MyDocs – home', 'Mini MyDocs – ホーム'],
+  'Dung lượng và lượt AI': ['Storage and AI usage', '容量とAI利用回数'],
   'Menu chính': ['Main menu', 'メインメニュー'],
   'Đăng xuất': ['Log out', 'ログアウト'],
   'Đóng menu': ['Close menu', 'メニューを閉じる'],
