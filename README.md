@@ -12,8 +12,8 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 | Tóm tắt có số trang | Tìm theo nội dung |
 |---|---|
 | ![Bản tóm tắt, mỗi ý chính kèm số trang](docs/images/tom-tat.png) | ![Kết quả tìm kiếm kèm trang và đoạn trích](docs/images/tim-kiem.png) |
-| **Tài liệu, danh mục, tag** | **Dashboard** |
-| ![Danh sách tài liệu](docs/images/tai-lieu.png) | ![Dashboard](docs/images/dashboard.png) |
+| **Tài liệu, danh mục, tag** | **Dashboard, giao diện tối** |
+| ![Danh sách tài liệu](docs/images/tai-lieu.png) | ![Dashboard ở giao diện tối](docs/images/dashboard.png) |
 
 ## Tính năng
 - **Hỏi đáp có nguồn** trên một tài liệu, nhiều tài liệu, một danh mục hoặc cả thư viện. Chữ hiện dần, dừng được giữa chừng,
