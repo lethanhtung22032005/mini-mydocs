@@ -101,9 +101,10 @@ function Detail({ id }: { id: number }) {
         params: original ? { download: true } : undefined,
         responseType: 'blob',
       })
+      const suffix = doc!.ocr ? ` (${t('có chữ')})` : ''
       const link = document.createElement('a')
       link.href = URL.createObjectURL(data)
-      link.download = original && isWord(doc!) ? doc!.originalName : `${doc!.title}.pdf`
+      link.download = original && isWord(doc!) ? doc!.originalName : `${doc!.title}${original ? '' : suffix}.pdf`
       link.click()
       URL.revokeObjectURL(link.href)
     } catch (e) {
@@ -163,7 +164,7 @@ function Detail({ id }: { id: number }) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
               {[
                 [t('Danh mục'), doc.category?.name ?? t('Chưa phân loại')],
-                [t('Định dạng'), isWord(doc) ? `Word (.${extension(doc)})` : 'PDF'],
+                [t('Định dạng'), isWord(doc) ? `Word (.${extension(doc)})` : doc.ocr ? t('PDF scan') : 'PDF'],
                 [t('Số trang'), doc.pageCount === null ? '—' : t('{n} trang', { n: doc.pageCount })],
                 [t('Dung lượng'), formatSize(doc.sizeBytes)],
                 [t('Ngày tải'), new Date(doc.createdAt).toLocaleDateString(locale())],
@@ -194,6 +195,11 @@ function Detail({ id }: { id: number }) {
             {doc.status === 'FAILED' && doc.errorMessage && (
               <p className="notice-error mt-3 mb-0">{serverText(doc.errorMessage)}</p>
             )}
+            {doc.ocr && (
+              <p className="mt-3 text-slate-600">
+                {t('Chữ do máy nhận dạng từ bản scan nên có thể sai vài chỗ. Hãy đối chiếu với hình trên trang.')}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn-primary gap-2" onClick={() => void download(true)}>
                 <Download className="size-4" aria-hidden />
@@ -201,10 +207,10 @@ function Detail({ id }: { id: number }) {
                   ? t('Tải về ({type})', { type: `.${extension(doc)}` })
                   : t('Tải về ({type})', { type: 'PDF' })}
               </button>
-              {isWord(doc) && doc.status === 'READY' && (
+              {(isWord(doc) || doc.ocr) && doc.status === 'READY' && (
                 <button type="button" className="btn-secondary gap-2" onClick={() => void download(false)}>
                   <Download className="size-4" aria-hidden />
-                  {t('Tải bản PDF')}
+                  {doc.ocr ? t('Tải bản có chữ') : t('Tải bản PDF')}
                 </button>
               )}
             </div>

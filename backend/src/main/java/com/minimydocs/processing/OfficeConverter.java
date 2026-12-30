@@ -43,8 +43,9 @@ import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
 /**
- * Đổi Word sang PDF bằng LibreOffice. File do người dùng gửi nên: cắt liên kết ra ngoài trong .docx, tắt macro và
- * cập nhật liên kết, hồ sơ LibreOffice riêng cho mỗi lần, có giới hạn thời gian.
+ * Đổi Word sang PDF bằng LibreOffice, và thêm lớp chữ cho PDF scan bằng OCRmyPDF (Tesseract). File do người dùng gửi
+ * nên: cắt liên kết ra ngoài trong .docx, tắt macro và cập nhật liên kết, hồ sơ LibreOffice riêng cho mỗi lần, có giới
+ * hạn thời gian.
  */
 @Component
 public class OfficeConverter {
@@ -59,6 +60,14 @@ public class OfficeConverter {
     private static final Set<String> KEPT_ENVIRONMENT = Set.of(
             "PATH", "HOME", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
             "COMSPEC", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA");
+    /** Bản scan chậm hơn file Word nhiều: khoảng 1–5 giây mỗi trang. */
+    private static final Duration OCR_TIMEOUT = Duration.ofMinutes(10);
+    /** Trang quét khổ lớn bất thường thì bỏ, kẻo giải nén ảnh làm cạn RAM. */
+    private static final String OCR_MAX_MEGAPIXELS = "100";
+    /** Mặc định của OCRmyPDF (14) bỏ sót trang ngược chỉ có vài dòng; trang thật đo được 8–12. */
+    private static final String ROTATE_CONFIDENCE = "5";
+    /** Nhận dạng chữ tốn RAM: mỗi lúc một file, file Word vẫn đổi được song song. */
+    private static final Object OCR_TURN = new Object();
     private static final byte[] OLE_MAGIC = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
     private static final List<Path> USUAL_PLACES = List.of(
             Path.of("C:/Program Files/LibreOffice/program/soffice.com"), Path.of("/usr/bin/soffice"));
@@ -96,8 +105,8 @@ public class OfficeConverter {
     public OfficeConverter(@Value("${app.office.path:}") String path,
             @Value("${app.office.timeout:120s}") Duration timeout,
             @Value("${app.office.socket:}") String socket) {
-        // đầu kia tự dừng LibreOffice sau timeout; chờ thêm cho việc truyền file và lượt đang xếp hàng
-        this(path, timeout, socket, timeout.multipliedBy(2).plusSeconds(30));
+        // đầu kia tự dừng sau thời hạn riêng; chờ thêm cho việc truyền file và lượt đang xếp hàng
+        this(path, timeout, socket, OCR_TIMEOUT.multipliedBy(2).plusSeconds(30));
     }
 
     OfficeConverter(String path, Duration timeout) {
@@ -120,7 +129,16 @@ public class OfficeConverter {
         return USUAL_PLACES.stream().anyMatch(Files::isExecutable);
     }
 
-    /** @return file PDF tạm, người gọi xóa sau khi dùng */
+    /** Chỉ container converter có sẵn bộ nhận dạng chữ; chạy trực tiếp trên máy thì không. */
+    public boolean canOcr() {
+        return !socket.isBlank();
+    }
+
+    /**
+     * File Word thành PDF; {@link FileKind#PDF} là bản scan, kết quả là chính PDF đó có thêm lớp chữ ẩn.
+     *
+     * @return file PDF tạm, người gọi xóa sau khi dùng
+     */
     public Path toPdf(Path source, FileKind kind) {
         if (!socket.isBlank()) return remoteToPdf(source, kind);
         try {
@@ -133,8 +151,9 @@ public class OfficeConverter {
                 } else {
                     Files.copy(source, input);
                 }
-                run(work, input, kind);
-                var output = work.resolve("input.pdf");
+                var output = work.resolve(kind == FileKind.PDF ? "ocr.pdf" : "input.pdf");
+                if (kind == FileKind.PDF) recognize(work, input, output);
+                else run(work, input, kind);
                 if (!Files.isRegularFile(output)) throw new PdfProcessingException(PdfFailure.CORRUPT);
                 if (Files.size(output) > MAX_PDF_BYTES) throw new PdfProcessingException(PdfFailure.TOO_MUCH_TEXT);
                 var result = Files.createTempFile("mydocs-", ".pdf");
@@ -164,7 +183,7 @@ public class OfficeConverter {
                     deadline.cancel(false);
                 }
             } catch (IOException e) {
-                log.warn("Không đổi được file Word qua socket: {}", e.getClass().getName());
+                log.warn("Không đổi được file qua socket: {}", e.getClass().getName());
                 throw new PdfProcessingException(PdfFailure.CONVERTER_UNAVAILABLE);
             } finally {
                 if (!done) Files.deleteIfExists(result);
@@ -204,6 +223,18 @@ public class OfficeConverter {
         }
     }
 
+    private static void recognize(Path work, Path input, Path output) throws IOException {
+        // redo-ocr: giữ nguyên chữ thật đã có trên trang (dấu của máy quét, số trang), chỉ nhận dạng phần ảnh
+        var builder = new ProcessBuilder("ocrmypdf", "--quiet", "--redo-ocr", "--rotate-pages",
+                "--rotate-pages-threshold", ROTATE_CONFIDENCE, "--invalidate-digital-signatures", "--language", "vie+eng+jpn",
+                "--output-type", "pdf", "--optimize", "0", "--jobs", "2",
+                "--max-image-mpixels", OCR_MAX_MEGAPIXELS, input.toString(), output.toString());
+        builder.environment().put("TMPDIR", work.toString()); // file tạm bị xóa cùng thư mục làm việc
+        synchronized (OCR_TURN) {
+            execute(builder, OCR_TIMEOUT);
+        }
+    }
+
     private void run(Path work, Path input, FileKind kind) throws IOException {
         var profile = work.resolve("profile");
         Files.createDirectories(profile.resolve("user"));
@@ -212,7 +243,13 @@ public class OfficeConverter {
                 "--norestore", "--nolockcheck", "--nodefault",
                 "--infilter=" + (kind == FileKind.DOCX ? "MS Word 2007 XML" : "MS Word 97"),
                 "--convert-to", "pdf", "--outdir", work.toString(),
-                input.toString()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+                input.toString());
+        execute(builder, timeout);
+    }
+
+    /** Chạy tới khi xong hoặc hết giờ; không truyền khóa bí mật, không cho ra mạng. */
+    private static void execute(ProcessBuilder builder, Duration timeout) throws IOException {
+        builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
         var environment = builder.environment();
         environment.keySet().removeIf(name -> !KEPT_ENVIRONMENT.contains(name.toUpperCase(Locale.ROOT)));
         environment.put("http_proxy", "http://127.0.0.1:9");
@@ -225,7 +262,7 @@ public class OfficeConverter {
         }
         try {
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                log.warn("Đổi file Word quá {} giây, đã dừng", timeout.toSeconds());
+                log.warn("Đổi file quá {} giây, đã dừng", timeout.toSeconds());
                 throw new PdfProcessingException(PdfFailure.CORRUPT);
             }
         } catch (InterruptedException e) {

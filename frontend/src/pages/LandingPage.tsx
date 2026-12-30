@@ -155,11 +155,13 @@ export function LandingPage() {
       <footer className="mx-auto grid max-w-6xl gap-6 px-4 py-10 text-sm text-slate-600 sm:px-6 lg:grid-cols-[1fr_auto]">
         <div className="max-w-2xl space-y-1">
           <p>
-            {t('Nhận PDF có lớp chữ, .docx và .doc, mỗi tệp tối đa 20 MB và 300 trang. Chưa đọc được ảnh và PDF scan.')}
+            {t(
+              'Nhận PDF, .docx và .doc, mỗi tệp tối đa 20 MB và 300 trang. PDF scan được nhận dạng chữ, tối đa 50 trang.',
+            )}
           </p>
           <p>
             {t(
-              'Chữ trong tài liệu được gửi tới Google Gemini ngay khi tài liệu được xử lý, và khi bạn tóm tắt, hỏi đáp, tìm kiếm hoặc tạo wiki. Tệp gốc thì không.',
+              'Chữ trong tài liệu được gửi tới Google Gemini ngay khi tài liệu được xử lý, và khi bạn tóm tắt, hỏi đáp, tìm kiếm, tạo wiki hoặc tạo thẻ ôn tập (kèm câu hỏi của các thẻ đã có). Tệp gốc thì không.',
             )}
           </p>
         </div>

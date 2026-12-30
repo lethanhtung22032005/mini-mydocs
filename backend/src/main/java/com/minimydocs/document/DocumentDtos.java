@@ -25,14 +25,14 @@ public final class DocumentDtos {
 
     public record DocumentResponse(long id, String title, String originalName, CategoryRef category,
             Integer pageCount, long sizeBytes, DocumentStatus status, String errorCode, String errorMessage,
-            Instant createdAt, boolean favorite, List<TagRef> tags) {
+            Instant createdAt, boolean favorite, List<TagRef> tags, boolean ocr) {
 
         static DocumentResponse of(Document d) {
             var c = d.getCategory();
             return new DocumentResponse(d.getId(), d.getTitle(), d.getOriginalName(),
                     c == null ? null : new CategoryRef(c.getId(), c.getName(), c.getColor()),
                     d.getPageCount(), d.getSizeBytes(), d.getStatus(), d.getErrorCode(), d.getErrorMessage(),
-                    d.getCreatedAt(), d.isFavorite(), tagsOf(d));
+                    d.getCreatedAt(), d.isFavorite(), tagsOf(d), d.isOcr());
         }
 
         private static List<TagRef> tagsOf(Document d) {

@@ -102,6 +102,10 @@ public class DocumentService {
         var document = ownership.document(id, userId);
         var path = document.getStoragePath();
         var kind = FileKind.of(path).orElse(FileKind.PDF);
+        if (!original && document.isOcr()) {
+            return new StoredFile(document.getTitle() + ".pdf", FileKind.PDF.contentType(),
+                    storage.load(FileKind.ocrPath(path)));
+        }
         if (original || !kind.isWord()) {
             return new StoredFile(document.getOriginalName(), kind.contentType(), storage.load(path));
         }
@@ -153,6 +157,7 @@ public class DocumentService {
             storage.delete(storedPath);
             var view = FileKind.viewPath(storedPath);
             if (!view.equals(storedPath)) storage.delete(view);
+            storage.delete(FileKind.ocrPath(storedPath));
         } catch (RuntimeException e) {
             log.warn("Không xóa được file của tài liệu {} sau khi đã xóa bản ghi", id);
         }

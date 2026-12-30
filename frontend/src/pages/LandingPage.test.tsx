@@ -26,9 +26,9 @@ it('trình đọc màn hình bỏ qua các trang đang chạy, chỉ nghe một 
   expect(screen.getByText(/Hình minh họa: trang PDF và Word đi qua một vạch quét/)).toBeTruthy()
 })
 
-it('nói rõ loại tệp nhận được và chưa đọc được ảnh', () => {
-  expect(screen.getByText(/PDF có lớp chữ, \.docx và \.doc/).textContent).toContain('20 MB')
-  expect(screen.getByText(/Chưa đọc được ảnh và PDF scan/)).toBeTruthy()
+it('nói rõ loại tệp nhận được và giới hạn của bản scan', () => {
+  expect(screen.getByText(/Nhận PDF, \.docx và \.doc/).textContent).toContain('20 MB')
+  expect(screen.getByText(/PDF scan được nhận dạng chữ, tối đa 50 trang/)).toBeTruthy()
 })
 
 it('nói rõ chữ trong tài liệu được gửi tới Gemini ngay khi xử lý, không chỉ khi hỏi', () => {

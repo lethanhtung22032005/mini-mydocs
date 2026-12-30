@@ -815,6 +815,7 @@ components:
         errorMessage: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         favorite: { type: boolean }
+        ocr: { type: boolean, description: "PDF scan, chữ do máy nhận dạng nên có thể sai" }
         tags: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string } } } }
     Summary:
       type: object

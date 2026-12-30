@@ -18,6 +18,8 @@ export type Doc = {
   createdAt: string
   favorite: boolean
   tags: Tag[]
+  /** PDF scan, chữ do máy nhận dạng. */
+  ocr?: boolean
 }
 
 export type DocPage = { items: Doc[]; page: number; size: number; totalItems: number; totalPages: number }

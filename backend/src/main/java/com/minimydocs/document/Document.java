@@ -50,6 +50,8 @@ public class Document extends AuditedEntity {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String checksumSha256;
     private Integer pageCount;
+    /** PDF scan, chữ do máy nhận dạng nên có thể sai. */
+    private boolean ocr;
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private DocumentStatus status = DocumentStatus.UPLOADED;

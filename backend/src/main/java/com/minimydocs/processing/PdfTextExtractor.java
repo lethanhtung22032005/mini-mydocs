@@ -32,6 +32,15 @@ public class PdfTextExtractor {
         this.maxChars = maxChars;
     }
 
+    /** Số trang của PDF đã đọc được bằng {@link #extract}. */
+    int countPages(Path file) {
+        try (var document = Loader.loadPDF(file.toFile(), "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
+            return document.getNumberOfPages();
+        } catch (IOException | RuntimeException e) {
+            throw new PdfProcessingException(PdfFailure.CORRUPT);
+        }
+    }
+
     public ExtractedPdf extract(Path file) {
         return extract(file, false);
     }

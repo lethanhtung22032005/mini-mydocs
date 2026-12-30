@@ -39,6 +39,11 @@ public enum FileKind {
         return Arrays.stream(values()).filter(k -> lower.endsWith("." + k.extension)).findFirst();
     }
 
+    /** Đường dẫn của bản PDF scan đã thêm lớp chữ nhận dạng được. */
+    public static String ocrPath(String storagePath) {
+        return storagePath + ".ocr.pdf";
+    }
+
     /** Đường dẫn của bản PDF dùng để xem và trích chữ. */
     public static String viewPath(String storagePath) {
         return storagePath.endsWith(".pdf") ? storagePath : storagePath + ".pdf";

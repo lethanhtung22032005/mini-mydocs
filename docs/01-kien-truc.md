@@ -10,7 +10,7 @@ flowchart LR
     N --> B[Spring Boot 3<br/>REST API]
     B --> DB[(MySQL 8<br/>dữ liệu + vector)]
     B --> FS[(Volume file<br/>userId/uuid.pdf, .docx, .doc)]
-    B --> LO[LibreOffice<br/>Word → PDF]
+    B --> LO[LibreOffice, OCRmyPDF<br/>Word, bản scan → PDF có chữ]
     B -->|Spring AI| G[Gemini API<br/>chat + embedding]
 ```
 

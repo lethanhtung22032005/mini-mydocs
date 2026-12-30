@@ -155,14 +155,14 @@ export const MESSAGES = {
     'Each document becomes a page of notes with a shared index, ready to download as Markdown.',
     '各ドキュメントが1ページのノートになり、共通の目次が付きます。Markdownでダウンロードできます。',
   ],
-  'Nhận PDF có lớp chữ, .docx và .doc, mỗi tệp tối đa 20 MB và 300 trang. Chưa đọc được ảnh và PDF scan.': [
-    'Accepts PDFs with a text layer, .docx and .doc, up to 20 MB and 300 pages per file. Images and scanned PDFs can’t be read yet.',
-    'テキスト情報を含むPDF、.docx、.docに対応（1ファイル20 MB、300ページまで）。画像とスキャンPDFはまだ読み取れません。',
+  'Nhận PDF, .docx và .doc, mỗi tệp tối đa 20 MB và 300 trang. PDF scan được nhận dạng chữ, tối đa 50 trang.': [
+    'Accepts PDF, .docx and .doc, up to 20 MB and 300 pages per file. Text in scanned PDFs is recognised, up to 50 pages.',
+    'PDF、.docx、.docに対応（1ファイル20 MB、300ページまで）。スキャンPDFは50ページまで文字認識します。',
   ],
-  'Chữ trong tài liệu được gửi tới Google Gemini ngay khi tài liệu được xử lý, và khi bạn tóm tắt, hỏi đáp, tìm kiếm hoặc tạo wiki. Tệp gốc thì không.':
+  'Chữ trong tài liệu được gửi tới Google Gemini ngay khi tài liệu được xử lý, và khi bạn tóm tắt, hỏi đáp, tìm kiếm, tạo wiki hoặc tạo thẻ ôn tập (kèm câu hỏi của các thẻ đã có). Tệp gốc thì không.':
     [
-      'Text from your documents is sent to Google Gemini as soon as a document is processed, and when you summarise, ask, search or build the wiki. The original files are not.',
-      'ドキュメントのテキストは、処理された時点、および要約・質問・検索・Wiki作成の際にGoogle Geminiへ送信されます。元のファイルは送信されません。',
+      'Text from your documents is sent to Google Gemini as soon as a document is processed, and when you summarise, ask, search, build the wiki or create study cards (along with the questions on your existing cards). The original files are not.',
+      'ドキュメントのテキストは、処理された時点、および要約・質問・検索・Wiki作成・復習カード作成（既存カードの質問文を含む）の際にGoogle Geminiへ送信されます。元のファイルは送信されません。',
     ],
   'Hình minh họa: trang PDF và Word đi qua một vạch quét, chữ trên trang được đọc ra kèm số trang.': [
     'Illustration: PDF and Word pages pass a scan line and their text is read out with page numbers.',
@@ -808,7 +808,7 @@ export const MESSAGES = {
     '新しい質問はありません。これらの質問のカードは作成済みです。',
   ],
   'Đã thêm {n} thẻ ôn tập.': ['Added {n} {n|flashcard|flashcards}.', '暗記カードを{n}枚追加しました。'],
-  'Đã thêm {n} thẻ ôn tập, bỏ qua {skipped} câu đã có.': [
+  'Đã thêm {n} thẻ ôn tập, bỏ qua {skipped} câu vì trùng hoặc đã đủ 300 thẻ.': [
     'Added {n} {n|flashcard|flashcards}, skipped {skipped} existing.',
     '暗記カードを{n}枚追加しました（既存の{skipped}件は省略）。',
   ],
@@ -883,5 +883,26 @@ export const MESSAGES = {
   'Tài liệu này đã có tối đa 300 thẻ ôn tập. Hãy xóa bớt thẻ rồi thử lại.': [
     'This document already has the maximum of 300 flashcards. Delete some and try again.',
     'このドキュメントの暗記カードは上限の300枚に達しています。カードを減らして、もう一度お試しください。',
+  ],
+
+  'Thẻ này đã bị xóa nên được bỏ qua.': [
+    'This card was deleted, so it was skipped.',
+    'このカードは削除されたため、スキップしました。',
+  ],
+  // PDF scan
+  'PDF scan': ['Scanned PDF', 'スキャンPDF'],
+  'Chữ do máy nhận dạng từ bản scan nên có thể sai vài chỗ. Hãy đối chiếu với hình trên trang.': [
+    'The text was recognised from a scan, so it may contain a few mistakes. Check it against the page image.',
+    'スキャン画像から文字認識したテキストのため、誤りが含まれることがあります。ページの画像と照らし合わせてください。',
+  ],
+  'Tải bản có chữ': ['Download searchable PDF', 'テキスト付きPDFをダウンロード'],
+  'có chữ': ['searchable', 'テキスト付き'],
+  'Bản scan dài quá 50 trang nên chưa nhận dạng chữ được. Hãy tách file rồi tải lại.': [
+    'This scan has more than 50 pages, so its text can’t be recognised. Split the file and upload it again.',
+    'スキャンが50ページを超えているため、文字認識できません。ファイルを分割して、もう一度アップロードしてください。',
+  ],
+  'Máy chủ chưa nhận dạng được chữ trong bản scan. Hãy bấm “Xử lý lại” sau.': [
+    'The server can’t recognise text in scans right now. Click “Process again” later.',
+    '現在、サーバーでスキャンの文字認識ができません。後で「再処理」を押してください。',
   ],
 } as const satisfies Record<string, readonly [en: string, ja: string]>

@@ -9,9 +9,12 @@ RUN java -Djarmode=tools -jar target/mini-mydocs.jar extract --destination targe
 
 # LibreOffice đọc file Word của người lạ nên ở riêng: không mạng, không thấy file, CSDL hay khóa bí mật (docs/05-bao-mat.md)
 FROM eclipse-temurin:21-jre AS converter
-# font thay Calibri/Cambria/Times và chữ Nhật, Trung
+# ocrmypdf, tesseract: đọc chữ trong PDF scan tiếng Việt, Anh, Nhật
+# font thay Calibri/Times/Arial và chữ Nhật, Trung. Không cài Caladea (thay Cambria): thiếu chữ Việt nên mỗi từ bị vẽ
+# bằng hai font, trích chữ ra thứ tự sai
 RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer-nogui \
-        fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-cjk \
+        ocrmypdf tesseract-ocr-vie tesseract-ocr-jpn \
+        fonts-liberation fonts-crosextra-carlito fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 app && mkdir -p /run/converter && chown app /run/converter
 COPY --from=build /app/target/tach/mini-mydocs.jar /app/

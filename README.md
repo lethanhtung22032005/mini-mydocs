@@ -19,6 +19,7 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 - **Hỏi đáp có nguồn** trên một tài liệu, nhiều tài liệu, một danh mục hoặc cả thư viện. Chữ hiện dần, dừng được giữa chừng,
   lưu nhiều phiên. Không tìm thấy thông tin thì nói thẳng, không đoán.
 - **Tóm tắt** bốn kiểu, cả tài liệu hoặc một khoảng trang, xuất Markdown và PDF.
+- **Đọc PDF scan:** nhận dạng chữ tiếng Việt, Anh, Nhật ngay trên máy chủ; tìm kiếm và trích nguồn tô sáng đúng dòng trên ảnh quét.
 - **Ôn tập bằng thẻ ghi nhớ:** AI đặt câu hỏi từ tài liệu, có trang nguồn; lịch lặp lại ngắt quãng, xuất cho Anki.
 - **Tìm theo ý nghĩa** trên toàn thư viện, kết hợp từ khóa.
 - **Wiki** tự viết từ tài liệu, có liên kết về trang gốc, xuất `.zip`.
@@ -26,7 +27,7 @@ trang và tô sáng đúng chỗ. Dự án cá nhân, một người làm từ y
 - **Hạn mức AI** mỗi ngày và thống kê lượt dùng, token.
 - **Giao diện** sáng, tối hoặc theo máy; tiếng Việt, tiếng Anh, tiếng Nhật. AI trả lời bằng cả ba thứ tiếng, chọn riêng.
 
-Giới hạn: file có lớp chữ (không đọc bản scan), tối đa 20 MB và 300 trang mỗi file, 500 MB mỗi người dùng.
+Giới hạn: tối đa 20 MB và 300 trang mỗi file (bản scan 50 trang, chỉ khi chạy bằng Docker), 500 MB mỗi người dùng.
 
 ## Bên trong
 Java 21, Spring Boot 3, Spring AI với Google Gemini, MySQL 8, React, TypeScript, Tailwind CSS, Docker, Nginx.
@@ -36,7 +37,7 @@ flowchart LR
     U[Trình duyệt] --> N[Nginx]
     N --> B[Spring Boot]
     B --> DB[(MySQL<br/>dữ liệu và vector)]
-    B --> LO[LibreOffice<br/>Word sang PDF]
+    B --> LO[LibreOffice, Tesseract<br/>Word và bản scan sang PDF có chữ]
     B --> G[Gemini<br/>chat, embedding]
 ```
 

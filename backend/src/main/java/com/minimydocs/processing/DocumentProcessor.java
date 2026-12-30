@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DocumentProcessor {
     private static final long STALE_MINUTES = 15;
     private static final int MIN_CHARS_PER_PAGE = 50;
+    /** Nhận dạng chữ chậm: bản scan dài hơn sẽ giữ luồng xử lý của người khác quá lâu (FR-PRC-09). */
+    private static final int MAX_OCR_PAGES = 50;
+    private static final String CJK = "[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー、。・「」（）]";
+    private static final Pattern CJK_GAP = Pattern.compile("(?<=" + CJK + ")[ \\t\u3000]+(?=" + CJK + ")");
 
     private final DocumentRepository documents;
     private final UserRepository users;
@@ -129,18 +134,16 @@ public class DocumentProcessor {
         var kind = FileKind.of(path).orElse(FileKind.PDF);
         try {
             if (kind.isWord()) {
-                convert(path, kind);
+                convert(path, kind, FileKind.viewPath(path));
                 if (!documents.existsById(id)) { // bị xóa trong lúc đổi: đừng để lại bản PDF mồ côi
                     storage.delete(FileKind.viewPath(path));
                     return;
                 }
             }
-            var pdf = extractor.extract(pathOf(FileKind.viewPath(path)), kind.isWord());
             // chữ trong file Word là chữ thật, nên ngắn vẫn nhận; PDF quá ít chữ là bản scan
-            if (!kind.isWord() && isScan(pdf)) {
-                fail(id, ProcessingError.NO_TEXT_LAYER);
-                return;
-            }
+            var typed = kind.isWord() ? extractor.extract(pathOf(FileKind.viewPath(path)), true) : textLayer(path);
+            var pdf = typed != null ? typed : recognize(id, path);
+            if (pdf == null) return;
             var pieces = chunker.split(pdf.pages());
             // gọi Gemini ngoài giao dịch; tài liệu bị xóa giữa chừng thì dừng
             var texts = pieces.stream().map(TextChunk::content).toList();
@@ -151,6 +154,7 @@ public class DocumentProcessor {
                 store.replace(current, pieces, vectors, embeddings.model());
                 current.setStatus(DocumentStatus.READY);
                 current.setPageCount(pdf.pageCount());
+                current.setOcr(typed == null);
             });
         } catch (AiUnavailableException e) {
             log.warn("Tài liệu {} chưa có embedding: {}", id, e.getMessage());
@@ -164,6 +168,52 @@ public class DocumentProcessor {
         }
     }
 
+    /** Trả null nếu là bản scan. */
+    private ExtractedPdf textLayer(String path) {
+        try {
+            var pdf = extractor.extract(pathOf(path));
+            return isScan(pdf) ? null : pdf;
+        } catch (PdfProcessingException e) {
+            if (e.getFailure() == PdfFailure.NO_TEXT_LAYER) return null;
+            throw e;
+        }
+    }
+
+    /**
+     * Nhận dạng chữ trong bản scan và cất bản có lớp chữ cạnh file gốc (FR-PRC-09). Trả null nếu đã ghi trạng thái lỗi
+     * hoặc tài liệu bị xóa giữa chừng.
+     */
+    private ExtractedPdf recognize(long id, String path) {
+        ProcessingError error = null;
+        if (!converter.canOcr()) {
+            error = ProcessingError.NO_TEXT_LAYER;
+        } else if (extractor.countPages(pathOf(path)) > MAX_OCR_PAGES) {
+            error = ProcessingError.OCR_TOO_MANY_PAGES;
+        } else {
+            try {
+                convert(path, FileKind.PDF, FileKind.ocrPath(path));
+                if (!documents.existsById(id)) {
+                    storage.delete(FileKind.ocrPath(path));
+                    return null;
+                }
+                return joined(extractor.extract(pathOf(FileKind.ocrPath(path))));
+            } catch (PdfProcessingException e) {
+                if (e.getFailure() == PdfFailure.NO_TEXT_LAYER) error = ProcessingError.EMPTY_DOCUMENT;
+                // file đọc được bằng PDFBox rồi, nên lỗi ở đây là lỗi nhận dạng chứ không phải file hỏng
+                else if (e.getFailure() == PdfFailure.TOO_MUCH_TEXT) throw e;
+                else error = ProcessingError.OCR_UNAVAILABLE;
+            }
+        }
+        fail(id, error);
+        return null;
+    }
+
+    /** Bộ nhận dạng chèn khoảng trắng giữa các chữ Nhật, Hán; để vậy thì tìm theo từ khóa không khớp. */
+    static ExtractedPdf joined(ExtractedPdf pdf) {
+        return new ExtractedPdf(pdf.pageCount(), pdf.pages().stream()
+                .map(p -> new PageText(p.pageNumber(), CJK_GAP.matcher(p.text()).replaceAll(""))).toList());
+    }
+
     /** Trung bình quá ít chữ mỗi trang: bản scan, chỉ có số trang hay dấu của máy quét (FR-PRC-05). */
     private static boolean isScan(ExtractedPdf pdf) {
         long visible = pdf.pages().stream()
@@ -172,12 +222,12 @@ public class DocumentProcessor {
         return visible < (long) MIN_CHARS_PER_PAGE * pdf.pageCount();
     }
 
-    /** Đổi file Word sang PDF và cất cạnh file gốc (xử lý lại thì ghi đè). */
-    private void convert(String path, FileKind kind) {
+    /** Nhờ bộ chuyển đổi tạo bản PDF và cất cạnh file gốc (xử lý lại thì ghi đè). */
+    private void convert(String path, FileKind kind, String target) {
         var pdf = converter.toPdf(pathOf(path), kind);
         try {
             try (var in = Files.newInputStream(pdf)) {
-                storage.write(FileKind.viewPath(path), in);
+                storage.write(target, in);
             } finally {
                 Files.deleteIfExists(pdf);
             }

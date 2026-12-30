@@ -191,3 +191,6 @@ File: `storage/{userId}/wiki/{slug}.md`, ghi lại sau mỗi lần cập nhật 
 - `flashcards`: `user_id`, `document_id` (CASCADE cả hai), `question` VARCHAR(500), `answer` VARCHAR(2000), `page_number` NULL, `ease` (phần trăm, 130–350), `interval_days`, `reviews`, `due_on` DATE. `reviews` cũng là số phiên bản: gửi trùng một lượt chấm thì chỉ tính một lần.
 - `study_days`: khóa chính (`user_id`, `study_date`), `reviews`. Tách riêng để chuỗi ngày học không mất khi xóa thẻ hay tài liệu.
 - `due_on`, `study_date` là ngày theo giờ Việt Nam (BR-10).
+
+## documents.ocr (V11, FR-PRC-09)
+`TRUE` khi chữ do máy nhận dạng từ bản scan. File gốc ở `storage_path`; bản có lớp chữ để xem và trích chữ là `{storage_path}.ocr.pdf`, bị xóa cùng tài liệu.

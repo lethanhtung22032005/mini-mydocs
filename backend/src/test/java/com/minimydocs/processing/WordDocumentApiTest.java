@@ -7,6 +7,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -39,7 +42,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Tải lên, xử lý, xem, tải về và xóa file Word; LibreOffice được thay bằng bản giả trả về PDF. */
+/** Tải lên, xử lý, xem, tải về và xóa file Word và PDF scan; bộ chuyển đổi được thay bằng bản giả trả về PDF. */
 @SpringBootTest(properties = {"app.processing.auto-start=true", "app.ai.api-key=khoa-gia"})
 @AutoConfigureMockMvc
 class WordDocumentApiTest extends MySqlTest {
@@ -187,5 +190,79 @@ class WordDocumentApiTest extends MySqlTest {
             assertThat(json.readTree(bad.getContentAsByteArray()).path("code").asText())
                     .isEqualTo("INVALID_FILE_TYPE");
         }
+    }
+
+    private Map<String, Object> row(long id) {
+        return jdbc.queryForMap("select status, error_code, page_count, ocr from documents where id = ?", id);
+    }
+
+    private static Path ocrFile(Path path) {
+        return path.resolveSibling(path.getFileName() + ".ocr.pdf");
+    }
+
+    private static byte[] blankPdf(int pages) throws Exception {
+        try (var document = new PDDocument(); var out = new ByteArrayOutputStream()) {
+            for (int i = 0; i < pages; i++) document.addPage(new PDPage());
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void banScanDuocNhanDangChuDeXemVaTimConFileGocGiuNguyen() throws Exception {
+        when(converter.canOcr()).thenReturn(true);
+        var scan = pdf("CamScanner"); // chỉ có dấu của máy quét
+
+        long id = uploaded("quet.pdf", scan);
+
+        assertThat(awaitDone(id)).isEqualTo("READY");
+        assertThat(row(id)).containsEntry("ocr", true).containsEntry("page_count", 1);
+        assertThat(jdbc.queryForObject("select content from document_chunks where document_id = ?", String.class, id))
+                .isEqualTo("Ngan thoi");
+        assertThat(file(id, true).getContentAsByteArray()).isEqualTo(scan);
+        assertThat(file(id, false).getContentAsByteArray()).isEqualTo(Files.readAllBytes(ocrFile(stored(id))))
+                .isNotEqualTo(scan);
+        var detail = mvc.perform(get("/api/documents/" + id).header("Authorization", bearer)).andReturn().getResponse();
+        assertThat(json.readTree(detail.getContentAsByteArray()).path("ocr").asBoolean()).isTrue();
+
+        var path = stored(id);
+        mvc.perform(delete("/api/documents/" + id).header("Authorization", bearer));
+        assertThat(path).doesNotExist();
+        assertThat(ocrFile(path)).doesNotExist();
+    }
+
+    @Test
+    void banScanLoiThiBaoDungNguyenNhanVaVanXemDuocFileGoc() throws Exception {
+        when(converter.canOcr()).thenReturn(true);
+        long tooLong = uploaded("dai.pdf", blankPdf(51));
+        assertThat(awaitDone(tooLong)).isEqualTo("FAILED");
+        assertThat(row(tooLong)).containsEntry("error_code", "OCR_TOO_MANY_PAGES").containsEntry("ocr", false);
+        verify(converter, never()).toPdf(any(), any());
+
+        doAnswer(call -> Files.write(Files.createTempFile("gia-", ".pdf"), blankPdf(1))).when(converter).toPdf(any(), any());
+        long empty = uploaded("trang.pdf", blankPdf(50));
+        assertThat(awaitDone(empty)).isEqualTo("FAILED");
+        assertThat(row(empty)).containsEntry("error_code", "EMPTY_DOCUMENT");
+
+        doThrow(new PdfProcessingException(PdfFailure.CONVERTER_UNAVAILABLE)).when(converter).toPdf(any(), any());
+        var scan = blankPdf(2);
+        long down = uploaded("tat.pdf", scan);
+        assertThat(awaitDone(down)).isEqualTo("FAILED");
+        assertThat(row(down)).containsEntry("error_code", "OCR_UNAVAILABLE");
+        assertThat(file(down, false).getContentAsByteArray()).isEqualTo(scan);
+    }
+
+    @Test
+    void chuNhatNhanDangBiTachRoiDuocNoiLai() {
+        var pdf = new ExtractedPdf(1, List.of(new PageText(1, "1. 賃貸 借 契約 の 期間は 二 年 、 Mini MyDocs の\n契約 thuê nhà")));
+        assertThat(DocumentProcessor.joined(pdf).pages().getFirst().text())
+                .isEqualTo("1. 賃貸借契約の期間は二年、 Mini MyDocs の\n契約 thuê nhà");
+    }
+
+    @Test
+    void khongCoBoNhanDangThiBaoChuaHoTro() throws Exception {
+        long id = uploaded("quet.pdf", blankPdf(1));
+        assertThat(awaitDone(id)).isEqualTo("FAILED");
+        assertThat(row(id)).containsEntry("error_code", "NO_TEXT_LAYER");
     }
 }

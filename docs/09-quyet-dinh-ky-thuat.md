@@ -51,9 +51,11 @@ kẹt được chuyển thành lỗi `INTERRUPTED` để người dùng bấm x�
 trang không đọc được refresh token. Refresh token đổi mới sau mỗi lần dùng và CSDL chỉ lưu SHA-256.
 
 ## Giới hạn hiện tại
-- Chỉ đọc file có lớp chữ, không OCR bản scan. PDF nhiều cột có thể bị trộn thứ tự dòng.
+- Bản scan chỉ đọc được khi chạy bằng Docker, tối đa 50 trang; chữ viết tay không đọc được. PDF nhiều cột có thể bị trộn thứ tự dòng.
 - Chạy một tiến trình backend: hàng đợi xử lý, tiến độ wiki và giới hạn tìm kiếm mỗi phút đều nằm trong bộ nhớ.
 - FULLTEXT chậm dần theo toàn bộ dữ liệu, ước tính vượt 300 ms ở khoảng 12.000–15.000 đoạn.
 - Bộ đánh giá chỉ có 20 câu trên 3 tài liệu, nên chỉ phát hiện được thay đổi lớn.
 - Phụ thuộc một nhà cung cấp AI. Gói miễn phí của Gemini giới hạn số lượt mỗi ngày.
 - Container đổi Word dùng chung cho mọi người dùng (không có mạng, xem docs/05).
+
+**Nhận dạng chữ bằng OCRmyPDF, không gửi ảnh cho Gemini.** Gemini đọc được ảnh, nhưng như vậy phải gửi cả trang quét ra ngoài và không có vị trí từng chữ. OCRmyPDF chạy trong container không mạng và ghi lớp chữ ẩn đúng chỗ, nên trình xem, tìm kiếm và tô sáng nguồn dùng lại nguyên code của PDF thường. `--redo-ocr` giữ chữ thật sẵn có; ngưỡng xoay trang hạ từ 14 xuống 5 vì trang ngược chỉ có vài dòng bị bỏ sót.

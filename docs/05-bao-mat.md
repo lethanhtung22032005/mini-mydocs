@@ -38,3 +38,8 @@ File Word của người dùng là dữ liệu không tin cậy được một c
 Khi chạy bằng Docker, LibreOffice ở container `converter` riêng (T103): không có mạng (`network_mode: none`), hệ thống file chỉ đọc, bỏ mọi capability, tối đa 1 GB RAM và 256 tiến trình, không thấy thư mục lưu trữ, CSDL hay biến môi trường của backend. Backend gửi file qua Unix socket trong volume dùng chung và không tin câu trả lời: giới hạn độ dài, thời gian, mã lỗi (`ConverterServerTest`).
 
 Còn lại: container `converter` phục vụ mọi người dùng, nên nếu LibreOffice bị chiếm quyền thì kẻ tấn công có thể đọc các file Word được đổi sau đó cho tới khi container khởi động lại, nhưng không gửi được ra ngoài qua mạng. Chạy trực tiếp trên máy (không Docker) thì LibreOffice vẫn là tiến trình con của backend; đường dẫn UNC trên Windows chưa được thử.
+
+## PDF scan (T105)
+OCRmyPDF chạy trong cùng container `converter`, cùng các giới hạn như LibreOffice; bản scan không gửi ra ngoài, Gemini chỉ nhận chữ đã nhận dạng. Mỗi lúc một bản scan, tối đa 50 trang, 10 phút, 100 megapixel mỗi ảnh. Đo ngày 30/12/2026: hai bản 50 trang màu 300 dpi gửi cùng lúc mất 124 giây, RAM cao nhất 583 MB, trong lúc đó vẫn đổi được 60 file Word.
+
+Container cần `init: true`: LibreOffice bỏ lại tiến trình con, không ai thu dọn thì khoảng 50 file là chạm giới hạn 256 tiến trình. Volume chứa socket là tmpfs 1 MB nên không ghi đầy được đĩa máy chủ.
