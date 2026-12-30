@@ -72,17 +72,19 @@ export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => voi
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              onSignOut()
-            }}
-            className={`${item} mt-1 border-t border-slate-200`}
-          >
-            <LogOut className="size-4.5" aria-hidden />
-            {t('Đăng xuất')}
-          </button>
+          <div className="mt-1 border-t border-slate-200 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onSignOut()
+              }}
+              className={item}
+            >
+              <LogOut className="size-4.5" aria-hidden />
+              {t('Đăng xuất')}
+            </button>
+          </div>
         </nav>
       )}
     </div>

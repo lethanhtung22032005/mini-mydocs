@@ -49,10 +49,10 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <LogoLink onColor intro className="h-5 sm:h-9" />
           <nav aria-label={t('Tài khoản')} className="flex items-center gap-1 text-sm sm:gap-3 sm:text-base">
-            <Link to="/login" className="px-2 py-2.5 font-semibold hover:underline">
+            <Link to="/login" className="px-2 py-2.5 font-semibold whitespace-nowrap hover:underline max-[359px]:px-1">
               {t('Đăng nhập')}
             </Link>
-            <Link to="/register" className={onHero}>
+            <Link to="/register" className={`${onHero} whitespace-nowrap max-[359px]:px-2`}>
               {t('Đăng ký')}
             </Link>
             <LanguageSwitch onColor className="hidden lg:flex" />

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, setAccessToken } from './api/client'
 import App from './App'
@@ -303,6 +303,45 @@ describe('logo và menu người dùng', () => {
     await heading('Đăng nhập')
     clickLogo()
     await heading(INTRO)
+  })
+
+  it('đăng nhập từ trang giới thiệu, bấm Back rồi đăng xuất thì vẫn về trang đăng nhập', async () => {
+    const Back = () => {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate(-1)}>Quay lại</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Back />
+        <App />
+      </MemoryRouter>,
+    )
+    await heading('Đăng nhập')
+    clickLogo()
+    await heading(INTRO)
+    fireEvent.click(screen.getByRole('link', { name: 'Đăng nhập' }))
+    await signIn()
+    await heading('Dashboard')
+    press('Quay lại')
+    await heading('Dashboard')
+    press('Đăng xuất')
+    await heading('Đăng nhập')
+  })
+
+  it('đang gõ ở ô khác khi trang Cài đặt tải xong thì không bị giật mất con trỏ', async () => {
+    session = true
+    overrides['GET /profile'] = {
+      status: 200,
+      data: { email: user.email, fullName: user.fullName, aiLanguage: 'vi', usedBytes: 0, quotaBytes: 1 },
+    }
+    open('/')
+    await heading('Dashboard')
+    fireEvent.click(account())
+    fireEvent.click(screen.getByRole('link', { name: 'Đổi mật khẩu' }))
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    await screen.findByLabelText('Mật khẩu hiện tại')
+    expect(document.activeElement).toBe(search)
   })
 
   it('menu người dùng có các mục cài đặt và nút đăng xuất', async () => {

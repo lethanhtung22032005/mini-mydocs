@@ -47,10 +47,13 @@ export function SettingsPage() {
   useEffect(() => {
     const section = ready && hash ? document.getElementById(hash.slice(1)) : null
     if (!section) return
+    section.scrollIntoView?.({ block: 'start' })
+    // Hồ sơ tải chậm, người dùng đã gõ ở ô khác thì không giành con trỏ
+    if (document.activeElement?.matches('input, textarea, select')) return
     // Chỉ nhận focus lần này, để sau đó bấm vào chỗ trống trong khung không làm viền hiện lại
     section.tabIndex = -1
     section.addEventListener('blur', () => section.removeAttribute('tabindex'), { once: true })
-    section.focus()
+    section.focus({ preventScroll: true })
   }, [ready, hash, key])
 
   return (
