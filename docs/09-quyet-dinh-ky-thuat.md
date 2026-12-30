@@ -56,4 +56,4 @@ trang không đọc được refresh token. Refresh token đổi mới sau mỗi
 - FULLTEXT chậm dần theo toàn bộ dữ liệu, ước tính vượt 300 ms ở khoảng 12.000–15.000 đoạn.
 - Bộ đánh giá chỉ có 20 câu trên 3 tài liệu, nên chỉ phát hiện được thay đổi lớn.
 - Phụ thuộc một nhà cung cấp AI. Gói miễn phí của Gemini giới hạn số lượt mỗi ngày.
-- LibreOffice chạy cùng container với backend.
+- Container đổi Word dùng chung cho mọi người dùng (không có mạng, xem docs/05).

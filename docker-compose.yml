@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
 
   backend:
-    build: ./backend
+    build: { context: ./backend, target: backend }
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME}?allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
@@ -30,11 +30,30 @@ services:
       JWT_SECRET: ${JWT_SECRET:?thiếu JWT_SECRET trong .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OFFICE_SOCKET: /run/converter/office.sock
     volumes:
       - pdf-storage:/data/storage
+      - converter-socket:/run/converter
     depends_on:
+      converter:
+        condition: service_started
       mysql:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Đổi Word sang PDF. Không có mạng: backend nói chuyện qua Unix socket trong volume dùng chung
+  converter:
+    build: { context: ./backend, target: converter }
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=600m,mode=1777"]
+    volumes:
+      - converter-socket:/run/converter
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits: { memory: 1g, pids: 256 }
     restart: unless-stopped
 
   frontend:
@@ -47,5 +66,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  converter-socket:
   mysql-data:
   pdf-storage:

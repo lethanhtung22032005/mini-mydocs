@@ -3,8 +3,13 @@ package com.minimydocs.processing;
 import com.minimydocs.document.FileKind;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.Channels;
+import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -14,6 +19,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -29,6 +35,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
@@ -81,11 +88,27 @@ public class OfficeConverter {
 
     private final String command;
     private final Duration timeout;
+    /** Có thì việc đổi file do {@link ConverterServer} ở đầu kia làm, tiến trình này không chạy LibreOffice. */
+    private final String socket;
+    private final Duration remoteTimeout;
 
+    @Autowired
     public OfficeConverter(@Value("${app.office.path:}") String path,
-            @Value("${app.office.timeout:120s}") Duration timeout) {
+            @Value("${app.office.timeout:120s}") Duration timeout,
+            @Value("${app.office.socket:}") String socket) {
+        // đầu kia tự dừng LibreOffice sau timeout; chờ thêm cho việc truyền file và lượt đang xếp hàng
+        this(path, timeout, socket, timeout.multipliedBy(2).plusSeconds(30));
+    }
+
+    OfficeConverter(String path, Duration timeout) {
+        this(path, timeout, "");
+    }
+
+    OfficeConverter(String path, Duration timeout, String socket, Duration remoteTimeout) {
         this.command = path.isBlank() ? usualCommand() : path;
         this.timeout = timeout;
+        this.socket = socket;
+        this.remoteTimeout = remoteTimeout;
     }
 
     private static String usualCommand() {
@@ -99,6 +122,7 @@ public class OfficeConverter {
 
     /** @return file PDF tạm, người gọi xóa sau khi dùng */
     public Path toPdf(Path source, FileKind kind) {
+        if (!socket.isBlank()) return remoteToPdf(source, kind);
         try {
             var work = Files.createTempDirectory("office-");
             try {
@@ -121,6 +145,62 @@ public class OfficeConverter {
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Không tin đầu kia: LibreOffice bị file lạ chiếm quyền thì có thể trả bất cứ gì. */
+    private Path remoteToPdf(Path source, FileKind kind) {
+        try {
+            var result = Files.createTempFile("mydocs-", ".pdf");
+            boolean done = false;
+            try (var channel = SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                // đọc từ SocketChannel không có thời hạn: hết giờ thì đóng kênh, lệnh đang chờ sẽ ném lỗi
+                var deadline = CompletableFuture.runAsync(() -> closeQuietly(channel),
+                        CompletableFuture.delayedExecutor(remoteTimeout.toMillis(), TimeUnit.MILLISECONDS));
+                try {
+                    exchange(channel, source, kind, result);
+                    done = true;
+                } finally {
+                    deadline.cancel(false);
+                }
+            } catch (IOException e) {
+                log.warn("Không đổi được file Word qua socket: {}", e.getClass().getName());
+                throw new PdfProcessingException(PdfFailure.CONVERTER_UNAVAILABLE);
+            } finally {
+                if (!done) Files.deleteIfExists(result);
+            }
+            return result;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void exchange(SocketChannel channel, Path source, FileKind kind, Path result) throws IOException {
+        channel.connect(UnixDomainSocketAddress.of(socket));
+        var out = Channels.newOutputStream(channel);
+        out.write(kind.ordinal());
+        Files.copy(source, out);
+        channel.shutdownOutput();
+        var in = new DataInputStream(Channels.newInputStream(channel));
+        int status = in.readUnsignedByte();
+        if (status == ConverterServer.FAILED) {
+            int failure = in.readUnsignedByte();
+            if (failure >= PdfFailure.values().length) throw new IOException("Mã lỗi lạ");
+            throw new PdfProcessingException(PdfFailure.values()[failure]);
+        }
+        if (status != ConverterServer.OK) throw new IOException("Trả lời lạ");
+        long length = in.readLong();
+        if (length < 0 || length > MAX_PDF_BYTES) throw new IOException("Độ dài lạ");
+        try (var file = Files.newOutputStream(result)) {
+            if (ConverterServer.copy(in, file, length) != length) throw new IOException("PDF bị cụt");
+        }
+    }
+
+    private static void closeQuietly(SocketChannel channel) {
+        try {
+            channel.close();
+        } catch (IOException e) {
+            // đang bỏ kết nối này
         }
     }
 

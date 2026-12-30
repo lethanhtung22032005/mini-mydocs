@@ -38,6 +38,8 @@ app:
   # Đổi Word sang PDF. Bỏ trống thì tìm LibreOffice ở chỗ cài thường gặp rồi tới PATH
   office:
     path: ${SOFFICE_PATH:}
+    # Có thì gửi file qua Unix socket cho ConverterServer (container riêng) thay vì tự chạy LibreOffice
+    socket: ${OFFICE_SOCKET:}
   security:
     # Bắt buộc, ít nhất 32 byte
     jwt-secret: ${JWT_SECRET:}

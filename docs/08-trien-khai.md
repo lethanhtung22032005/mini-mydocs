@@ -55,7 +55,8 @@ mật khẩu của tài khoản này; hạn mức AI mỗi ngày tính chung cho
 | Upload | Nginx chặn từ 21 MB, Spring từ 20 MB |
 | Đăng ký | 5 lượt/phút mỗi địa chỉ IP, dồn tối đa 5 lượt |
 | Swagger | Tắt (profile `prod`) |
-| Container backend | Tối đa 2 GB RAM, 512 tiến trình, bỏ mọi capability |
+| Container backend | Tối đa 1,5 GB RAM, 512 tiến trình, bỏ mọi capability |
+| Container converter (LibreOffice) | Không mạng, chỉ đọc, tối đa 1 GB RAM, 256 tiến trình |
 
 HSTS làm trình duyệt chỉ chấp nhận HTTPS cho tên miền này trong 1 năm, nên chỉ bật khi chắc chắn giữ HTTPS.
 

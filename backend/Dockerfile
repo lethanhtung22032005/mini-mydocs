@@ -4,18 +4,32 @@ COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 COPY src src
 RUN mvn -B -q package -DskipTests
+# Tách thư viện ra khỏi jar để container đổi file chỉ lấy đúng vài thư viện nó cần
+RUN java -Djarmode=tools -jar target/mini-mydocs.jar extract --destination target/tach
 
-FROM eclipse-temurin:21-jre
-# LibreOffice đổi file Word sang PDF; font thay Calibri/Cambria/Times và chữ Nhật, Trung
-RUN apt-get update && apt-get install -y --no-install-recommends curl libreoffice-writer-nogui \
+# LibreOffice đọc file Word của người lạ nên ở riêng: không mạng, không thấy file, CSDL hay khóa bí mật (docs/05-bao-mat.md)
+FROM eclipse-temurin:21-jre AS converter
+# font thay Calibri/Cambria/Times và chữ Nhật, Trung
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer-nogui \
         fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 app && mkdir -p /data/storage && chown app /data/storage
+    && useradd --system --uid 10001 app && mkdir -p /run/converter && chown app /run/converter
+COPY --from=build /app/target/tach/mini-mydocs.jar /app/
+COPY --from=build /app/target/tach/lib/slf4j-api-*.jar /app/target/tach/lib/logback-*.jar /app/lib/
+USER app
+ENV HOME=/tmp
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s CMD test -S /run/converter/office.sock
+ENTRYPOINT ["java", "-Xmx96m", "-cp", "/app/mini-mydocs.jar:/app/lib/*", \
+    "com.minimydocs.processing.ConverterServer", "/run/converter/office.sock"]
+
+FROM eclipse-temurin:21-jre AS backend
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 app && mkdir -p /data/storage /run/converter \
+    && chown app /data/storage /run/converter
 COPY --from=build /app/target/mini-mydocs.jar /app/app.jar
 USER app
 ENV STORAGE_DIR=/data/storage HOME=/tmp
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=10 \
     CMD curl -fs http://localhost:8080/actuator/health || exit 1
-# Chừa một nửa RAM cho phần ngoài heap và hai tiến trình LibreOffice chạy cùng container
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=65", "-jar", "/app/app.jar"]

@@ -10,10 +10,10 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       COOKIE_SECURE: "true"
-    # LibreOffice đọc file của người dùng: không để một file làm cạn RAM của máy chủ
+    # Không để một file PDF làm cạn RAM của máy chủ
     deploy:
       resources:
-        limits: { memory: 2g, pids: 512 }
+        limits: { memory: 1536m, pids: 512 }
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 

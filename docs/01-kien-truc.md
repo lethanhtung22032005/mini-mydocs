@@ -20,7 +20,7 @@ flowchart LR
 | Backend | Java 21, Spring Boot 3.5.16, Spring AI 1.1.8 |
 | CSDL | MySQL 8 (utf8mb4), Flyway |
 | AI | `gemini-3.8-flash` (chat), `gemini-embedding-001` 768 chiều |
-| Đổi Word sang PDF | LibreOffice (chạy tiến trình riêng cho mỗi file) |
+| Đổi Word sang PDF | LibreOffice (tiến trình riêng cho mỗi file; với Docker thì ở container riêng không có mạng, nối qua Unix socket) |
 | Chạy | Docker Compose; bản production thêm HTTPS, sao lưu ([hướng dẫn](08-trien-khai.md)) |
 
 ## Luồng xử lý tài liệu
